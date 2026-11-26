@@ -705,7 +705,8 @@ namespace EQLogParser
       return spellData;
     }
 
-    internal bool TryGetLandsOnOther(LineWords split, int lastIndex, out SpellTreeResult found, out string player)
+    internal bool TryGetLandsOnOther(LineWords split, int lastIndex, double beginTime,
+      out SpellTreeResult found, out string player)
     {
       player = null;
       found = SearchSpellPath(_landsOnOtherTree, split, lastIndex);
@@ -719,26 +720,27 @@ namespace EQLogParser
           player = (player.Length > 2) ? player[..^2] : null;
         }
 
-        found.SpellData = FindByLandsOn(player, found.SpellData);
+        found.SpellData = FindByLandsOn(player, found.SpellData, beginTime);
         return true;
       }
 
       return false;
     }
 
-    internal bool TryGetLandsOnYou(LineWords split, int lastIndex, out SpellTreeResult found)
+    internal bool TryGetLandsOnYou(LineWords split, int lastIndex, double beginTime, out SpellTreeResult found)
     {
       found = SearchSpellPath(_landsOnYouTree, split, lastIndex);
 
       if (found.DataIndex == 0 && found.SpellData.Count > 0)
       {
-        found.SpellData = FindByLandsOn(ConfigUtil.PlayerName, found.SpellData);
+        found.SpellData = FindByLandsOn(ConfigUtil.PlayerName, found.SpellData, beginTime);
 
         // check Adps
         var spellDataSet = AdpsTracker.Instance.GetLandsOnSpells(found.SpellData[0].LandsOnYou);
         if (spellDataSet != null)
         {
-          var spellData = spellDataSet.Count == 1 ? spellDataSet.First() : FindPreviousCast(ConfigUtil.PlayerName, [.. spellDataSet], true);
+          var spellData = spellDataSet.Count == 1 ? spellDataSet.First()
+            : FindPreviousCast(ConfigUtil.PlayerName, [.. spellDataSet], beginTime, true);
 
           // this only handles latest versions of spells so an older one may have given us the landsOn string and then it wasn't found
           // for some spells this makes sense because of the level requirements and it wouldn't do anything but thats not true for all of them
@@ -755,13 +757,13 @@ namespace EQLogParser
       return false;
     }
 
-    internal bool TryGetWearOff(LineWords split, int lastIndex, out SpellTreeResult found)
+    internal bool TryGetWearOff(LineWords split, int lastIndex, double beginTime, out SpellTreeResult found)
     {
       found = SearchSpellPath(_wearOffTree, split, lastIndex);
 
       if (found.DataIndex == 0 && found.SpellData.Count > 0)
       {
-        found.SpellData = FindByLandsOn(split.StringAt(0), found.SpellData);
+        found.SpellData = FindByLandsOn(split.StringAt(0), found.SpellData, beginTime);
 
         // check Adps
         var spellDataSet = AdpsTracker.Instance.GetWearOffSpells(found.SpellData[0].WearOff);
@@ -833,14 +835,15 @@ namespace EQLogParser
       return spellData;
     }
 
-    private static SpellData FindPreviousCast(string player, IEnumerable<SpellData> output, bool isAdps = false)
+    private static SpellData FindPreviousCast(string player, IEnumerable<SpellData> output,
+      double beginTime, bool isAdps = false)
     {
       foreach (var value in output)
       {
         if (value.Name == null) continue;
         if (isAdps && value.Adps <= 0) continue;
 
-        var casts = RecordsStore.Instance.GetCastsBySpellName(value.Name, 8);
+        var casts = RecordsStore.Instance.GetCastsBySpellName(value.Name, 8, beginTime);
         foreach (var cached in casts)
         {
           var cast = cached.Cast;
@@ -854,7 +857,7 @@ namespace EQLogParser
       return null;
     }
 
-    private static List<SpellData> FindByLandsOn(string player, List<SpellData> output)
+    private static List<SpellData> FindByLandsOn(string player, List<SpellData> output, double beginTime)
     {
       List<SpellData> result = null;
       if (output.Count == 1)
@@ -863,7 +866,7 @@ namespace EQLogParser
       }
       else if (output.Count > 1)
       {
-        var foundSpellData = FindPreviousCast(player, output);
+        var foundSpellData = FindPreviousCast(player, output, beginTime);
         if (foundSpellData == null)
         {
           // one more thing, if all the abbreviations look the same then we know the spell
@@ -880,10 +883,6 @@ namespace EQLogParser
     }
     public void Clear(bool serverChanged = true)
     {
-      foreach (var spellData in _allSpellData)
-      {
-        spellData.SeenRecently = false;
-      }
       _unknownSpellDb.Clear();
     }
 
@@ -903,8 +902,8 @@ namespace EQLogParser
       }
       else
       {
-        var recent = spell.Ambiguity.FirstOrDefault(spellData => spellData.SeenRecently);
-        replaced = recent ?? spell.Ambiguity.First();
+        // Without a matching cast for this landing, use the normal candidate order, never another line's evidence.
+        replaced = spell.Ambiguity.First();
       }
 
       return replaced != null;

@@ -30,21 +30,9 @@ namespace EQLogParser
     private readonly ConcurrentDictionary<string, bool> _recordNeedsEvent = new();
     private readonly Dictionary<string, NpcResistStats> _npcSpellStatsDict = [];
 
-    /*
-     * A rolling horizon for the two cast caches below. The ONLY question either of them answers is "what did this spell NAME
-     * cast recently", and the only door that asks it in production passes 8 seconds (EQDataStore.FindPreviousCast) — a buff
-     * or wear-off line whose name could stand for several ranks, resolved by looking back up to eight seconds for a cast line
-     * that printed the message. That query derives its window from the newest entry in these caches (the anchor is a quirk every
-     * existing resolution depends on), so an entry older than `newest - horizon` cannot be returned by any question ever asked,
-     * and keeping it to the end of the session was pure growth: 397,206 kept casts in one field run, most of them nights worth
-     * of seconds nobody can reach.
-     *
-     * The horizon is 15x the widest window rather than 8 + 1 because the cost of being wrong is a rank resolved from the wrong
-     * cast and the cost of being generous is a few hundred list slots. Both the query and the sweep read the SAME newest entry,
-     * so a log whose clock jumps moves them together and stays consistent; that is also why the sweep keeps every entry at or
-     * after the cutoff regardless of position (see DropOlderThanLocked) — an out-of-order append that lands inside the window can
-     * sit anywhere in the list, and dropping it would answer the 8-second question wrong while the board still looked fine.
-     */
+    // Cast lookup runs during ingest, within eight log seconds before each landing. Keep a generous rolling horizon;
+    // prune by time, not position, so out-of-order entries inside the horizon survive. Older pruned history is not replayable.
+    // docs/DesignNotes.md → "Received spells use evidence local to their landing line".
     internal const double CastHistoryHorizonS = 120;
 
     private readonly List<RecordList> _playerAmbiguityCastCache = [];
@@ -235,44 +223,17 @@ namespace EQLogParser
       }
     }
 
-    internal List<CachedCast> GetCastsBySpellName(string spellName, double duration)
+    internal List<CachedCast> GetCastsBySpellName(string spellName, double duration, double beginTime)
     {
-      /*
-       * "What did this spell name cast in the last few seconds?" — asked while resolving an ambiguous
-       * abbreviation (EQDataStore.FindPreviousCast), several times per ambiguous line, against a history that
-       * grows all night. The old shape paid for both halves of that: it allocated the result with capacity for
-       * the spell's ENTIRE history, and it walked the entire history looking for a handful of recent entries.
-       *
-       * Measured on Incogitable (figures in docs/DesignNotes.md): 214,487 queries visited 149,232,044 entries and returned
-       * 164,263 matches — about 700 entries examined per match. The same bound scan visits 376,345 and returns the
-       * identical count; on the 952 MiB capture it was 53.7 M visited for ~235 K matches, on beta 67.8 M for ~265 K.
-       * That is a scaling hazard rather than a headline speedup (the measurement recorded no proportional whole-load
-       * win, and none is promised here): a question about eight seconds should not cost in proportion to a night.
-       *
-       * Two changes, one per half. The result list grows instead of being pre-sized to the history — measured 0.77
-       * matches per query, so the old capacity was ~900× the answer. And the scan stops at the first entry older than
-       * the window WHEN IT CAN PROVE THE REST ARE OLDER STILL, which is only when this spell's appends all arrived
-       * ascending (CastHistory.AscendingTime). Nothing assumes monotonic time from the file: one out-of-order append
-       * retires the fast path for that name and the full walk comes back.
-       */
       if (!_spellNameIndex.TryGetValue(spellName, out var history))
       {
         return [];
       }
 
-            /*
-             * The anchor stays what it always was — the newest cast in the global ambiguity cache, not this spell's newest and not wall time. It is a
-             * quirk, and every existing resolution depends on it; bounding the scan is not the day to change which casts count as recent.
-             *
-             * Reads share the lock with appends and pruning (RemoveRange sweeps slots), and the order stays cache → history — nothing may lock history
-             * first. RecordsStoreConcurrencyTest pins that contract.
-             */
+      // Match Add/prune's lock order: cache → history. A query must not walk slots while a sweep clears them.
       lock (_playerAmbiguityCastCache)
       {
-        var end = _playerAmbiguityCastCache.Count - 1;
-        if (end <= -1) return [];
-
-        var endTime = _playerAmbiguityCastCache[end].BeginTime - duration;
+        var oldestTime = beginTime - duration;
         lock (history)
         {
           var casts = history.Casts;
@@ -282,12 +243,13 @@ namespace EQLogParser
           for (var i = casts.Count - 1; i >= 0; i--)
           {
             var cast = casts[i];
-            if (cast.BeginTime >= endTime)
+            if (cast.BeginTime >= oldestTime)
             {
-              // Grown on demand: a query that finds nothing allocates no list at all (Array.Empty below), and one
-              // that finds its usual single match pays for four slots rather than for the night.
-              result ??= [];
-              result.Add(cast);
+              if (cast.BeginTime <= beginTime)
+              {
+                result ??= [];
+                result.Add(cast);
+              }
             }
             else if (history.AscendingTime)
             {

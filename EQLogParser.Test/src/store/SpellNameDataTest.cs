@@ -101,7 +101,7 @@ public sealed class SpellNameDataTest
     try
     {
       var words = LineWords.Build("Testpet goes berserk.");
-      Assert.IsTrue(store.TryGetLandsOnOther(words, words.Length - 1, out var found, out var player));
+      Assert.IsTrue(store.TryGetLandsOnOther(words, words.Length - 1, 100, out var found, out var player));
       Assert.AreEqual("Testpet", player);
       Assert.IsTrue(found.SpellData.Any(spell => spell.NameAbbrv == "Burnout VI"));
       Assert.IsTrue(found.SpellData.Any(spell => spell.NameAbbrv == "Burnout VII"),

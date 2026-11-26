@@ -136,11 +136,7 @@ namespace EQLogParser
 
               var spellData = EQDataStore.Instance.GetSpellByName(spellName);
 
-              if (spellData is not null)
-              {
-                spellData.SeenRecently = true;
-              }
-              else
+              if (spellData is null)
               {
                 // unknown spell
                 spellData = EQDataStore.Instance.AddUnknownSpell(spellName);
@@ -235,21 +231,21 @@ namespace EQLogParser
       }
 
       // lands on you
-      if (EQDataStore.Instance.TryGetLandsOnYou(split, bound, out var searchResult))
+      if (EQDataStore.Instance.TryGetLandsOnYou(split, bound, beginTime, out var searchResult))
       {
         AddReceived(ConfigUtil.PlayerName, searchResult);
         return true;
       }
 
       // wear off you
-      if (EQDataStore.Instance.TryGetWearOff(split, bound, out searchResult))
+      if (EQDataStore.Instance.TryGetWearOff(split, bound, beginTime, out searchResult))
       {
         AddReceived(ConfigUtil.PlayerName, searchResult, true);
         return true;
       }
 
       // lands on other
-      if (EQDataStore.Instance.TryGetLandsOnOther(split, bound, out searchResult, out var target))
+      if (EQDataStore.Instance.TryGetLandsOnOther(split, bound, beginTime, out searchResult, out var target))
       {
         AddReceived(target, searchResult);
 
@@ -283,9 +279,8 @@ namespace EQLogParser
         else
         {
           newSpell.AddAmbiguity(result.SpellData);
-          // A maybe, carried on the row and answered by whoever reads it: EQDataStore.FindPreviousCast while the
-          // line is still warm, and EQDataStore.ResolveSpellAmbiguity at the boards that show buffs. Nobody asks
-          // again later — the cast lines this would need are already parsed, because the file is read in order.
+          // FindPreviousCast already searched this landing's preceding eight log seconds. Keep unresolved candidates
+          // for ResolveSpellAmbiguity's class/default fallback; later casts must never decide this line's spell.
         }
 
         RecordsStore.Instance.Add(newSpell, beginTime);

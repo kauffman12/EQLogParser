@@ -30,7 +30,6 @@ internal class SpellData
   public byte Rank { get; set; }
   public bool Charm { get; set; }
   public bool Mgb { get; set; }
-  public bool SeenRecently { get; set; }
   public bool IsUnknown { get; set; }
 }
 

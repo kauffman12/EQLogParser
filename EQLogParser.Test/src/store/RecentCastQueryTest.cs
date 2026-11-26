@@ -1,5 +1,3 @@
-using EQLogParser;
-
 namespace EQLogParser;
 
 /*
@@ -44,16 +42,16 @@ public sealed class RecentCastQueryTest
         RecordsStore.Instance.Add(Cast(spell, caster), atSeconds);
 
     [TestMethod]
-    public void ABackwardsAppendCannotMoveTheSortedGlobalAnchorBackIntoPrunedHistory()
+    public void ABackwardsAppendCannotRestorePrunedHistory()
     {
         AddCast("Chokidin", "Old", T0);
         AddCast("Nictinus", "Anchor", T0 + 1000);
         AddCast("Chokidin", "Backwards", T0 + 5);
-        Assert.IsEmpty(RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8),
-            "an unpruned scan also returns nothing: newest timestamp is still T0+1000");
-        Assert.AreEqual(1, RecordsStore.Instance.GetCastsBySpellName("Nictinus", 8).Count);
+        Assert.IsEmpty(RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8, T0 + 1000),
+            "neither the pruned cast nor the backwards append is inside this landing's window");
+        Assert.AreEqual(1, RecordsStore.Instance.GetCastsBySpellName("Nictinus", 8, T0 + 1000).Count);
         AddCast("Chokidin", "InWindow", T0 + 995);
-        var casts = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8);
+        var casts = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8, T0 + 1000);
         Assert.AreEqual(1, casts.Count);
         Assert.AreEqual("InWindow", casts[0].Cast.Caster);
     }
@@ -66,10 +64,9 @@ public sealed class RecentCastQueryTest
             AddCast("Chokidin", "Bithika", T0 + i);
         }
 
-        // The anchor is the store's newest cast (T0 + 12) and the test is >= anchor - duration, so a duration of 8
-        // reaches T0 + 4 and holds nine one-second casts. Stated as arithmetic because the boundary IS the contract:
-        // off-by-one here drops the oldest recent cast and an ambiguous abbreviation resolves to the wrong rank.
-        var casts = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8);
+        // A landing at T0 + 12 looks back eight seconds to T0 + 4, holding nine one-second casts.
+        // An off-by-one here drops the oldest recent cast and an ambiguous abbreviation resolves to the wrong rank.
+        var casts = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8, T0 + 12);
 
         Assert.AreEqual(9, casts.Count, "the window is inclusive of its oldest second");
         for (var i = 0; i < casts.Count; i++)
@@ -77,6 +74,42 @@ public sealed class RecentCastQueryTest
             Assert.AreEqual(T0 + 12 - i, casts[i].BeginTime,
               $"entry {i} is out of order: a caller takes the FIRST usable cast, so newest-first is the contract");
         }
+    }
+
+    [TestMethod]
+    public void AQuietGapExpiresTheLastCastWithoutAnotherCastAdvancingTheCache()
+    {
+        AddCast("Chokidin", "Bithika", T0);
+
+        Assert.HasCount(1, RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8, T0 + 8));
+        Assert.IsEmpty(RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8, T0 + 9));
+    }
+
+    [TestMethod]
+    public void ANewerCachedCastDoesNotMoveTheLandingWindow()
+    {
+        AddCast("Chokidin", "Bithika", T0);
+        AddCast("Chokidin", "Future", T0 + 20);
+        AddCast("Nictinus", "OtherFuture", T0 + 30);
+
+        var casts = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8, T0 + 5);
+
+        Assert.HasCount(1, casts);
+        Assert.AreEqual("Bithika", casts[0].Cast.Caster,
+            "use the landing's time, excluding future casts without hiding its retained past casts");
+    }
+
+    [TestMethod]
+    public void AnUnorderedHistoryAlsoExcludesFutureCasts()
+    {
+        AddCast("Chokidin", "Future", T0 + 20);
+        AddCast("Chokidin", "Bithika", T0);
+        AddCast("Chokidin", "Ammeren", T0 + 3);
+
+        var casts = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8, T0 + 5);
+
+        Assert.HasCount(2, casts);
+        Assert.IsTrue(casts.All(cast => cast.BeginTime <= T0 + 5));
     }
 
     [TestMethod]
@@ -88,7 +121,7 @@ public sealed class RecentCastQueryTest
         AddCast("Chokidin", "Bithika", T0);
         AddCast("Chokidin", "Ammeren", T0 + 1);
 
-        var casts = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8);
+        var casts = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8, T0 + 1);
 
         Assert.AreEqual(2, casts.Count);
         Assert.AreEqual("Ammeren", casts[0].Cast.Caster);
@@ -101,9 +134,9 @@ public sealed class RecentCastQueryTest
         AddCast("Chokidin", "Bithika", T0);
         AddCast("Nictinus", "Ammeren", T0 + 1);
 
-        Assert.AreEqual(0, RecordsStore.Instance.GetCastsBySpellName("Virtuto", 60).Count,
+        Assert.AreEqual(0, RecordsStore.Instance.GetCastsBySpellName("Virtuto", 60, T0 + 1).Count,
           "a name never cast must answer empty, not the whole store");
-        Assert.AreEqual(1, RecordsStore.Instance.GetCastsBySpellName("Nictinus", 60).Count);
+        Assert.AreEqual(1, RecordsStore.Instance.GetCastsBySpellName("Nictinus", 60, T0 + 1).Count);
     }
 
     [TestMethod]
@@ -119,7 +152,7 @@ public sealed class RecentCastQueryTest
 
         AddCast("Chokidin", "Bithika", T0 + 100_000);
 
-        var casts = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8);
+        var casts = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8, T0 + 100_000);
 
         Assert.AreEqual(1, casts.Count);
         Assert.IsTrue(casts.Capacity < 64,
@@ -136,7 +169,7 @@ public sealed class RecentCastQueryTest
         AddCast("Chokidin", "Ammeren", T0);
         AddCast("Chokidin", "Pickter", T0);
 
-        var casts = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 0);
+        var casts = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 0, T0);
 
         Assert.AreEqual(3, casts.Count, "a zero-length window still includes the anchor second itself");
     }
@@ -158,9 +191,9 @@ public sealed class RecentCastQueryTest
 
         AddCast("Chokidin", "Ammeren", T0 - 50);
 
-        var casts = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 20);
+        var casts = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 20, T0 + 10);
 
-        // The anchor is the store's newest cast (T0 + 10), so the eleven ascending casts are all inside the window;
+        // The landing is at T0 + 10, so the eleven ascending casts are all inside the window;
         // the stray at T0 - 50 is not, and must not appear.
         Assert.AreEqual(11, casts.Count, "an out-of-order append must cost the fast path, not eleven matches");
         Assert.AreEqual(T0 + 10, casts[0].BeginTime);
@@ -178,20 +211,19 @@ public sealed class RecentCastQueryTest
         AddCast("Chokidin", "Pickter", T0 - 50);
         AddCast("Nictinus", "Dangle", T0 + 2);
 
-        // Anchor is Nictinus's newest (T0 + 2); a 5-second window holds both of its casts and only the recent
-        // Chokidin one, whether or not that second name's history is flagged as unordered.
-        Assert.AreEqual(2, RecordsStore.Instance.GetCastsBySpellName("Nictinus", 5).Count);
-        Assert.AreEqual(1, RecordsStore.Instance.GetCastsBySpellName("Chokidin", 5).Count);
+        // A landing at T0 + 2 can see both Nictinus casts and only the recent Chokidin cast.
+        Assert.AreEqual(2, RecordsStore.Instance.GetCastsBySpellName("Nictinus", 5, T0 + 2).Count);
+        Assert.AreEqual(1, RecordsStore.Instance.GetCastsBySpellName("Chokidin", 5, T0 + 2).Count);
     }
 
     [TestMethod]
     public void AnEmptyStoreAnswersEmptyRatherThanThrowing()
     {
-        Assert.AreEqual(0, RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8).Count);
+        Assert.AreEqual(0, RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8, T0).Count);
 
         // A cast recorded with no ambiguity never enters the index at all.
         RecordsStore.Instance.Add(new SpellCast { Spell = "Boon of the Clear Mind", Caster = "Bithika", SpellData = new SpellData { Name = "Boon of the Clear Mind", HasAmbiguity = false } }, T0);
-        Assert.AreEqual(0, RecordsStore.Instance.GetCastsBySpellName("Boon of the Clear Mind", 60).Count);
+        Assert.AreEqual(0, RecordsStore.Instance.GetCastsBySpellName("Boon of the Clear Mind", 60, T0).Count);
     }
 
     [TestMethod]
@@ -205,12 +237,12 @@ public sealed class RecentCastQueryTest
         AddCast("Chokidin", "Ammeren", T0 - 50);
         RecordsStore.Instance.Clear(false);
 
-        Assert.AreEqual(0, RecordsStore.Instance.GetCastsBySpellName("Chokidin", 60).Count);
+        Assert.AreEqual(0, RecordsStore.Instance.GetCastsBySpellName("Chokidin", 60, T0 + 10).Count);
 
         // After a clear the next capture starts unburdened: same name, fresh ascending appends, ordinary answer.
         AddCast("Chokidin", "Bithika", T0 + 500);
         AddCast("Chokidin", "Ammeren", T0 + 501);
-        Assert.AreEqual(2, RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8).Count);
+        Assert.AreEqual(2, RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8, T0 + 501).Count);
     }
 
     /*
@@ -230,13 +262,13 @@ public sealed class RecentCastQueryTest
         }
 
         // The window the resolution actually asks for, at the newest cast: >= (T0+400) - 8.
-        var recent = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8);
+        var recent = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8, T0 + 400);
         Assert.AreEqual(9, recent.Count, "eight seconds of one-second casts still answers nine entries after the sweep");
         Assert.AreEqual(T0 + 400, recent[0].BeginTime, "newest first, unchanged by the horizon");
         Assert.AreEqual(T0 + 392, recent[^1].BeginTime, "the oldest second inside the window is inclusive");
 
         // A question wider than the horizon can only see what was kept: nothing older than newest - horizon may remain.
-        var kept = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 100_000);
+        var kept = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 100_000, T0 + 400);
         // Sweeping on a quarter-horizon cadence bounds this at a horizon plus that cadence, and the point is the ORDER OF MAGNITUDE:
         // 401 casts in, ~2.5 minutes of them retained, versus every cast of the session kept before.
         Assert.IsTrue(kept.Count <= (int)(RecordsStore.CastHistoryHorizonS * 1.3),
@@ -263,11 +295,11 @@ public sealed class RecentCastQueryTest
         AddCast("Chokidin", "Bithika", T0 + 505);  // no sweep yet (under the next mark)
 
         // The resolution's own question at this moment: window >= (T0+505) - 8 holds all three of 500, 499 and 505.
-        Assert.AreEqual(3, RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8).Count,
+        Assert.AreEqual(3, RecordsStore.Instance.GetCastsBySpellName("Chokidin", 8, T0 + 505).Count,
             "nothing inside the eight-second window may be missing — this is what resolves the rank");
 
         AddCast("Chokidin", "Bithika", T0 + 560);  // sweeps at cutoff (T0+440)
-        var kept = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 100_000);
+        var kept = RecordsStore.Instance.GetCastsBySpellName("Chokidin", 100_000, T0 + 560);
         Assert.IsTrue(kept.Exists(c => c.BeginTime == T0 + 499),
             "the out-of-order cast is inside the horizon, so it answers; a sweep that trimmed by position would have dropped it");
 

@@ -1,8 +1,4 @@
-using System;
 using System.Collections.Concurrent;
-using System.Threading.Tasks;
-
-using EQLogParser;
 
 namespace EQLogParser;
 
@@ -95,7 +91,7 @@ public class RecordsStoreConcurrencyTest
       var sink = 0;
       for (var i = 0; i < PerLane; i++)
       {
-        var casts = RecordsStore.Instance.GetCastsBySpellName($"Storm Spell {i % 7}", 8);
+        var casts = RecordsStore.Instance.GetCastsBySpellName($"Storm Spell {i % 7}", 8, (long)i * 40);
         sink += casts.Count;
       }
 

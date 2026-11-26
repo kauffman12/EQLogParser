@@ -4577,18 +4577,42 @@ That condition is the whole design. `_spellNameIndex` values became a small `Cas
 have all appends for this spell name arrived ascending? One backwards append retires the fast path for that name and the full
 walk comes back. The three captures measured showed no violation, and production may not be built on that: the input is a text
 file, so a restored or concatenated log really can hand one name's seconds out of order, and an assumed-order scan there
-returns *nothing* — no throw, no warning, a board that looks normal while an abbreviation resolved to the wrong rank. The other
-reason the anchor stays untouched is worth stating too: the window is anchored on the **newest cast in the store**, not on this
-spell's newest and not on wall time. That is a quirk with the same hazard in a clock-jumping log, but which casts count as
-"recent" is behaviour every existing resolution depends on, so bounding the scan was not the day to change it.
+returns *nothing* — no throw, no warning, a board that looks normal while an abbreviation resolved to the wrong rank.
+The scan optimization originally preserved the newest-cached-cast anchor. Received-spell resolution now anchors the window
+on the landing line's own log-derived `beginTime`, including both boundaries and excluding future casts; see the next section.
 
-`RecentCastQueryTest` (9 tests) pins the half a benchmark cannot see — **which casts come back**: window boundaries stated as
-arithmetic (`>= anchor - duration`, so an 8-second window over one-per-second casts holds nine), newest-first because the caller
+`RecentCastQueryTest` pins the half a benchmark cannot see — **which casts come back**: window boundaries stated as
+arithmetic (`beginTime - duration <= castTime <= beginTime`, so an 8-second window over one-per-second casts holds nine), newest-first because the caller
 takes the first usable cast, caster filtering left in the caller where it belongs, same-second bursts not cut, an unrelated name
 borrowing nothing, and the safety law: eleven ascending casts plus one backwards append still return all eleven. That last test
 was checked against a deliberately naive implementation (an unconditional `break`) and fails it, along with one neighbour —
 without that check the guard is just a clause nobody has ever seen fire. The visit-count reduction itself is not asserted: only
 elapsed time can see it, which is machine-specific. Costs of that kind live in this chapter.
+
+#### Received spells use evidence local to their landing line
+
+Each landing independently resolves its message to candidates, then searches casts in the inclusive eight log seconds ending
+at that line's `beginTime`. Self-target spells require the receiver to be the caster; interrupted casts cannot match. A match
+belongs to that received record only, and is not consumed: one cast may explain several recipients. With no matching cast,
+rank-equivalent candidates still collapse, and the read-time resolver retains the unique class/self choice or the first candidate
+in the normal duration-descending, id-descending order. For `begins to move faster.` the shipped first candidate is
+`Hastening of Narikor`. These fallbacks remain guesses, not proof of a cast.
+
+`SeenRecently`, introduced by `778ad356` for v2.2.25, was a capture-wide bool, not recency. Its sole reader preferred any
+candidate cast anywhere in the capture, so one `Twitching Speed` cast could claim unrelated landings, including earlier lines
+first viewed after that cast. Remove the flag, its cast-time write and clear loop; retain `_allSpellData` for class seeding.
+No replacement global history, wall-clock timestamps, expanded window or rank-name matching is introduced.
+
+The cast-cache query must receive the landing's time, not derive it from the last cached cast: otherwise a quiet gap leaves
+that old cast inside an eternally stationary window even without the bool. Local-player landings, other-player landings,
+wear-offs and the local ADPS lookup all pass the same log time. Cache pruning remains bounded at 120 seconds with the existing
+cadence and lock order; a backwards clock jump cannot recover already-pruned history, but retained future casts cannot match.
+
+`ReceivedSpellResolutionTest` pins the actual parser-to-received-count-board path: one nearby rare landing keeps its spell,
+while earlier and expired landings fall back even when the board first opens after the rare cast. It also pins fresh searches,
+multiple recipients, the eight-second boundary, self ownership, interruptions, backwards timestamps, local-player landings and
+the retained class/self fallback. `RecentCastQueryTest` pins quiet-gap expiry and both bounds for ordered and unordered histories;
+`RecordsStoreConcurrencyTest` protects lookup versus pruning. No WPF-only behavior changes.
 
 #### Sixteen words in one byte: what a record's label costs
 
@@ -17185,7 +17209,8 @@ arrival.
 The review's scratch cast also omitted `SpellData.HasAmbiguity`, so it never entered the cache. The valid regression now uses
 ambiguous
 casts at T, T+1000 and T+5, plus a backwards T+995 inside the real window; pruning loses no answer. No cast-pruning behavior
-was changed.
+was changed. The query now receives its anchor explicitly from the landing's log time, rather than the cache maximum
+(see "Received spells use evidence local to their landing line"); the pruning regression still asks at T+1000.
 
 
 The fan-out next door bought ×1.3 on a whole-capture selection. The call that runs **before** those three boards bought
