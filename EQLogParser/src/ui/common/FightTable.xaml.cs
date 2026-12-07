@@ -1,5 +1,6 @@
 using EQLogParser;
 using log4net;
+using Syncfusion.Data;
 using Syncfusion.UI.Xaml.Grid;
 using Syncfusion.UI.Xaml.ScrollAxis;
 using System;
@@ -266,6 +267,20 @@ namespace EQLogParser
       UiElementUtil.SetWatermark(fightSearchBox, Resource.NPC_SEARCH_TEXT);
 
       fightGrid.ItemsSource = _rows;
+
+      /*
+       * "Initial Hit Time" sorts on the row's clock, not on the text it prints. The cell holds "MMM dd HH:mm:ss" and a string sort of
+       * that answers Apr, Aug, Dec, Feb, Jan... — alphabetical by month NAME, with no year in it at all — so any capture crossing a
+       * month boundary came back shuffled and anything crossing a year came back ambiguous (DerivedFightRow.BeginSeconds carries the
+       * numbers, DerivedFightRows.CompareByBegin the rule). Registered here rather than per column because this is the pane's only
+       * time column and every door into a sort has to agree on one order; same shape as NamesTable's paging comparers.
+       */
+      fightGrid.SortComparers.Add(new SortComparer
+      {
+        PropertyName = nameof(DerivedFightRow.Begin),
+        Comparer = new BeginOrderComparer(),
+      });
+
       fightShowBreaks.IsChecked = _currentShowBreaks = ConfigUtil.IfSet("NpcShowInactivityBreaks", true);
 
       // HP is the legacy table's own knob reading its own saved setting: the two grids sit side by side to be
@@ -1312,7 +1327,7 @@ namespace EQLogParser
       DerivedFightRow MergeDivider(double from, double to)
       {
         if (!_mergedBreaks.TryGetValue(from, out var row))
-          row = new DerivedFightRow { IsDivider = true, Key = DerivedFightRows.DividerKey(from) };
+          row = new DerivedFightRow { IsDivider = true, Key = DerivedFightRows.DividerKey(from), BeginSeconds = from };
         row.Name = "Inactivity > " + DateUtil.FormatGeneralTime(Math.Max(0, to - from));
         mergedNow.Add(from, row);
         return row;
@@ -1708,6 +1723,17 @@ namespace EQLogParser
         if (fightGrid.ResolveToRecordIndex(i) == 0) return i;
       }
       return 1;
+    }
+
+    /*
+     * The grid's hook over DerivedFightRows.CompareByBegin: Syncfusion hands the row objects back as object, and anything that is
+     * not a fight-list row is left alone (0) rather than guessed at — the same posture NamesTable's page comparer takes. The rule
+     * itself lives on the rows so it can be tested without a grid in the room.
+     */
+    private sealed class BeginOrderComparer : IComparer<object>
+    {
+      public int Compare(object x, object y) =>
+        x is DerivedFightRow a && y is DerivedFightRow b ? DerivedFightRows.CompareByBegin(a, b) : 0;
     }
   }
 }

@@ -9989,6 +9989,24 @@ used to be here —
 by hoping). Hiding
 the filter from the grid removed that restriction: see the next section.
 
+### A printed time sorts as text: the fight list sorts the clock behind it
+
+The cell shows `"MMM dd HH:mm:ss"` (`DateUtil.FormatDotNetDateSeconds`) and a grid sorting that text sorts month **names**
+alphabetically — Dec, Feb, Jan, Mar — with no year in the string at all, so two rows a year apart are indistinguishable and no
+order of the text can place them. Inside one month it happens to read correctly (fixed-width, zero-padded pieces), which is why
+this survived until somebody sorted across a month boundary.
+
+So the row carries a second value for sorting: `DerivedFightRow.BeginSeconds`, stamped by the builder from `fight.BeginTime`, and
+ordered by `DerivedFightRows.CompareByBegin` — the number first, then fights before dividers on a shared second, then the name, so
+the answer never leans on Syncfusion's sort stability. `FightTable` registers it once against the column's mapping name
+(`SortComparer`, the same shape as the Names pane's paging comparers) rather than per column, because every door into a sort — a
+header click or any later caller — has to read one order. **A divider sorts at its gap start**, including the replacement dividers
+created when Tanking is off. Its time cell stays blank; leaving its sort key at zero would put it before every fight in ascending order.
+
+`BeginSeconds` is init-only on purpose: both row keys are stamped from those same values (name + start time for a fight, gap start
+for a divider), so two rows patching into one another cannot disagree about their clock — see the previous section's law 4. A new
+time column needs the same treatment; never add one that sorts its formatted string.
+
 ### The fight list dials filter our rows, not the grid
 
 The Fight List has two row dials — **Inactivity** (show the gaps between pulls) and **Tanking** (hide the rows whose whole

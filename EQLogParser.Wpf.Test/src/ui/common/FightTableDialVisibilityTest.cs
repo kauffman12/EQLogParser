@@ -127,6 +127,7 @@ public sealed class FightTableDialVisibilityTest
     var sharedFights = false;
     var sourceUntouched = false;
     var groupsUnchanged = false;
+    var dividerStart = double.NaN;
     string[] names = [];
     Sta.Run(() =>
     {
@@ -137,6 +138,7 @@ public sealed class FightTableDialVisibilityTest
       table.fightShowTanking.IsChecked = false;
       var shown = BoundRows(table);
       names = shown.Select(row => row.Name).ToArray();
+      dividerStart = shown[1].BeginSeconds;
       sharedFights = ReferenceEquals(original[0], shown[0]) && ReferenceEquals(original[4], shown[2]);
       sourceUntouched = snapshot.Rows.Select(row => row.Name).SequenceEqual(originalNames)
         && !snapshot.Rows.Contains(shown[1]);
@@ -147,6 +149,7 @@ public sealed class FightTableDialVisibilityTest
         && BoundRows(table).Select(row => row.Name).SequenceEqual(originalNames);
     });
     CollectionAssert.AreEqual(new[] { "First", GapName(20, 800), "Last" }, names);
+    Assert.AreEqual(T0 + 20, dividerStart, "the merged divider sorts at its gap, not at time zero");
     Assert.IsTrue(sharedFights);
     Assert.IsTrue(sourceUntouched);
     Assert.IsTrue(groupsUnchanged);

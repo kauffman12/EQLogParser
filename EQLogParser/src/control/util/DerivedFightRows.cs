@@ -34,6 +34,24 @@ namespace EQLogParser
      */
     internal string Key { get; init; } = string.Empty;
 
+    /*
+     * The number this row SORTS by: the same clock every derived field is written against, in seconds on the .NET DateTime
+     * scale (`DateUtil.ToDotNetSeconds`). "Initial Hit Time" prints a FORMATTED string ("MMM dd HH:mm:ss") and a grid sorting
+     * that text sorts it ALPHABETICALLY — month names answer Apr, Aug, Dec, Feb, Jan..., December lands between August and
+     * February, and the year is not in the cell at all, so two rows a year apart are indistinguishable and no order of the
+     * text can place them. Within one month the text happens to come out chronological (fixed-width, zero-padded pieces),
+     * which is how this survived until somebody sorted across a month boundary.
+     *
+     * A divider carries where its GAP starts — the moment the section it divides began — because the projection publishes
+     * fights in chronological order (`FightProjection` sorts on `BeginTime`), so a sorted grid lands each divider beside the
+     * fights it split instead of dropping every one at the top with an empty cell.
+     *
+     * Init-only, and that is honest rather than lazy: both row keys are stamped FROM these values (`Key` carries
+     * `BeginTime`, a divider's key carries its gap start), so two rows that patch into one another cannot disagree about
+     * their clock — which is the whole reason this is not a display field with change notification.
+     */
+    internal double BeginSeconds { get; init; }
+
     // Displayed cells. Settable with change notification so a derive pass can update a row IN PLACE (RowPatch) instead of handing
     // the grid a new object for it: the setter is where "did this cell change?" gets answered, per cell.
     private string _name = string.Empty;
@@ -311,6 +329,7 @@ namespace EQLogParser
           {
             IsDivider = true,
             Key = dKey,
+            BeginSeconds = gapFrom,
             Name = "Inactivity > " + DateUtil.FormatGeneralTime(Math.Max(0, gapTo - gapFrom)),
           };
           carry?.PutDivider(dKey, new DerivedRowCarry.DividerEntry(gapFrom, gapTo, divider) { Pass = pass });
@@ -340,6 +359,7 @@ namespace EQLogParser
         var row = new DerivedFightRow
         {
           Key = FightKey(fight),
+          BeginSeconds = fight.BeginTime,
           Name = fight.Name,
           Identity = identity.ToString(),
           Source = source ?? string.Empty,
@@ -380,6 +400,23 @@ namespace EQLogParser
 
     internal static string DividerKey(double gapFrom) =>
       $"D:{gapFrom.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}";
+
+    /*
+     * How the list orders "Initial Hit Time": BY THE CLOCK, never by the printed text — see DerivedFightRow.BeginSeconds for
+     * why the text cannot answer it (month NAMES sort alphabetically, and the year is not in the cell). This is what the grid's
+     * sort comparer calls, so every door into a sort — a header click, a restored arrangement, any later caller — reads one order.
+     *
+     * Total, and deliberately independent of Syncfusion's sort stability: fights come before dividers on a shared second (a
+     * divider separates, so it belongs after whatever it follows), and the name breaks any remaining tie so two rows cannot trade
+     * places between two sorts of the same data.
+     */
+    internal static int CompareByBegin(DerivedFightRow a, DerivedFightRow b)
+    {
+      var byTime = a.BeginSeconds.CompareTo(b.BeginSeconds);
+      if (byTime != 0) return byTime;
+      if (a.IsDivider != b.IsDivider) return a.IsDivider ? 1 : -1;
+      return string.Compare(a.Name, b.Name, StringComparison.Ordinal);
+    }
 
     /*
      * The status column: how the row ended, and who owned it when it did. A charm close says "dead, charmed"

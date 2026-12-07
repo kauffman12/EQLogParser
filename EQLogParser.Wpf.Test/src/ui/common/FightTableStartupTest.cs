@@ -124,4 +124,44 @@ public sealed class FightTableStartupTest
     Assert.IsTrue(columnHidden, "a post-load uncheck hid the column");
     Assert.IsFalse(ConfigUtil.IfSet("NpcShowHitPoints", true), "the dial was saved");
   }
+
+  /*
+   * The "Initial Hit Time" cell holds formatted TEXT ("MMM dd HH:mm:ss"), which a grid sorting by default would order by month NAME
+   * — alphabetically, and with no year in it. The pane registers a comparer so the column sorts on the row's clock; what this pins is
+   * the WIRING (a comparer exists for that mapping name) and that the rows it compares are ordered by the number rather than the text:
+   * these two dates sort one way by clock and the opposite way by string.
+   */
+  [TestMethod]
+  public void TheTimeColumnSortsOnTheClockThroughARegisteredComparer()
+  {
+    var march = DateUtil.ToDotNetSeconds(new DateTime(2025, 3, 5, 8, 0, 0));
+    var january = DateUtil.ToDotNetSeconds(new DateTime(2026, 1, 5, 8, 0, 0));
+
+    int? byComparer = null;
+    int? byText = null;
+    bool registered = false;
+
+    Sta.Run(() =>
+    {
+      var table = new FightTable();
+      // Every DP/vendor-state read happens here, like every other test in this file.
+      var installed = table.fightGrid.SortComparers.FirstOrDefault(item => item.PropertyName == nameof(DerivedFightRow.Begin));
+      registered = installed is not null;
+
+      var rows = Rows([new DerivedFight { Name = "Grul", Id = 1, BeginTime = march, LastTime = march + 30 },
+        new DerivedFight { Name = "Zorb", Id = 2, BeginTime = january, LastTime = january + 30 }])
+        .Where(row => !row.IsDivider).ToList();
+
+      // x is the JANUARY row (2026), y the MARCH one (2025): the clock says March comes first, the text says January does.
+      byComparer = installed?.Comparer.Compare(rows[1], rows[0]);
+      byText = string.CompareOrdinal(rows[1].Begin, rows[0].Begin);
+    });
+
+    Assert.IsTrue(registered, "a sort comparer is registered for the time column");
+    Assert.IsGreaterThan(0, byComparer!.Value, "the comparer puts March 2025 ahead of January 2026");
+    Assert.IsLessThan(0, byText!.Value, "the printed text of those two rows would have ordered them the other way");
+  }
+
+  private static List<DerivedFightRow> Rows(IReadOnlyList<DerivedFight> fights) =>
+    DerivedFightRows.Build(fights, new EntityTimeline(), 0, new DamageFactTable(8), new FightFactIndex()).Rows;
 }
