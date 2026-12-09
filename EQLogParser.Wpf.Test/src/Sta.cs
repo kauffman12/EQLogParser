@@ -16,9 +16,8 @@ namespace EQLogParser
    * derived from `UIElement` has to own an STA thread rather than merely borrow one. `Dispatcher.CurrentDispatcher` does not help: it hands
    * out a dispatcher on any thread and fails later, in the same place.
    *
-   * Each call gets its own thread, which is also what makes the tests independent: WPF caches per-thread state, so two canvases built in
-   * two tests do not share the services one of them may have configured. The body's exception travels back and is rethrown where the
-   * assertion was written, so a failure reads as a failing test with its own stack rather than as a thread that stopped.
+   * Run gives isolated bodies their own STA. RunOnApplication uses the shared dispatcher for themed windows and Application lifetime
+   * checks. Either way a body's exception is rethrown on the test runner with its original stack.
    *
    * A wedge is process-shaped, not body-shaped: this suite runs `[assembly: DoNotParallelize]`, one process end to end, and a wedged
    * body is a BACKGROUND thread that `Assert.Fail` does not kill - its residue (the measured case: an indeterminate bar's infinite
@@ -59,7 +58,8 @@ namespace EQLogParser
       Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Normal);
     }
 
-    // Lifetime checks must close the Application's own windows, not windows belonging to a disposable test STA.
+    // Syncfusion caches theme dictionaries process-wide. Construct and close themed windows on their shared owner thread.
+    // Application lifetime checks also need this dispatcher to exercise the last registered window.
     internal static void RunOnApplication(Action body) =>
       Run(() => StaApplication.Dispatcher.Invoke(body, DispatcherPriority.Normal));
 

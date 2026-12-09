@@ -66,9 +66,8 @@ public class MeterPanelChoiceTest
   {
     var panels = (MeterPanels) panelsValue;
     var visible = new bool[3];
-    Sta.Run(() =>
+    WithToolbar(toolbar =>
     {
-      var toolbar = new DamageOverlayToolbarWindow();
       toolbar.SetAvailableViews(panels);
       visible[0] = ((FrameworkElement) toolbar.FindName("dpsButton")).Visibility == Visibility.Visible;
       visible[1] = ((FrameworkElement) toolbar.FindName("tankButton")).Visibility == Visibility.Visible;
@@ -147,9 +146,8 @@ public class MeterPanelChoiceTest
   public void BothPanelsKeepBothTabsAndTheirDivider()
   {
     var hidden = new List<string>();
-    Sta.Run(() =>
+    WithToolbar(toolbar =>
     {
-      var toolbar = new DamageOverlayToolbarWindow();
       toolbar.SetAvailableViews(MeterPanels.Both);
       hidden.AddRange(from name in new[] { "dpsButton", "tankButton", "rect2" }
         where ((FrameworkElement) toolbar.FindName(name)).Visibility != Visibility.Visible
@@ -157,5 +155,21 @@ public class MeterPanelChoiceTest
     });
 
     Assert.AreEqual(0, hidden.Count, $"the default pair lost {string.Join(", ", hidden)}");
+  }
+
+  private static void WithToolbar(Action<DamageOverlayToolbarWindow> body)
+  {
+    Sta.RunOnApplication(() =>
+    {
+      var toolbar = new DamageOverlayToolbarWindow();
+      try
+      {
+        body(toolbar);
+      }
+      finally
+      {
+        toolbar.Close();
+      }
+    });
   }
 }

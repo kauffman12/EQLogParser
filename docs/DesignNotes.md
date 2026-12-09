@@ -8614,9 +8614,13 @@ grids with no Loaded lifecycle.
 `StaLifecycleTest` uses `Sta.RunOnApplication` to close the Application-owning thread's actual last window, checks the registered
 window count drops to zero, and only then constructs/shows the replacement. Constructing both windows before closing the first
 would leave a registered window and miss the shutdown path; running on a disposable STA would instead exercise WPF's separate
-non-Application-window path. The live host dispatcher makes the correct path reachable regardless of test order, without
-sharing per-thread control state between ordinary test bodies. Keep the licensing guard in `AssemblyLifecycle`: pumping is not
-permission to show a vendor modal dialog.
+non-Application-window path. Keep the licensing guard in `AssemblyLifecycle`: pumping is not permission to show a vendor modal dialog.
+
+Fixtures that apply `ThemeConfig.SetCurrentTheme` also use `Sta.RunOnApplication` for the whole window lifetime, closing the
+window in `finally`. Syncfusion's `ResourceDictionaryProvider` caches theme dictionaries process-wide, not by dispatcher. When
+a later STA seals a Button template, a reused Freezable can notify a control still owned by the earlier STA and fail during
+`InitializeComponent`, before any setting is read. `LogManagementWindowTest` constructs and closes the themed window twice
+in one test, independently of other tests and data-row order. Ordinary unthemed bodies retain their disposable STAs.
 
 A Normal-priority no-op is not a layout barrier: it can run before queued Render/Loaded work. `Sta.FlushDispatcher` pumps a
 bounded frame with a Normal-priority timer; the chart layout helper brackets that pump with `UpdateLayout`. Gesture tests
@@ -19580,8 +19584,8 @@ and retry support, not a new transactional or atomic-file persistence protocol.
 
 `LogManagementSettingsTest` exercises every offered field value through the actual settings writer and a disk reload,
 both Any thresholds together, root/UNC/equals-containing paths, refusal, and failed-write rollback/retry.
-`LogManagementWindowTest` covers the checkbox/revert handlers and combo-to-setting wiring, but only built on Linux;
-its runtime behaviour and the live Save/reopen path are untested here.
+`LogManagementWindowTest` covers the checkbox/revert handlers and combo-to-setting wiring in the Windows-only suite.
+No test reaches the live Save/reopen path.
 
 ## Line-chart rolling rates count seconds, not samples
 

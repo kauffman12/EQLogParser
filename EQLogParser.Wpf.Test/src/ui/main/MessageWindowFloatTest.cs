@@ -53,9 +53,9 @@ public class MessageWindowFloatTest
 
   private static void WithWindow(Func<MessageWindow> build, Action<MessageWindow> body)
   {
-    Sta.Run(() =>
+    Sta.RunOnApplication(() =>
     {
-      var app = Application.Current ?? new Application();
+      var app = Application.Current ?? throw new InvalidOperationException("The test Application must exist.");
 
       // The app's own dictionary holds this key; a bare test Application has to answer it or the template load fails.
       app.Resources["EQIconStyle"] ??= new Style(typeof(ImageAwesome));

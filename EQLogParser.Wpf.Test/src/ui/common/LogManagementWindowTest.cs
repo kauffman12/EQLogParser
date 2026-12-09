@@ -10,6 +10,16 @@ namespace EQLogParser.Wpf.Test;
 public class LogManagementWindowTest
 {
   [TestMethod]
+  public void ASecondLogManagementWindowCanInitializeAfterTheFirstCloses()
+  {
+    // Run both fixture calls even when this test is selected by itself; the second reuses cached theme resources.
+    WithWindow(_ => { });
+    var initialized = false;
+    WithWindow(window => initialized = window.IsInitialized);
+    Assert.IsTrue(initialized);
+  }
+
+  [TestMethod]
   public void RevertingAnEditReturnsToTheSavedSnapshot()
   {
     var changed = false;
@@ -90,7 +100,7 @@ public class LogManagementWindowTest
 
   private static void WithWindow(Action<LogManagementWindow> body)
   {
-    Sta.Run(() =>
+    Sta.RunOnApplication(() =>
     {
       var flags = BindingFlags.NonPublic | BindingFlags.Static;
       var settings = typeof(ConfigUtil).GetField("ApplicationSettings", flags)?.GetValue(null)
@@ -104,7 +114,7 @@ public class LogManagementWindowTest
       ConfigUtil.SetSetting("LogManagementArchiveFolder", @"C:\Archives");
       try
       {
-        var app = Application.Current ?? new Application();
+        var app = Application.Current ?? throw new InvalidOperationException("The test Application must exist.");
         app.Resources["CustomCheckBoxTemplate"] ??= new ControlTemplate(typeof(CheckBox));
         var window = new LogManagementWindow();
         try
