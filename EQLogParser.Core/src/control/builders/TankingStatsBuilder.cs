@@ -190,6 +190,7 @@ namespace EQLogParser
         }
         catch (Exception ex)
         {
+          options.Stop.ThrowIfCancellationRequested();
           options.BuildFailed = true;
           Log.Error(ex);
           if (StatsBuildTrace.FailFast)
@@ -288,6 +289,7 @@ namespace EQLogParser
               var swings = new DamageSwingAccounting();
               foreach (var block in CollectionsMarshal.AsSpan(group))
               {
+                options.Stop.ThrowIfCancellationRequested();
                 foreach (var action in block.Actions)
                 {
                   if (action is DamageRecord record)
@@ -322,7 +324,7 @@ namespace EQLogParser
             StatsBuildTrace.Stage(trace, "walk");
 
             _raidTotals.Dps = StatsUtil.RatePerSecond(_raidTotals.Total, _raidTotals.TotalSeconds);
-            StatsUtil.PopulateSpecials(_raidTotals);
+            if (options.Scope is null) StatsUtil.PopulateSpecials(_raidTotals);
 
             var uniqueClasses = new HashSet<string>();
             var playerClasses = new Dictionary<string, string>();
@@ -349,7 +351,8 @@ namespace EQLogParser
               // Busy is cut inside the span this row's Sec was just read from, so incoming attempts cannot out-count their own range.
               BusyTimePolicy.Apply(stats, filteredTimeRange);
 
-              var playerClass = PlayerRegistry.Instance.GetPlayerClass(stats.OrigName, lastTime);
+              var playerClass = options.Scope is { } scope ? scope.ClassAt(stats.OrigName, lastTime)
+                : PlayerRegistry.Instance.GetPlayerClass(stats.OrigName, lastTime);
               stats.ClassName = playerClass;
               playerClasses.TryAdd(stats.OrigName, playerClass);
 
@@ -405,6 +408,7 @@ namespace EQLogParser
           }
           catch (Exception ex)
           {
+            options.Stop.ThrowIfCancellationRequested();
             options.BuildFailed = true;
             Log.Error(ex);
             if (StatsBuildTrace.FailFast)

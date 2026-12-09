@@ -74,7 +74,7 @@ namespace EQLogParser
     internal void Add(MezBreakRecord record, double beginTime) => Add(MezBreakRecords, record, beginTime);
     internal void Add(RandomRecord record, double beginTime) => Add(RandomRecords, record, beginTime);
     internal void Add(ResistRecord record, double beginTime) => Add(ResistRecords, record, beginTime);
-    internal void Add(ReceivedSpell spell, double beginTime) => Add(SpellRecords, spell, beginTime);
+    internal void Add(ReceivedSpell spell, double beginTime) => AddSpellRecord(spell, beginTime);
     internal void Add(SpecialRecord record, double beginTime) => Add(SpecialRecords, record, beginTime);
     internal void Add(ZoneRecord record, double beginTime) => Add(ZoneRecords, record, beginTime);
     internal IEnumerable<(double, DeathRecord)> GetAllDeaths() => GetAll(DeathRecords).Select(r => (r.Item1, (DeathRecord)r.Item2));
@@ -89,6 +89,27 @@ namespace EQLogParser
     internal IEnumerable<(double, IAction)> GetSpellsDuring(double beginTime, double endTime, bool reverse = false) =>
       GetDuring(SpellRecords, beginTime, endTime, reverse).Select(r => (r.Item1, (IAction)r.Item2));
 
+    // Spell appends and interruptions share this lock with an export's bounded copy, including same-second appends.
+    internal void VisitSpellSnapshot(List<TimeSegment> windows, Action<double, IAction> copy)
+    {
+      var list = _recordDictionaries[SpellRecords];
+      lock (list)
+      {
+        foreach (var window in windows)
+        {
+          foreach (var group in WindowOf(list, window.BeginTime, window.EndTime, reverse: false))
+          {
+            foreach (var record in group.Records) copy(group.BeginTime, (IAction)record);
+          }
+        }
+      }
+    }
+
+    internal void MarkInterrupted(SpellCast cast)
+    {
+      lock (_recordDictionaries[SpellRecords]) cast.Interrupted = true;
+    }
+
     public void Shutdown()
     {
       _eventTimer?.Dispose();
@@ -99,7 +120,8 @@ namespace EQLogParser
     {
       foreach (var type in TimedRecordTypes)
       {
-        _recordDictionaries[type].Clear();
+        var list = _recordDictionaries[type];
+        lock (list) list.Clear();
       }
 
       _recordNeedsEvent.Clear();
@@ -188,7 +210,7 @@ namespace EQLogParser
 
     internal void Add(SpellCast spell, double beginTime)
     {
-      Add(SpellRecords, spell, beginTime);
+      AddSpellRecord(spell, beginTime);
       if (spell.SpellData?.HasAmbiguity != true)
       {
         return;
@@ -354,6 +376,13 @@ namespace EQLogParser
           }
         }
       }
+    }
+
+    private void AddSpellRecord(IAction record, double beginTime)
+    {
+      var list = _recordDictionaries[SpellRecords];
+      lock (list) Add(list, record, beginTime);
+      _recordNeedsEvent[SpellRecords] = true;
     }
 
     private void Add(string type, IAction record, double beginTime)

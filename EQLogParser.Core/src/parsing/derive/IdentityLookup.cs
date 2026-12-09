@@ -60,7 +60,9 @@ namespace EQLogParser
      /// same dotnet-epoch seconds every fact in the engine carries (DamageFact.TimeS), and PositiveInfinity reads the
      * latest verdict — which is what a grid row or a context menu means by "is this a player".
      */
-    internal static bool IsOneOfUs(string? name, double t)
+    internal static bool IsOneOfUs(string? name, double t) => IsOneOfUs(name, t, LiveVerdict);
+
+    private static bool IsOneOfUs(string? name, double t, Func<string, double, IdentityKind>? verdict)
     {
       if (string.IsNullOrEmpty(name)) return false;
 
@@ -77,10 +79,9 @@ namespace EQLogParser
 
       // 2. Tonight's evidence, when there is any. An Unknown here means the rules never saw the name, not that they
       //    decided against it - so it falls through instead of answering no.
-      var live = LiveVerdict;
-      if (live is not null)
+      if (verdict is not null)
       {
-        var kind = live(name, t);
+        var kind = verdict(name, t);
         if (kind != IdentityKind.Unknown) return kind == IdentityKind.Player;
       }
 
@@ -102,17 +103,18 @@ namespace EQLogParser
      */
     internal static bool IsOneOfUsOrMerc(string? name) => IsOneOfUsOrMerc(name, double.PositiveInfinity);
 
-    internal static bool IsOneOfUsOrMerc(string? name, double t)
+    internal static bool IsOneOfUsOrMerc(string? name, double t) => IsOneOfUsOrMerc(name, t, LiveVerdict);
+
+    internal static bool IsOneOfUsOrMerc(string? name, double t, Func<string, double, IdentityKind>? verdict)
     {
       if (string.IsNullOrEmpty(name)) return false;
-      if (IsOneOfUs(name, t)) return true;
+      if (IsOneOfUs(name, t, verdict)) return true;
 
       // The operator before the session memory: an override is an answer, not a hint, and a stale /target reading must not
       // outvote what a person decided about this name.
       if (IdentityOverrideStore.Instance.TryGet(name, out var chosen)) return chosen == IdentityKind.Merc;
 
-      var live = LiveVerdict;
-      if (live is not null && live(name, t) == IdentityKind.Merc) return true;
+      if (verdict is not null && verdict(name, t) == IdentityKind.Merc) return true;
 
       return PlayerRegistry.Instance.IsMerc(name);
     }
@@ -128,7 +130,9 @@ namespace EQLogParser
    * "The one seam that answers 'is this one of ours?'"). `IsPlayerSide` keeps Mercenary as its own kind: a mercenary is
    * somebody's summon, not a raider, and folding one into the other moves damage onto a column nothing else fills.
    */
-    internal static IdentityKind KindAt(string? name)
+    internal static IdentityKind KindAt(string? name) => KindAt(name, LiveVerdict);
+
+    internal static IdentityKind KindAt(string? name, Func<string, double, IdentityKind>? verdict)
     {
       if (string.IsNullOrEmpty(name)) return IdentityKind.Unknown;
 
@@ -136,10 +140,9 @@ namespace EQLogParser
       if (IdentityOverrideStore.Instance.TryGet(name!, out var chosen)) return chosen;
 
       // Tonight's evidence. Unknown means the rules never saw the name, so it falls through rather than answering.
-      var live = LiveVerdict;
-      if (live is not null)
+      if (verdict is not null)
       {
-        var kind = live(name!, double.PositiveInfinity);
+        var kind = verdict(name, double.PositiveInfinity);
         if (kind != IdentityKind.Unknown) return kind;
       }
 

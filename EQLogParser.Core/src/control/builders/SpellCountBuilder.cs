@@ -52,6 +52,80 @@ namespace EQLogParser
 
     public static double QuerySpells(PlayerStats raidStats, HashSet<IAction> castsDuring,
       HashSet<IAction> receivedDuring, Dictionary<IAction, double> times = null)
+      => WalkSpells(raidStats,
+        // The candidate callback keeps its old placement: every spell READ inside a window got its time recorded,
+        // including ones the min/max clip and the damaging-spell test then refused.
+        times is null ? null : (beginTime, spell) => times[spell] = beginTime,
+        (beginTime, spell) =>
+        {
+          if (spell is ReceivedSpell)
+          {
+            receivedDuring.Add(spell);
+          }
+          else
+          {
+            castsDuring.Add(spell);
+          }
+        });
+
+    /// <summary>Copy each occurrence once, without taking a live cast or landing out of the store.</summary>
+    internal static List<ReportSpellEvent> CaptureReportSpells(TimeRange scope, CancellationToken stop)
+    {
+      var events = new List<ReportSpellEvent>();
+      RecordsStore.Instance.VisitSpellSnapshot(SpellWindows(scope, BuffOffset, HalfOffset), (time, action) =>
+      {
+        stop.ThrowIfCancellationRequested();
+        if (action is SpellCast { SpellData: { } data } cast)
+        {
+          events.Add(new ReportSpellEvent(time, cast.Caster, data, null, false, cast.Interrupted));
+        }
+        else if (action is ReceivedSpell { IsWearOff: false } landing && (landing.HasAmbiguity || landing.SpellData is not null))
+        {
+          // Only query fallbacks leave candidates attached. A parser cast match arrives with one resolved spell.
+          events.Add(new ReportSpellEvent(time, landing.Receiver, landing.HasAmbiguity ? null : landing.SpellData,
+            landing.HasAmbiguity ? landing.Ambiguity.ToArray() : null, true, false));
+        }
+      });
+
+      return events;
+    }
+
+    internal static void WalkReportSpells(TimeRange scope, IReadOnlyList<ReportSpellEvent> events,
+      Func<string, double, string> classAt, Action<ReportSpellEvent, SpellData> accept, CancellationToken stop)
+    {
+      if (scope.TimeSegments.Count == 0) return;
+      var damageWindows = SpellWindows(scope, DmgOffset, 0);
+      var endTime = scope.TimeSegments[^1].EndTime;
+      var window = 0;
+      foreach (var spell in events)
+      {
+        stop.ThrowIfCancellationRequested();
+        var data = spell.Data ?? EQDataStore.ResolveSpellCandidates(spell.Candidates, classAt(spell.Actor, endTime));
+        if (data is null) continue;
+        while (window < damageWindows.Count && spell.Time > damageWindows[window].EndTime) window++;
+        if (data.Damaging < 1 || (window < damageWindows.Count && spell.Time >= damageWindows[window].BeginTime))
+          accept(spell, data);
+      }
+    }
+
+    // Strict interval union: TimeRange.Add also joins near misses, which would admit damage in the holes.
+    private static List<TimeSegment> SpellWindows(TimeRange scope, double lead, double tail)
+    {
+      var result = new List<TimeSegment>();
+      foreach (var segment in scope.TimeSegments)
+      {
+        var from = segment.BeginTime - lead;
+        var to = segment.EndTime + tail;
+        if (result.Count > 0 && from <= result[^1].EndTime)
+          result[^1].EndTime = Math.Max(result[^1].EndTime, to);
+        else
+          result.Add(new TimeSegment(from, to));
+      }
+      return result;
+    }
+
+    private static double WalkSpells(PlayerStats raidStats,
+      Action<double, IAction> candidate, Action<double, IAction> accept)
     {
       var maxTime = raidStats.MaxBeginTime;
       var minTime = raidStats.MinBeginTime;
@@ -65,20 +139,9 @@ namespace EQLogParser
 
         foreach (var (beginTime, spell) in RecordsStore.Instance.GetSpellsDuring(segment.BeginTime - BuffOffset, segment.EndTime + HalfOffset))
         {
-          if (times is not null)
-          {
-            times[spell] = beginTime;
-          }
+          candidate?.Invoke(beginTime, spell);
 
-          var result = double.NaN;
-          if (spell is ReceivedSpell)
-          {
-            result = AddSpell(raidStats, spell, beginTime, endTime, minTime, maxTime, receivedDuring, damageAfter, damageBefore);
-          }
-          else
-          {
-            result = AddSpell(raidStats, spell, beginTime, endTime, minTime, maxTime, castsDuring, damageAfter, damageBefore);
-          }
+          var result = AddSpell(spell, beginTime, endTime, minTime, maxTime, accept, damageAfter, damageBefore);
 
           if (!double.IsNaN(result))
           {
@@ -93,8 +156,8 @@ namespace EQLogParser
       return startTime;
     }
 
-    private static double AddSpell(PlayerStats raidStats, IAction action, double beginTime, double endTime, double minTime, double maxTime,
-      HashSet<IAction> actions, double damageAfter, double damageBefore)
+    private static double AddSpell(IAction action, double beginTime, double endTime, double minTime, double maxTime,
+      Action<double, IAction> accept, double damageAfter, double damageBefore)
     {
       if ((!double.IsNaN(minTime) && beginTime < minTime) || (!double.IsNaN(maxTime) && beginTime > maxTime))
       {
@@ -125,7 +188,7 @@ namespace EQLogParser
       {
         if ((theTime >= damageAfter && theTime <= damageBefore) || spellData == null || spellData.Damaging < 1)
         {
-          actions.Add(theAction);
+          accept(theTime, theAction);
         }
       }
     }

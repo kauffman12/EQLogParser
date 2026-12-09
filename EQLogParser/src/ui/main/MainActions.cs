@@ -13,6 +13,7 @@ using System.Net.Http;
 using System.Reflection;
 using System.Security;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -44,6 +45,7 @@ namespace EQLogParser
     public static readonly List<string> ClassList = [];
     private static readonly ILog Log = LogManager.GetLogger(MethodBase.GetCurrentMethod()?.DeclaringType);
     private static bool _isDone;
+    private static bool _raidReportExporting;
     private static MainWindow _mainWindow;
 
     static MainActions()
@@ -566,6 +568,109 @@ namespace EQLogParser
       }, TaskScheduler.Default);
 
       dialog.ShowDialog();
+    }
+
+    internal static async Task ExportRaidReportAsync(DerivedSnapshot snapshot, IReadOnlyList<DerivedFight> fights, string customTitle)
+    {
+      if (_raidReportExporting) return;
+      var engine = DeriveEngine.Active;
+      if (engine is null || snapshot?.Facts is null)
+      {
+        new MessageWindow("No parsed log opened. Nothing to export.", Resource.FILEMENU_SAVE_FIGHTS).ShowDialog();
+        return;
+      }
+
+      const string stale = "The log or fight list changed before the report could be saved. Select fights and try again.";
+      _raidReportExporting = true;
+      string result = null;
+      try
+      {
+        var dial = int.TryParse(ConfigUtil.GetSetting("TankingSummaryDamageType"), out var value) && value is >= 0 and <= 2 ? value : 0;
+        var options = RaidReportOptions.Capture(dial);
+        var selected = fights.ToArray();
+        var fileName = $"eqlog_{ConfigUtil.PlayerName}_{ConfigUtil.ServerName}-raid-report.html";
+        var path = FileDialogUtil.SaveFile(GetOwner(), null, "raid report export", "HTML File (*.html)|*.html",
+          string.Join("", fileName.Split(Path.GetInvalidFileNameChars())));
+        if (path is null) return;
+
+        result = await BuildAndPublishReportAsync(engine, snapshot, selected, options, customTitle, path, stale);
+      }
+      catch (Exception ex)
+      {
+        Log.Error(ex);
+        result = "Problem saving the raid report. Check Error Log for details.";
+      }
+      finally
+      {
+        _raidReportExporting = false;
+      }
+
+      if (result is not null) new MessageWindow(result, Resource.FILEMENU_SAVE_FIGHTS).ShowDialog();
+    }
+
+    private static async Task<string> BuildAndPublishReportAsync(DeriveEngine engine, DerivedSnapshot snapshot,
+      IReadOnlyList<DerivedFight> selected, RaidReportOptions options, string customTitle, string path, string stale)
+    {
+      if (!ReferenceEquals(engine, DeriveEngine.Active)) return stale;
+      using var cancel = new CancellationTokenSource();
+      var stop = cancel.Token;
+      var dialog = new MessageWindow($"Building a report for {selected.Count} selected fights.", Resource.FILEMENU_SAVE_FIGHTS,
+        MessageWindow.IconType.Save, dismissText: "Cancel");
+      var closed = false;
+      var captureChanged = false;
+      dialog.Closed += (_, _) =>
+      {
+        closed = true;
+        cancel.Cancel();
+      };
+
+      void OnActiveChanged()
+      {
+        if (ReferenceEquals(engine, DeriveEngine.Active)) return;
+        captureChanged = true;
+        cancel.Cancel();
+      }
+
+      var staged = new RaidReportFile(path);
+      DeriveEngine.ActiveChanged += OnActiveChanged;
+      try
+      {
+        dialog.Show();
+        var result = await Task.Run(() =>
+        {
+          var scope = engine.PrepareReport(snapshot, selected, options, stop);
+          if (scope is null) return stale;
+
+          var data = RaidReportBuilder.Build(new RaidReportRequest(scope, customTitle ?? string.Empty, engine.SessionId, stop));
+          if (data is null) return "The selected fights produced no numbers, so there was nothing to report.";
+          staged.Write(writer => RaidReportHtmlWriter.Write(writer, data, stop), stop);
+          return null;
+        }, stop);
+
+        // The final rename and the UI's capture changes cannot interleave. All materialization and writing are off-dispatcher.
+        if (!ReferenceEquals(engine, DeriveEngine.Active)) return stale;
+        stop.ThrowIfCancellationRequested();
+        if (result is not null) return result;
+        staged.Publish(stop);
+        return null;
+      }
+      catch (OperationCanceledException) when (stop.IsCancellationRequested)
+      {
+        return captureChanged ? stale : null;
+      }
+      finally
+      {
+        DeriveEngine.ActiveChanged -= OnActiveChanged;
+        if (!closed) dialog.Close();
+        try
+        {
+          await Task.Run(staged.Dispose);
+        }
+        catch (Exception ex)
+        {
+          Log.Error(ex);
+        }
+      }
     }
 
     internal static void ExportAsHtml(Dictionary<string, SummaryTable> tables)

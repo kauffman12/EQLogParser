@@ -19,9 +19,8 @@ namespace EQLogParser
    */
   internal class DamageGroupCollection : RecordGroupCollection
   {
-    private readonly DamageValidator _damageValidator = new(
-      AppSettings.IsAssassinateDamageEnabled, AppSettings.IsBaneDamageEnabled, AppSettings.IsDamageShieldDamageEnabled,
-      AppSettings.IsFinishingBlowDamageEnabled, AppSettings.IsHeadshotDamageEnabled, AppSettings.IsSlayUndeadDamageEnabled);
+    private readonly DamageValidator _damageValidator;
+    private readonly Func<DamageRecord, string> _creditedRow;
 
     /*
      * "Which raid member owns this attacker name" is a property of the NAME for the length of one walk, and asking the
@@ -31,8 +30,13 @@ namespace EQLogParser
      */
     private readonly Dictionary<string, string> _ownerByAttacker = [];
 
-    internal DamageGroupCollection(List<List<ActionGroup>> recordGroups) : base(recordGroups)
+    internal DamageGroupCollection(List<List<ActionGroup>> recordGroups, DamageValidator validator = null,
+      Func<DamageRecord, string> creditedRow = null) : base(recordGroups)
     {
+      _damageValidator = validator ?? new DamageValidator(AppSettings.IsAssassinateDamageEnabled, AppSettings.IsBaneDamageEnabled,
+        AppSettings.IsDamageShieldDamageEnabled, AppSettings.IsFinishingBlowDamageEnabled, AppSettings.IsHeadshotDamageEnabled,
+        AppSettings.IsSlayUndeadDamageEnabled);
+      _creditedRow = creditedRow;
     }
 
     protected override bool IsValid(RecordWrapper wrapper)
@@ -45,14 +49,20 @@ namespace EQLogParser
       if (wrapper.Record is not DamageRecord record) return false;
 
       var attacker = record.Attacker;
-      if (!_ownerByAttacker.TryGetValue(attacker, out var owner))
+      if (_creditedRow is not null)
       {
-        owner = IdentityLookup.OwnerOf(attacker);
-        _ownerByAttacker[attacker] = owner;
+        into.PlayerName = _creditedRow(record);
       }
+      else
+      {
+        if (!_ownerByAttacker.TryGetValue(attacker, out var owner))
+        {
+          owner = IdentityLookup.OwnerOf(attacker);
+          _ownerByAttacker[attacker] = owner;
+        }
 
-      /* The store's answer wins; the line's own possessive word answers only when it has no opinion (same order as before memoizing). */
-      into.PlayerName = owner ?? (!string.IsNullOrEmpty(record.AttackerOwner) ? record.AttackerOwner : null);
+        into.PlayerName = owner ?? (!string.IsNullOrEmpty(record.AttackerOwner) ? record.AttackerOwner : null);
+      }
       into.Type = record.Type;
       into.Total = record.Total;
       into.ModifiersMask = record.ModifiersMask;

@@ -19997,3 +19997,50 @@ the existing `MainActions.GetFights` door materializes the current scope on dema
 blocks, and returns an empty list when no host exists. No new worker, cache or per-selection eager materialization is added.
 `FightStatsSelectionTest` exercises both panes' actual Loaded/Hide subscriptions, repeated Loaded events, selected-scope
 clearing and All Fights isolation (Windows-only). It does not exercise nonempty fight materialization or realized grids.
+
+## The HTML raid report is one file, and its numbers are the boards' own
+
+**Selected Fights → As HTML Raid Report** writes one offline `.html`: three summaries and up-to-ten-series charts,
+class spell matrices, and linked damage dealt/taken and healing done/received details. The writer consumes typed results,
+encodes user text, and ships inline CSS, SVG and fixed script. No panes, dependencies or network are needed. The
+existing Summary Tables as HTML and the Excel raw-row contract are unchanged.
+
+**Freeze first, compute outside the gate.** The UI captures the dials and selection; `DeriveEngine.PrepareReport` accepts
+only member rows of the still-current published projection. Continued passes can grow old row and index references, so
+session equality alone is not enough. Under `DeriveQuiescent` it materializes exact damage/tanking membership with
+linked hidden charm credit, the heal union, and bounded spell occurrences; `RaidReportScope` copies the applicable
+class histories and identity/owner/membership answers. Hidden custody rows affect accounting, never the selected-life
+count or the visible envelope. Scoped board builds take those lookups and validators explicitly and skip live
+resist/death/special decorations the report does not show. The filter words come from the same options as the math.
+
+**One recipient index feeds two surfaces.** `HealingStatsBuilder.CollectReceived` supplies the tanking *Healed* column
+and the by-healer/by-spell recipient pages, even for someone who took no damage. Outgoing healing has by-spell and
+by-target views; these and the received views are not additive. Unattributed buckets stay on the summary/chart, not in
+the participant index. `RaidReportBuilderTest` reconciles the same selection with the three board builders and all
+healing views, and pins snapshot isolation and failed-board refusal.
+
+**A spell occurrence is read once.** The report merges padded read windows strictly, retains the separate damaging
+windows, and preserves distinct same-second casts. Copy the bounded store slice under the spell-list lock that also
+covers appends and interruption marks. An ingest cast match is already resolved; still-ambiguous landings carry ordered
+candidates and resolve from frozen class at window end, ignoring any live pane's cached fallback. Grouping is a separate
+answer at the event's own second, with columns per (class, actor), including Mercenaries and Unknown Class. Casts,
+interrupts and landings stay separate, including interrupt-only rows; wear-offs stay out. `RaidReportBuilderTest` pins
+these rules, including an overlap and a two-persona actor.
+
+**One clock, exact credit.** Rank each lane by total then stable name, pick ten, and use the builders' accepted records
+with `ChartSeriesBuilder` and `ChartRollingSeries` on a shared log-time axis. The damage walk must ask the private damage
+builder for the exact credited row: a later pet owner may not override a timed record. A series total that disagrees with
+its row aborts the report. Display reduction retains time-bucket extrema, edges and run boundaries; it cannot move a
+table value. Empty lanes still have a section, but no chart. `RaidReportBuilderTest` pins timed-pet credit and the tied
+cutoff; `RaidReportHtmlWriterTest` pins valid SVG, safe text, local links and exact numeric sort keys.
+
+**Only a complete report replaces the destination.** `RaidReportFile` stages UTF-8 beside the target. An empty lane is
+valid; a failed builder, cancelled export or replaced capture may not publish. The final rename is ordered with capture
+changes on the dispatcher; materialization, builds and rendering stay off it. `RaidReportFileTest` pins cancellation and
+partial-write cleanup. `RaidReportPreparationTest` pins projection/session refusal (Windows-only); no automated test
+reaches the save picker, progress window or print layout.
+
+Headless measurements over a whole 1.50M-hit THJ capture: 25,017 selected lives, about 1.27 s to prepare, 1.44 s to build,
+and 0.10 s to write a 4.0 MB file. A 323,565-hit live-format capture had 87 visible selection lives plus eight hidden
+custody rows: about 0.12 s to prepare, 0.40 s to build and 0.04 s to write 7.5 MB. That artifact opened in Firefox with
+network access unavailable; links, sorting in a later summary, chart toggles and matrix filtering worked.

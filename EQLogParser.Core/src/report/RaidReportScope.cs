@@ -1,0 +1,129 @@
+#nullable enable annotations
+
+namespace EQLogParser;
+
+internal sealed record RaidReportOptions(int TankDamageType, MeterDamageFilter Damage, bool AoEHealing, bool SwarmHealing)
+{
+  internal static RaidReportOptions Capture(int tankDamageType) =>
+    new(tankDamageType, MeterDamageFilter.Current, AppSettings.IsAoEHealingEnabled, AppSettings.IsHealingSwarmPetsEnabled);
+
+  internal DamageValidator DamageValidator() => new(Damage.Assassinate, Damage.Bane, Damage.DamageShield,
+    Damage.FinishingBlow, Damage.Headshot, Damage.SlayUndead);
+
+  internal IReadOnlyList<string> FilterWords()
+  {
+    var words = new List<string>
+    {
+      TankDamageType switch
+      {
+        1 => "Tanking counts melee damage only",
+        2 => "Tanking counts non-melee damage only",
+        _ => "Tanking counts all damage types"
+      },
+      AoEHealing ? "AoE healing included" : "AoE healing excluded",
+      SwarmHealing ? "Healing on swarm pets included" : "Healing on swarm pets excluded"
+    };
+
+    var excluded = new List<string>();
+    if (!Damage.Assassinate) excluded.Add("assassinate");
+    if (!Damage.Bane) excluded.Add("bane");
+    if (!Damage.DamageShield) excluded.Add("damage shield");
+    if (!Damage.FinishingBlow) excluded.Add("finishing blow");
+    if (!Damage.Headshot) excluded.Add("headshot");
+    if (!Damage.SlayUndead) excluded.Add("slay undead");
+    words.Add(excluded.Count == 0 ? "All outgoing damage kinds included" : "Excluded outgoing damage kinds: " + string.Join(", ", excluded));
+    return words;
+  }
+}
+
+internal readonly record struct ReportSpellEvent(double Time, string Actor, SpellData? Data,
+  IReadOnlyList<SpellData>? Candidates, bool Received, bool Interrupted);
+
+/// <summary>Board inputs for a scoped build that must not consult the open capture.</summary>
+internal sealed record ScopedBoardInputs(DamageValidator Damage, HealingValidator Healing, Func<string, double, string> ClassAt,
+  Func<string, IdentityKind> Kind, Func<string, string?> Owner, Func<string, bool> IsHealTarget);
+
+/// <summary>The report's input only; none of this owns a capture, fact table, or live spell record.</summary>
+internal sealed class RaidReportScope
+{
+  internal required SummaryInput Input { get; init; }
+  internal required IReadOnlyList<RaidReportFight> Selected { get; init; }
+  internal required RaidReportOptions Options { get; init; }
+  internal required ScopedBoardInputs Board { get; init; }
+  internal required IReadOnlyList<ReportSpellEvent> Spells { get; init; }
+  internal required Func<string, bool> IsSpellParticipant { get; init; }
+
+  internal static RaidReportScope Freeze(SummaryInput input, IReadOnlyList<RaidReportFight> selected, RaidReportOptions options,
+    EntityTimeline? timeline = null, CancellationToken stop = default)
+  {
+    var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    var attackers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    foreach (var fight in input.Fights)
+    {
+      stop.ThrowIfCancellationRequested();
+      names.UnionWith(fight.TankSegments.Keys);
+      foreach (var block in fight.DamageBlocks)
+      {
+        stop.ThrowIfCancellationRequested();
+        foreach (var action in block.Actions)
+        {
+          if (action is not DamageRecord record) continue;
+          Add(attackers, record.Attacker);
+          Add(names, record.AttackerOwner);
+        }
+      }
+    }
+
+    foreach (var (_, heal) in input.Heals ?? [])
+    {
+      stop.ThrowIfCancellationRequested();
+      Add(names, heal.Healer);
+      Add(targets, heal.Healed);
+    }
+
+    var spells = SpellCountBuilder.CaptureReportSpells(input.AllRanges, stop);
+    foreach (var spell in spells) Add(names, spell.Actor);
+    names.UnionWith(attackers);
+    names.UnionWith(targets);
+
+    var owners = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+    foreach (var attacker in attackers)
+    {
+      var owner = timeline is null ? IdentityLookup.OwnerOf(attacker)
+        : timeline.OwnerOf(attacker, double.PositiveInfinity) ?? PlayerRegistry.Instance.GetPlayerFromPet(attacker);
+      owners[attacker] = owner;
+      Add(names, owner);
+    }
+
+    Func<string, double, IdentityKind>? verdict = timeline is null ? IdentityLookup.LiveVerdict
+      : (name, _) => timeline.Identity(name);
+    var kinds = new Dictionary<string, IdentityKind>(StringComparer.OrdinalIgnoreCase);
+    foreach (var name in names) kinds[name] = IdentityLookup.KindAt(name, verdict);
+    var participants = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    foreach (var name in spells.Select(spell => spell.Actor).Distinct(StringComparer.OrdinalIgnoreCase))
+    {
+      if (IdentityLookup.IsOneOfUsOrMerc(name, double.PositiveInfinity, verdict)) participants.Add(name);
+    }
+
+    targets.RemoveWhere(name => kinds[name] is not (IdentityKind.Player or IdentityKind.Merc)
+      && !PlayerRegistry.Instance.IsPetOrPlayerOrMerc(name) && !PlayerRegistry.IsPossiblePlayerName(name));
+
+    return new RaidReportScope
+    {
+      Input = input,
+      Selected = selected,
+      Options = options,
+      Board = new ScopedBoardInputs(options.DamageValidator(), new HealingValidator(options.AoEHealing, options.SwarmHealing),
+        PlayerRegistry.Instance.CaptureClassLookup(names), name => kinds.GetValueOrDefault(name),
+        name => owners.GetValueOrDefault(name), targets.Contains),
+      Spells = spells,
+      IsSpellParticipant = participants.Contains
+    };
+
+    static void Add(HashSet<string> set, string? name)
+    {
+      if (!string.IsNullOrEmpty(name)) set.Add(name);
+    }
+  }
+}

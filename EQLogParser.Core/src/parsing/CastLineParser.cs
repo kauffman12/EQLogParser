@@ -165,7 +165,7 @@ namespace EQLogParser
               {
                 if (action is SpellCast sc && sc.Spell == spellName && sc.Caster == player)
                 {
-                  sc.Interrupted = true;
+                  RecordsStore.Instance.MarkInterrupted(sc);
                   break;
                 }
               }

@@ -1,0 +1,575 @@
+using System.IO;
+using System.Xml.Linq;
+
+namespace EQLogParser;
+
+/*
+ * The HTML raid report's calculation half: one frozen Fight List selection in, three summaries, three charts, spell
+ * counts by class, and a page per participant.
+ *
+ * Every assertion here is a PARITY claim rather than a golden file: the same materialized selection is handed to the
+ * desktop board directly and to the report, and the two must answer with the same numbers. That is the property the
+ * feature lives or dies on — an export that quietly re-implements a board drifts from it.
+ */
+[TestClass]
+[DoNotParallelize]
+public sealed class RaidReportBuilderTest
+{
+    private const string Fixture = "healing-board.txt";
+
+    [TestInitialize]
+    public void Setup()
+    {
+        PipelineHarness.EnsureDataStore();
+        RecordsStore.Instance.Clear(false);
+        PlayerRegistry.Instance.Clear();
+    }
+
+    [TestCleanup]
+    public void Cleanup()
+    {
+        RecordsStore.Instance.Clear(false);
+        PlayerRegistry.Instance.Clear();
+    }
+
+    // The production door, spelled out headlessly: classify, project the rows, stamp sections, materialize. A seeded
+    // harness timeline is NOT classified (AGENTS.md), so every identity question here would read memory alone without
+    // ClassificationRules.Apply.
+    private static SummaryInput Scope(bool secondFightOnly)
+    {
+        var run = PipelineHarness.RunFileDerived(Path.Combine(AppContext.BaseDirectory, "mini-data", "board", Fixture));
+        ClassificationRules.Apply(run.Facts, run.Timeline);
+
+        var index = new FightFactIndex();
+        var rows = FightProjection.Build(run.Facts, run.Timeline, index.OnFact);
+        Sectionizer.StampGroupIds(rows);
+        Assert.IsTrue(rows.Count >= 2, "the fixture should give at least two fight lives to select between");
+
+        if (secondFightOnly)
+        {
+            var last = rows[^1];
+            Assert.AreEqual("A stone sentinel", last.Name, "the fixture's second life is the one this test isolates");
+            rows = [last];
+        }
+
+        // Same seam DeriveEngine.BuildSummaryInput drives: hidden charm pets restored, then the window's heals.
+        var input = FightSummarySource.Build(CharmPetRows.WithHiddenPets(rows, rows), index, run.Facts);
+        return input with { Heals = HealSummarySource.Materialize(run.HealFacts, input.AllRanges) };
+    }
+
+    private static RaidReportData Report(SummaryInput input)
+    {
+        var data = RaidReportBuilder.Build(new RaidReportRequest(Freeze(input), "Fixture raid"));
+        Assert.IsNotNull(data, "a non-empty selection must produce a report");
+        return data!;
+    }
+
+    private static RaidReportScope Freeze(SummaryInput input, RaidReportOptions? options = null) => RaidReportScope.Freeze(input,
+        [.. input.Fights.Select(fight => new RaidReportFight(fight.Name, (int)fight.Id, fight.BeginTime, fight.LastTime))],
+        options ?? RaidReportOptions.Capture(0));
+
+    /*
+     * The desktop board over the same input, built on a private instance so nothing here publishes to a pane. This is the
+     * answer the report is required to match: same options object, same materialized selection, the builder's own event.
+     */
+    private static CombinedStats? Board(SummaryInput input, RaidReportLane lane)
+    {
+        var options = new GenerateStatsOptions
+        {
+            Source = "test parity",
+            AllRanges = input.AllRanges,
+            CollectHitTotals = false
+        };
+        foreach (var fight in input.Fights) options.Npcs.Add(fight);
+
+        CombinedStats? seen = null;
+        void Capture(StatsGenerationEvent e)
+        {
+            if (e.CombinedStats is not null) seen = e.CombinedStats;
+        }
+
+        switch (lane)
+        {
+            case RaidReportLane.Tanking:
+            {
+                var builder = new TankingStatsBuilder();
+                builder.EventsGenerationStatus += Capture;
+                builder.BuildTotalStats(options);
+                return seen;
+            }
+            case RaidReportLane.Healing:
+            {
+                var builder = new HealingStatsBuilder();
+                options.Heals = input.Heals ?? [];
+                builder.EventsGenerationStatus += Capture;
+                builder.BuildTotalStats(options);
+                return seen;
+            }
+            default:
+            {
+                var builder = new DamageStatsBuilder();
+                builder.EventsGenerationStatus += Capture;
+                builder.BuildTotalStats(options);
+                return seen;
+            }
+        }
+    }
+
+    [TestMethod]
+    public void Report_MatchesTheDamageBoardForTheSameSelection()
+    {
+        var input = Scope(secondFightOnly: false);
+        var report = Report(input);
+        var board = Board(input, RaidReportLane.Damage) ?? throw new AssertFailedException("board produced nothing");
+
+        Assert.AreEqual(board.RaidStats.Total, report.Damage.GrandTotal, "the section's grand total is the board's raid total");
+        Assert.AreEqual(board.StatsList.Count, report.Damage.Rows.Count, "every top-level board row reaches the report table");
+
+        for (var i = 0; i < board.StatsList.Count; i++)
+        {
+            var expected = board.StatsList[i];
+            var actual = report.Damage.Rows[i];
+            Assert.AreEqual(expected.Name, actual.Name, $"row {i + 1} name");
+            Assert.AreEqual(i + 1, actual.Rank, "rank follows the board's own ordering");
+            Assert.AreEqual(expected.Total, actual.Total, $"{expected.Name} total");
+            Assert.AreEqual(expected.Dps, actual.Rate, $"{expected.Name} rate");
+            Assert.AreEqual(expected.Sdps, actual.RaidRate, $"{expected.Name} in-raid rate");
+        }
+    }
+
+    [TestMethod]
+    public void Report_MatchesTheHealingAndTankingBoards()
+    {
+        var input = Scope(secondFightOnly: false);
+        var report = Report(input);
+
+        var healing = Board(input, RaidReportLane.Healing) ?? throw new AssertFailedException("healing board produced nothing");
+        Assert.AreEqual(healing.RaidStats.Total, report.Healing.GrandTotal, "healing grand total");
+        CollectionAssert.AreEqual(healing.StatsList.Select(row => row.Total).ToList(),
+            report.Healing.Rows.Select(row => row.Total).ToList(), "healing rows in board order");
+
+        var tanking = Board(input, RaidReportLane.Tanking) ?? throw new AssertFailedException("tanking board produced nothing");
+        Assert.AreEqual(tanking.RaidStats.Total, report.Tanking.GrandTotal, "tanking grand total");
+        CollectionAssert.AreEqual(tanking.StatsList.Select(row => row.Total).ToList(),
+            report.Tanking.Rows.Select(row => row.Total).ToList(), "tanking rows in board order");
+    }
+
+    /*
+     * The scope claim the whole feature rests on: exporting ONE fight life must not quote the other one. The fixture's
+     * first pull is a training dummy and its second is a stone sentinel, so a leak is visible by name.
+     */
+    [TestMethod]
+    public void Report_OneSelectedLife_ExcludesTheUnselectedPull()
+    {
+        var scoped = Report(Scope(secondFightOnly: true));
+
+        Assert.AreEqual(1, scoped.FightCount, "one life selected");
+        Assert.AreEqual("A stone sentinel", scoped.Fights[0].Name);
+        Assert.IsTrue(scoped.Damage.Rows.Count > 0, "the selected life has damage to report");
+
+        foreach (var row in scoped.Tanking.Rows)
+        {
+            Assert.IsFalse(row.Name.Contains("training dummy", StringComparison.OrdinalIgnoreCase),
+                $"an unselected NPC opened a tanking row: {row.Name}");
+        }
+
+        // Healing rides the selection's window, not its fight ids: the first pull's heals sit outside it.
+        var totalHealing = scoped.Healing.Rows.Sum(row => row.Total);
+        var fullReport = Report(Scope(secondFightOnly: false));
+        Assert.IsTrue(totalHealing < fullReport.Healing.Rows.Sum(row => row.Total),
+            "a one-life report must not carry the whole capture's healing");
+    }
+
+    [TestMethod]
+    public void Report_PlayerPages_CoverHealersTanksAndRecipients()
+    {
+        var report = Report(Scope(secondFightOnly: false));
+
+        var akira = report.Players.FirstOrDefault(page => page.Name == "Akira");
+        Assert.IsNotNull(akira, "the top damage dealer gets a page");
+        Assert.IsTrue(akira!.DamageDone > 0, "his page carries his damage");
+
+        /*
+         * His board row is the combined `Akira +Pets` row, which accumulates totals but never spell detail: the detail lives
+         * on the folded contributor rows. A page that read only the parent printed an empty breakdown for every raid member
+         * with a pet, which is most of them. The contributors' sums must still equal the row above them.
+         */
+        Assert.IsTrue(akira.DamageDealt.Count > 0, "and the breakdown behind it");
+        Assert.AreEqual(akira.DamageDone, akira.DamageDealt.Sum(row => row.Total),
+            "the breakdown's contributors sum to the board row, so nothing is counted twice");
+
+        var ysolde = report.Players.FirstOrDefault(page => page.Name == "Ysolde");
+        Assert.IsNotNull(ysolde, "a healer gets a page even where she is not the top hitter");
+        Assert.IsTrue(ysolde!.HealingDone > 0);
+        Assert.IsTrue(ysolde.HealingDoneBreakdown.Count > 0, "her healing breaks down by spell");
+
+        /*
+         * Corvyn is only ever healed in this fixture — no damage dealt, no tanking row. The desktop shows that number by
+         * decorating a tanking row; a report that copied the decoration would drop her entirely, which is the bug the
+         * recipient index exists to prevent.
+         */
+        var corvyn = report.Players.FirstOrDefault(page => page.Name == "Corvyn");
+        Assert.IsNotNull(corvyn, "a name with only healing received still gets a page");
+        Assert.IsTrue(corvyn!.HealingReceived > 0);
+        Assert.IsTrue(corvyn.Healers.Any(row => row.Name == "Ysolde"), "and says who did it");
+        Assert.AreEqual(0, corvyn.DamageDone);
+
+        var tank = report.Tanking.Rows.Single(row => row.Name == "Akira");
+        Assert.AreEqual(6300L, akira.HealingReceived);
+        Assert.AreEqual(akira.HealingReceived, tank.ReceivedHealing);
+        Assert.AreEqual(akira.HealingReceived, akira.Healers.Sum(row => row.Total));
+        Assert.AreEqual(akira.HealingReceived, akira.ReceivedSpells.Sum(row => row.Total));
+        Assert.AreEqual(ysolde.HealingDone, ysolde.HealingDoneByTarget.Sum(row => row.Total));
+    }
+
+    [TestMethod]
+    public void Report_Charts_DrawOneChartPerLaneAndBreakAcrossGaps()
+    {
+        var report = Report(Scope(secondFightOnly: false));
+
+        foreach (var chart in new[] { report.Damage.Chart, report.Healing.Chart, report.Tanking.Chart })
+        {
+            Assert.IsNotNull(chart, "each lane gets its one chart");
+            Assert.IsTrue(chart!.Series.Count <= RaidReportBuilder.ChartSeriesLimit, "at most ten lines");
+            Assert.AreEqual(report.Damage.Chart!.FromTime, chart.FromTime);
+            Assert.AreEqual(report.Damage.Chart!.ToTime, chart.ToTime);
+            Assert.AreEqual(RollingWindow.Seconds, chart.WindowSeconds, "the boards' own six-second rolling window");
+
+            foreach (var series in chart.Series)
+            {
+                Assert.IsTrue(series.Points.Count > 0);
+                var previous = double.NaN;
+                foreach (var point in series.Points)
+                {
+                    Assert.IsTrue(double.IsNaN(previous) || point.Time >= previous, "points ascend in log time");
+                    previous = point.Time;
+                }
+            }
+        }
+
+        // The damage chart must be the damage lane's top names — not the union of every name in the report.
+        var chartNames = report.Damage.Chart!.Series.Select(series => series.Name).ToList();
+        var expected = report.Damage.Rows.Take(RaidReportBuilder.ChartSeriesLimit).Select(row => row.Name).ToList();
+        CollectionAssert.AreEqual(expected, chartNames, "the plotted lines are the ranked rows, in rank order");
+    }
+
+    /*
+     * Chart-to-table reconciliation. The line for a name is built from that lane's own accepted records, so what it
+     * summed has to be what the table row says — a difference of attribution (the walk resolves an attacker to its
+     * owner; the board folds the same pair) would show here rather than in a browser.
+     */
+    [TestMethod]
+    public void Report_ChartSeries_ReconcileWithTheirSummaryRows()
+    {
+        var report = Report(Scope(secondFightOnly: false));
+
+        foreach (var (section, series) in new[]
+        {
+            (report.Damage, report.Damage.Chart!), (report.Tanking, report.Tanking.Chart!), (report.Healing, report.Healing.Chart!)
+        })
+        {
+            foreach (var line in series.Series)
+            {
+                var baseName = line.Name.EndsWith(" +Pets", StringComparison.Ordinal)
+                    ? line.Name[..^" +Pets".Length] : line.Name;
+                var row = section.Rows.FirstOrDefault(candidate => candidate.Name == line.Name
+                    || candidate.Name == baseName || candidate.Name == baseName + " +Pets");
+                Assert.IsNotNull(row, $"{line.Name} is plotted but has no table row");
+                Assert.AreEqual(row!.Total, line.TotalAmount, $"{line.Name}: chart total vs table total");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void Report_SpellCounts_GroupByTheClassAtTheSpellSOwnSecond()
+    {
+        var input = Scope(secondFightOnly: false);
+        var time = input.AllRanges.TimeSegments[0].BeginTime + 2;
+
+        // Casts written straight into the store: the report reads the same seam the Spell Counts pane does.
+        RecordsStore.Instance.Add(new SpellCast { Caster = "Ysolde", Spell = "Celestial Regeneration IX", SpellData = Spell("Celestial Regeneration IX") }, time);
+        RecordsStore.Instance.Add(new SpellCast { Caster = "Marek", Spell = "Heal", SpellData = Spell("Heal") }, time + 1);
+        RecordsStore.Instance.Add(new SpellCast { Caster = "Marek", Spell = "Heal", SpellData = Spell("Heal"), Interrupted = true }, time + 2);
+
+        var report = Report(input);
+
+        Assert.IsTrue(report.SpellClasses.Count > 0, "the class groups come from the actors, not from the spell's own class");
+        foreach (var group in report.SpellClasses)
+        {
+            var castTotal = group.Casts.Sum(row => row.Total);
+            Assert.AreEqual(group.CastTotal, castTotal, $"{group.ClassName}: casts per column vs the group total");
+
+            foreach (var row in group.Casts)
+            {
+                Assert.AreEqual(row.ByPlayer.Values.Sum(count => (long)count), row.Total, $"{row.Spell}: cells vs row total");
+            }
+        }
+
+        var marek = report.SpellClasses.SelectMany(group => group.Casts)
+            .FirstOrDefault(row => row.Spell == "Heal");
+        Assert.IsNotNull(marek, "the cast row is there");
+        Assert.AreEqual(1u, marek!.ByPlayer["Marek"], "a successful cast counts; an interrupted one does not");
+
+        var interrupted = report.SpellClasses.Sum(group => group.InterruptedTotal);
+        Assert.AreEqual(1L, interrupted, "and the interrupt is reported separately rather than vanishing");
+    }
+
+    /*
+     * The grouping claim itself. A cast belongs to the class its caster was wearing at the spell's OWN second, so a raider
+     * who swapped personas between pulls appears in both groups with the right casts in each — and not in one group decided
+     * by whoever they finished as, nor by the spell's own class ("Heal" is cast by four classes, and grouping by that would
+     * put a wizard's heals under Cleric). Headless classification records no classes (AGENTS.md: class writes need the app's
+     * host hook), so this test seeds the two windows it is asking about.
+     */
+    [TestMethod]
+    public void Report_SpellCounts_APersonaSwapSplitsOneNameAcrossTwoGroups()
+    {
+        var input = Scope(secondFightOnly: false);
+        var begin = input.AllRanges.TimeSegments[0].BeginTime;
+
+        /*
+         * Class is a HOST HOOK (`CombatRecordLookup.IsValidClassName` defaults to "nothing is a class"; App.xaml.cs wires it
+         * to the spell data), so a headless test that writes class windows has to wire the door itself — and hand it back.
+         */
+        var classDoor = CombatRecordLookup.IsValidClassName;
+        CombatRecordLookup.IsValidClassName = name => name is "Wizard" or "Cleric";
+        try
+        {
+            // Confidence 1 is what a cast-derived class carries; a low-confidence sighting (2) would need several of
+            // them before it could move a name off the class its own spells already declared.
+            PlayerRegistry.Instance.SetActivePlayerClass("Marek", "Wizard", 1, begin - 60);
+            PlayerRegistry.Instance.SetActivePlayerClass("Marek", "Cleric", 1, begin + 30);
+        }
+        finally
+        {
+            CombatRecordLookup.IsValidClassName = classDoor;
+        }
+
+        RecordsStore.Instance.Add(new SpellCast { Caster = "Marek", Spell = "Soul Blaze", SpellData = Spell("Soul Blaze") }, begin + 2);
+        RecordsStore.Instance.Add(new SpellCast { Caster = "Marek", Spell = "Heal", SpellData = Spell("Heal") }, begin + 40);
+
+        var report = Report(input);
+        Console.WriteLine("PROBE ranges=" + string.Join(",", input.AllRanges.TimeSegments.Select(x => x.BeginTime + "-" + x.EndTime)) + " store=[" + string.Join("|", RecordsStore.Instance.GetSpellsDuring(double.NegativeInfinity, double.PositiveInfinity).Select(e => e.Item1 + ":" + (e.Item2 is ReceivedSpell ? "recv " : e.Item2 is SpellCast ? "cast " : "?") + ((SpellCast)e.Item2).Spell + " by " + ((SpellCast)e.Item2).Caster)) + "]");
+
+        var wizard = report.SpellClasses.FirstOrDefault(group => group.ClassName == "Wizard");
+        var cleric = report.SpellClasses.FirstOrDefault(group => group.ClassName == "Cleric");
+        Assert.IsNotNull(wizard, "the casts from the wizard window are grouped as a wizard's");
+        Assert.IsNotNull(cleric, "and the casts after the swap as a cleric's");
+
+        Assert.IsTrue(wizard!.Casts.Any(row => row.Spell.StartsWith("Soul Blaze", StringComparison.OrdinalIgnoreCase)
+            && row.ByPlayer.TryGetValue("Marek", out var count) && count == 1), "the wizard group carries the wizard cast");
+        Assert.IsTrue(cleric!.Casts.Any(row => row.Spell == "Heal" && row.ByPlayer.TryGetValue("Marek", out var heals) && heals == 1),
+            "and the cleric group carries the cleric one");
+
+        Assert.IsFalse(wizard.Casts.Any(row => row.Spell == "Heal"), "no cast moves to the group the caster was not wearing then");
+        Assert.IsFalse(cleric.Casts.Any(row => row.Spell.StartsWith("Soul Blaze", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /*
+     * Casts and landings are two matrices, two totals and two tables on the page. Folding them is the easy mistake — a buff
+     * landing reads like a buff cast — and the report would then credit every raid member with "casting" the songs and
+     * procs that merely arrived on them. A successful cast, an interrupted one and a landing are three different counts.
+     */
+    [TestMethod]
+    public void Report_SpellCounts_CastsAndLandingsStayTwoSeparateNumbers()
+    {
+        var input = Scope(secondFightOnly: false);
+        var time = input.AllRanges.TimeSegments[0].BeginTime + 2;
+
+        var castSpell = Spell("Heal");
+        var landingSpell = Spell("Shieldwall");
+
+        RecordsStore.Instance.Add(new SpellCast { Caster = "Marek", Spell = castSpell.Name, SpellData = castSpell }, time);
+        RecordsStore.Instance.Add(new ReceivedSpell { Receiver = "Ysolde", SpellData = landingSpell }, time + 1);
+
+        var groups = Report(input).SpellClasses;
+
+        var castRows = groups.SelectMany(group => group.Casts).ToList();
+        Assert.IsTrue(castRows.Any(row => row.Spell == castSpell.NameAbbrv && row.ByPlayer["Marek"] == 1u), "the cast is in the cast matrix");
+        Assert.IsFalse(castRows.Any(row => row.Spell == landingSpell.NameAbbrv), "a landing never appears as a cast");
+
+        var receivedRows = groups.SelectMany(group => group.Received).ToList();
+        Assert.IsTrue(receivedRows.Any(row => row.Spell == landingSpell.NameAbbrv && row.ByPlayer["Ysolde"] == 1u), "the landing is in the received matrix");
+        Assert.IsFalse(receivedRows.Any(row => row.Spell == castSpell.NameAbbrv), "and a cast never appears as a landing");
+
+        Assert.AreEqual(1L, groups.Sum(group => group.CastTotal), "the cast total counts one cast");
+        Assert.AreEqual(1L, groups.Sum(group => group.ReceivedTotal), "and the received total counts one landing, not two events");
+    }
+
+    [TestMethod]
+    public void Report_ExpandedWindowsCountEachOccurrenceOnceAndKeepDamagingBounds()
+    {
+        var input = Scope(secondFightOnly: false);
+        var time = input.AllRanges.TimeSegments[0].BeginTime + 15;
+        var buff = new SpellData { Name = "Review Buff", NameAbbrv = "Review Buff" };
+        var nuke = new SpellData { Name = "Review Nuke", NameAbbrv = "Review Nuke", Damaging = 1 };
+        RecordsStore.Instance.Add(new SpellCast { Caster = "Marek", SpellData = buff }, time);
+        RecordsStore.Instance.Add(new SpellCast { Caster = "Marek", SpellData = buff }, time);
+        RecordsStore.Instance.Add(new SpellCast { Caster = "Marek", SpellData = nuke }, time);
+        RecordsStore.Instance.Add(new ReceivedSpell { Receiver = "Ysolde", SpellData = buff }, time);
+        RecordsStore.Instance.Add(new ReceivedSpell { Receiver = "Ysolde", SpellData = buff, IsWearOff = true }, time);
+
+        var groups = Report(input).SpellClasses;
+        Assert.AreEqual(2L, groups.SelectMany(group => group.Casts).Single().Total);
+        Assert.AreEqual(1L, groups.SelectMany(group => group.Received).Single().Total);
+    }
+
+    [TestMethod]
+    public void Report_AmbiguousSpellDoesNotReadOrWriteThePanesCachedFallback()
+    {
+        var input = Scope(secondFightOnly: false);
+        var time = input.AllRanges.TimeSegments[0].BeginTime + 2;
+        var first = new SpellData { Id = "101001", Name = "First", NameAbbrv = "First" };
+        var second = new SpellData { Id = "101002", Name = "Second", NameAbbrv = "Second" };
+        var landing = new ReceivedSpell { Receiver = "Ysolde" };
+        landing.AddAmbiguity([first, second]);
+        RecordsStore.Instance.Add(landing, time);
+
+        Assert.AreEqual("First", Report(input).SpellClasses.SelectMany(group => group.Received).Single().Spell);
+        Assert.IsNull(landing.SpellData);
+        landing.SpellData = second;
+        Assert.AreEqual("First", Report(input).SpellClasses.SelectMany(group => group.Received).Single().Spell);
+        Assert.AreSame(second, landing.SpellData);
+    }
+
+    [TestMethod]
+    public void Report_FrozenSpellsKeepStatusClassesAndAdmissionAfterTheStoresChange()
+    {
+        var input = Scope(secondFightOnly: false);
+        var time = input.AllRanges.TimeSegments[0].BeginTime + 2;
+        var spell = new SpellData { Name = "Interrupt Only", NameAbbrv = "Interrupt Only" };
+        var cast = new SpellCast { Caster = "Marek", SpellData = spell, Interrupted = true };
+        RecordsStore.Instance.Add(cast, time);
+        var validator = CombatRecordLookup.IsValidClassName;
+        CombatRecordLookup.IsValidClassName = name => name is "Wizard" or "Cleric";
+        try
+        {
+            PlayerRegistry.Instance.SetActivePlayerClass("Marek", "Wizard", 1, time);
+            var scope = Freeze(input);
+            cast.Interrupted = false;
+            PlayerRegistry.Instance.SetActivePlayerClass("Marek", "Cleric", 1, time);
+            RecordsStore.Instance.Add(new SpellCast { Caster = "Marek", SpellData = spell }, time);
+            RecordsStore.Instance.Clear(false);
+            PlayerRegistry.Instance.Clear();
+
+            var report = RaidReportBuilder.Build(new RaidReportRequest(scope));
+            Assert.IsNotNull(report);
+            var wizard = report.SpellClasses.Single(group => group.ClassName == "Wizard");
+            var row = wizard.Casts.Single();
+            Assert.AreEqual(spell.Name, row.Spell);
+            Assert.AreEqual(0L, row.Total);
+            Assert.AreEqual(1L, wizard.InterruptedTotal);
+            Assert.AreEqual(1u, row.InterruptedByPlayer["Marek"]);
+        }
+        finally
+        {
+            CombatRecordLookup.IsValidClassName = validator;
+        }
+    }
+
+    [TestMethod]
+    public void Report_ChartUsesTimedPetCreditEvenWhenTheUntimedOwnerDisagrees()
+    {
+        var input = Scope(secondFightOnly: false);
+        var owner = IdentityLookup.LiveOwner;
+        try
+        {
+            IdentityLookup.LiveOwner = name => name == "Akira`s pet" ? "Bryn" : null;
+            var report = Report(input);
+            var row = report.Damage.Rows.Single(row => row.Name == "Akira +Pets");
+            Assert.AreEqual(6550L, row.Total);
+            Assert.AreEqual(row.Total, report.Damage.Chart?.Series.Single(line => line.Name == row.Name).TotalAmount);
+        }
+        finally
+        {
+            IdentityLookup.LiveOwner = owner;
+        }
+    }
+
+    [TestMethod]
+    public void Report_UsesTheFrozenHealingFilterInBothViews()
+    {
+        var input = Scope(secondFightOnly: false);
+        var options = RaidReportOptions.Capture(0) with { SwarmHealing = false };
+        var enabled = AppSettings.IsHealingSwarmPetsEnabled;
+        try
+        {
+            var scope = Freeze(input, options);
+            AppSettings.IsHealingSwarmPetsEnabled = true;
+            var report = RaidReportBuilder.Build(new RaidReportRequest(scope));
+            Assert.IsNotNull(report);
+            CollectionAssert.Contains(report.Filters.ToList(), "Healing on swarm pets excluded");
+            Assert.IsFalse(report.Players.Any(page => page.Name == "Akira`s pet"));
+            var tolzol = report.Players.Single(page => page.Name == "Tolzol");
+            Assert.IsFalse(tolzol.HealingDoneByTarget.Any(row => row.Name == "Akira`s pet"));
+        }
+        finally
+        {
+            AppSettings.IsHealingSwarmPetsEnabled = enabled;
+        }
+    }
+
+    [TestMethod]
+    public void Report_TiesAtTheTenthSlotUseTheSameRankInTableAndChart()
+    {
+        var timeline = new EntityTimeline();
+        const long start = 63912825600;
+        var facts = new DamageFactTable();
+        var boss = facts.InternName("Raid Target");
+        timeline.SetIdentity("Raid Target", IdentityKind.Npc, RuleStrength.Certain, "test");
+        // Reverse name order so the last actor ingested actually ranks first.
+        for (var i = 10; i >= 0; --i)
+        {
+            var name = $"Raider{(char)('a' + i)}";
+            timeline.SetIdentity(name, IdentityKind.Player, RuleStrength.Certain, "test");
+            facts.AddFact(new DamageFact(10 - i, start, facts.InternName(name), boss, 100, LabelTypes.Melee, 0, 0,
+                DamageFactTable.NoSubtype));
+        }
+
+        var index = new FightFactIndex(timeline);
+        var fights = FightProjection.Build(facts, timeline, index.OnFact);
+        var report = Report(FightSummarySource.Build(fights, index, facts));
+        Assert.AreEqual(11, report.Damage.Rows.Count);
+        Assert.AreEqual("Raidera", report.Damage.Rows[0].Name);
+        Assert.AreEqual("Raiderk", report.Damage.Rows[^1].Name);
+        Assert.IsNotNull(report.Damage.Chart);
+        CollectionAssert.AreEqual(report.Damage.Rows.Take(10).Select(row => row.Name).ToArray(),
+            report.Damage.Chart.Series.Select(line => line.Name).ToArray());
+    }
+
+    [TestMethod]
+    public void Report_AFailedBoardCannotMasqueradeAsAnEmptyLane()
+    {
+        var scoped = Freeze(Scope(secondFightOnly: false));
+        var broken = new RaidReportScope
+        {
+            Input = scoped.Input,
+            Selected = scoped.Selected,
+            Options = scoped.Options,
+            Board = scoped.Board with { ClassAt = (_, _) => throw new InvalidOperationException("scoped build failure") },
+            Spells = scoped.Spells,
+            IsSpellParticipant = scoped.IsSpellParticipant
+        };
+        var failFast = StatsBuildTrace.FailFast;
+        try
+        {
+            StatsBuildTrace.FailFast = false;
+            var error = Assert.ThrowsExactly<InvalidOperationException>(() => RaidReportBuilder.Build(new RaidReportRequest(broken)));
+            StringAssert.Contains(error.Message, "damage board failed");
+        }
+        finally
+        {
+            StatsBuildTrace.FailFast = failFast;
+        }
+    }
+
+    private static SpellData Spell(string name) =>
+        EQDataStore.Instance.GetSpellByName(name) ?? EQDataStore.Instance.AddUnknownSpell(name);
+
+    [TestMethod]
+    public void Report_EmptySelection_AnswerIsNull()
+    {
+        var scope = Freeze(new SummaryInput([], new TimeRange()) { Heals = [] });
+        Assert.IsNull(RaidReportBuilder.Build(new RaidReportRequest(scope)));
+    }
+}

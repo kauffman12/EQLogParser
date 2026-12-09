@@ -1143,6 +1143,31 @@ namespace EQLogParser
       MainActions.ExportWorkbook(snapshot, selected, customTitle);
     }
 
+    /*
+     * The HTML raid report takes the same selection the workbook takes — the fight list's own rows as the operator filtered
+     * and selected them, a group gesture being the usual way to pick a raid event — and refuses an empty one in words for the
+     * same reason: reporting the whole night because nothing was clicked is not what the click meant.
+     */
+    private async void MenuItemExportRaidReportClick(object sender, RoutedEventArgs e)
+    {
+      if (string.IsNullOrEmpty(AppSettings.CurrentLogFile))
+      {
+        new MessageWindow("No Log File Opened. Nothing to Export.", Resource.FILEMENU_SAVE_FIGHTS).ShowDialog();
+        return;
+      }
+
+      if (npcWindow?.Content is not FightTable fightTable || !fightTable.SessionActive) return;
+      var (snapshot, selected) = fightTable.GetExportSelection();
+      if (selected.Count == 0)
+      {
+        new MessageWindow("No Fights Selected. Nothing to Export.", Resource.FILEMENU_SAVE_FIGHTS).ShowDialog();
+        return;
+      }
+
+      var customTitle = playerParseTextWindow.Content is ParsePreview preview ? preview.CustomTitle : null;
+      await MainActions.ExportRaidReportAsync(snapshot, selected, customTitle);
+    }
+
     private void MenuItemExportNpcNamesClick(object sender, RoutedEventArgs e)
     {
       var pickedFile = FileDialogUtil.SaveFile(this, null, "npc names export", "Text Files (*.txt)|*.txt");

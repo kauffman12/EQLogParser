@@ -40,6 +40,8 @@ namespace EQLogParser
     public long MinSeconds { get; set; } = -1;
     // Per invocation, reset by the builder wrapper. A caught failure is not an answer the summary gate can cache.
     internal bool BuildFailed { get; set; }
+    internal ScopedBoardInputs Scope { get; init; }
+    internal CancellationToken Stop { get; init; }
     public int DamageType { get; set; }
     public TimeRange AllRanges { get; set; }
 

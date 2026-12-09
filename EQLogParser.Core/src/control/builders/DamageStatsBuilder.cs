@@ -264,7 +264,7 @@ namespace EQLogParser
                   {
                     if (action is DamageRecord record)
                     {
-                      UpdatePetMapping(record);
+                      UpdatePetMapping(record, options.Scope);
                     }
                   }
                 }
@@ -280,7 +280,7 @@ namespace EQLogParser
                 {
                   if (action is DamageRecord record)
                   {
-                    UpdatePetMapping(record);
+                    UpdatePetMapping(record, options.Scope);
                   }
                 }
               }
@@ -304,6 +304,7 @@ namespace EQLogParser
         }
         catch (Exception ex)
         {
+          options.Stop.ThrowIfCancellationRequested();
           options.BuildFailed = true;
           Log.Error(ex);
           if (StatsBuildTrace.FailFast)
@@ -341,6 +342,19 @@ namespace EQLogParser
       }
     }
 
+    // Asked only after this private builder has gathered every pet mapping for the scope.
+    internal string CreditedRow(DamageRecord record)
+    {
+      var owner = RecordOwner(record);
+      return IsOwnRow(record.Attacker, owner) ? record.Attacker : PetRowName(owner ?? record.Attacker);
+    }
+
+    private string RecordOwner(DamageRecord record) => !string.IsNullOrEmpty(record.AttackerOwner) ? record.AttackerOwner
+      : _petToPlayer.TryGetValue(record.Attacker, out var owner) ? owner : null;
+
+    private bool IsOwnRow(string attacker, string owner) =>
+      (owner is null && !_playerPets.ContainsKey(attacker)) || Labels.IsUnassignedOwner(owner);
+
     private void ComputeDamageStats(GenerateStatsOptions options, in StatsBuildTrace.Handle trace)
     {
       lock (_lock)
@@ -350,7 +364,7 @@ namespace EQLogParser
         {
           var childrenStats = new Dictionary<string, Dictionary<string, PlayerStats>>();
           var topLevelStats = new Dictionary<string, PlayerStats>();
-          var damageValidator = new DamageValidator(
+          var damageValidator = options.Scope?.Damage ?? new DamageValidator(
             AppSettings.IsAssassinateDamageEnabled, AppSettings.IsBaneDamageEnabled, AppSettings.IsDamageShieldDamageEnabled,
             AppSettings.IsFinishingBlowDamageEnabled, AppSettings.IsHeadshotDamageEnabled, AppSettings.IsSlayUndeadDamageEnabled);
           // A pet name can occur under several charmers in one selection; never share their mutable child rows.
@@ -429,14 +443,13 @@ namespace EQLogParser
               var swings = new DamageSwingAccounting();
               foreach (var block in CollectionsMarshal.AsSpan(group))
               {
+                options.Stop.ThrowIfCancellationRequested();
                 foreach (var action in block.Actions)
                 {
                   if (action is DamageRecord record)
                   {
                     var isValid = damageValidator.IsValid(record);
-                    // Timed record ownership wins over the legacy name-only fallback, including before a charm hand-off.
-                    var player = !string.IsNullOrEmpty(record.AttackerOwner) ? record.AttackerOwner
-                      : _petToPlayer.TryGetValue(record.Attacker, out var mapped) ? mapped : null;
+                    var player = RecordOwner(record);
                     var stats = GetRow(record.Attacker, Labels.IsUnassignedOwner(player) ? null : player);
 
                     if (record.Type == Labels.Bane && !isValid)
@@ -455,7 +468,8 @@ namespace EQLogParser
                       var attackerKey = record.Attacker ?? string.Empty;
                       if (!petAnswers.TryGetValue(attackerKey, out var isAttackerPet))
                       {
-                        petAnswers[attackerKey] = isAttackerPet = IdentityLookup.IsPet(record.Attacker);
+                        petAnswers[attackerKey] = isAttackerPet = options.Scope is { } scope
+                          ? scope.Kind(attackerKey) == IdentityKind.Pet : IdentityLookup.IsPet(record.Attacker);
                       }
 
                       var isNewFrame = StatsUtil.CheckNewFrame(prevPlayerTimes, stats, block.BeginTime);
@@ -465,7 +479,7 @@ namespace EQLogParser
                       StatsUtil.UpdateDamageStats(stats, record, isNewFrame, isAttackerPet, swing);
                       BusyTimePolicy.Note(stats, block.BeginTime);
 
-                      if ((player is null && !_playerPets.ContainsKey(record.Attacker)) || Labels.IsUnassignedOwner(player))
+                      if (IsOwnRow(record.Attacker, player))
                       {
                         topLevelStats[record.Attacker] = stats;
                         stats.IsTopLevel = true;
@@ -514,7 +528,7 @@ namespace EQLogParser
             StatsBuildTrace.Stage(trace, "walk");
 
             _raidTotals.Dps = StatsUtil.RatePerSecond(_raidTotals.Total, _raidTotals.TotalSeconds);
-            StatsUtil.PopulateSpecials(_raidTotals, true);
+            if (options.Scope is null) StatsUtil.PopulateSpecials(_raidTotals, true);
 
             var expandedStats = new List<PlayerStats>();
             var uniqueClasses = new HashSet<string>();
@@ -594,7 +608,8 @@ namespace EQLogParser
 
               BusyTimePolicy.Apply(stats, covered);
 
-              var playerClass = PlayerRegistry.Instance.GetPlayerClass(stats.OrigName, lastTime);
+              var playerClass = options.Scope is { } scope ? scope.ClassAt(stats.OrigName, lastTime)
+                : PlayerRegistry.Instance.GetPlayerClass(stats.OrigName, lastTime);
               stats.ClassName = playerClass;
               playerClasses.TryAdd(stats.OrigName, playerClass);
 
@@ -670,6 +685,7 @@ namespace EQLogParser
           }
           catch (Exception ex)
           {
+            options.Stop.ThrowIfCancellationRequested();
             options.BuildFailed = true;
             Log.Error(ex);
             if (StatsBuildTrace.FailFast)
@@ -719,11 +735,10 @@ namespace EQLogParser
       _title = "";
     }
 
-    private void UpdatePetMapping(DamageRecord damage)
+    private void UpdatePetMapping(DamageRecord damage, ScopedBoardInputs scope)
     {
-      // The owner the record itself carries wins; the untimed lookup is the fallback for records that carry none (see the
-      // fold in ComputeDamageStats, which does the same and is where an untimed answer would move damage to the wrong person).
-      var petName = !string.IsNullOrEmpty(damage.AttackerOwner) ? damage.AttackerOwner : IdentityLookup.OwnerOf(damage.Attacker);
+      var petName = !string.IsNullOrEmpty(damage.AttackerOwner) ? damage.AttackerOwner
+        : scope is not null ? scope.Owner(damage.Attacker) : IdentityLookup.OwnerOf(damage.Attacker);
       if (!string.IsNullOrEmpty(petName) && !Labels.IsUnassignedOwner(petName))
       {
         if (!_playerPets.TryGetValue(petName, out var mapping))

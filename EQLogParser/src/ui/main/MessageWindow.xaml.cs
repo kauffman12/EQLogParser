@@ -27,7 +27,7 @@ namespace EQLogParser
     }
 
     public MessageWindow(string text, string caption, IconType type = IconType.Warn, string yes1 = null, string yes2 = null,
-      bool extra = false, bool noButtons = false, bool floatAboveOtherApps = false)
+      bool extra = false, bool noButtons = false, bool floatAboveOtherApps = false, string dismissText = "Ok")
     {
       ThemeConfig.SetCurrentTheme(this);
       InitializeComponent();
@@ -68,7 +68,7 @@ namespace EQLogParser
         image = EFontAwesomeIcon.Solid_InfoCircle;
       }
 
-      cancelButton.Content = "Ok";
+      cancelButton.Content = dismissText;
 
       if (noButtons)
       {

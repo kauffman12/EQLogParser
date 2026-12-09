@@ -354,6 +354,26 @@ namespace EQLogParser
       });
     }
 
+    // Continued passes can append into an old snapshot's rows and index. Only freeze a still-current projection.
+    internal RaidReportScope? PrepareReport(DerivedSnapshot snapshot, IReadOnlyList<DerivedFight> selected,
+      RaidReportOptions options, CancellationToken stop)
+    {
+      return _capture.DeriveQuiescent(() =>
+      {
+        stop.ThrowIfCancellationRequested();
+        if (_disposed || snapshot.SessionId != SessionId || !ReferenceEquals(snapshot, Volatile.Read(ref _meterSnapshot))
+          || selected.Count == 0) return null;
+
+        var members = new HashSet<DerivedFight>(snapshot.AllFights);
+        if (selected.Any(fight => !members.Contains(fight) || fight.RaidPet)) return null;
+        var visible = selected.OrderBy(fight => fight.BeginTime).ThenBy(fight => fight.Id)
+          .Select(fight => new RaidReportFight(fight.Name, fight.Id, fight.BeginTime, fight.LastTime)).ToArray();
+        var input = BuildSummaryInput(snapshot, selected);
+        var report = RaidReportScope.Freeze(input, visible, options, snapshot.Timeline, stop);
+        return _disposed ? null : report;
+      });
+    }
+
     /*
      * The name census for the Identity Table window. Built on demand rather than carried in the snapshot: a derive lands every
      * few seconds while a log loads and a census nobody has open would be thrown away each time.

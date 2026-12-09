@@ -153,7 +153,7 @@ namespace EQLogParser
            */
           _title = _selected.Count > 0 ? _selected[0].Name : null;
 
-          var healingValidator = new HealingValidator(
+          var healingValidator = options.Scope?.Healing ?? new HealingValidator(
             AppSettings.IsAoEHealingEnabled, AppSettings.IsHealingSwarmPetsEnabled);
           _isLimited = healingValidator.IsHealingLimited();
 
@@ -235,6 +235,7 @@ namespace EQLogParser
 
             foreach (var segment in CollectionsMarshal.AsSpan(_raidTotals.Ranges.TimeSegments))
             {
+              options.Stop.ThrowIfCancellationRequested();
               var beginTime = segment.BeginTime;
               var endTime = segment.EndTime;
 
@@ -297,6 +298,7 @@ namespace EQLogParser
 
               for (var j = cursor; j < allHeals.Count && allHeals[j].Item1 <= endTime; j++)
               {
+                options.Stop.ThrowIfCancellationRequested();
                 var healTime = allHeals[j].Item1;
                 var record = allHeals[j].Item2;
 
@@ -329,7 +331,7 @@ namespace EQLogParser
                   }
                 }
 
-                if (!CountedAsOurs(oursByName, record.Healed))
+                if (!(options.Scope is { } scope ? scope.IsHealTarget(record.Healed) : CountedAsOurs(oursByName, record.Healed)))
                 {
                   Drop(j);
                   continue;
@@ -402,6 +404,7 @@ namespace EQLogParser
               var walkCount = filtered ? keptIndices!.Count : segEnd - segStart + 1;
               for (var m = 0; m < walkCount; m++)
               {
+                options.Stop.ThrowIfCancellationRequested();
                 var sourceIndex = filtered ? keptIndices![m] : segStart + m;
                 var healTime = allHeals[sourceIndex].Item1;
                 var record = allHeals[sourceIndex].Item2;
@@ -491,6 +494,7 @@ namespace EQLogParser
         }
         catch (Exception ex)
         {
+          options.Stop.ThrowIfCancellationRequested();
           options.BuildFailed = true;
           Log.Error(ex);
           if (StatsBuildTrace.FailFast)
@@ -499,14 +503,104 @@ namespace EQLogParser
       }
     }
 
+    /*
+     * Who received what, as its own answer rather than as decoration on somebody else's board.
+     *
+     * `PopulateHealing` (the tanking pane's door) is this index projected onto a lane's rows: `Extra` is the total and
+     * `MoreStats` is the row, so "who healed me" rides in on a tanking table. The HTML raid report needs the same numbers
+     * for names that have NO tanking row — a raid member who was healed but never defended an eligible hit is a real
+     * recipient — so the calculation lives here and both doors read it. `counted` narrows the work to the names a caller
+     * will actually look at; the accumulation those names see is identical either way.
+     */
+    internal sealed class ReceivedHealIndex
+    {
+      /// <summary>The recipient's own row: SubStats by spell, SubStats2 by healer.</summary>
+      internal readonly Dictionary<string, PlayerStats> ByName = [];
+
+      /// <summary>Landed healing per recipient name, exactly what a tanking row's `Extra` carries.</summary>
+      internal readonly Dictionary<string, long> Totals = [];
+    }
+
+    /// <summary>The recipients inside <paramref name="window"/>, with the same rates the tanking pane's view gets.</summary>
+    internal ReceivedHealIndex CollectReceived(PlayerStats window, ICollection<string> counted = null, CancellationToken stop = default)
+    {
+      var index = new ReceivedHealIndex();
+
+      // shouldn't happen: nothing was built on this instance yet
+      if (_allHealingGroups == null) return index;
+
+      var minTime = window.MinBeginTime;
+      var maxTime = window.MaxBeginTime;
+
+      foreach (var group in CollectionsMarshal.AsSpan(_allHealingGroups))
+      {
+        foreach (var block in CollectionsMarshal.AsSpan(group))
+        {
+          stop.ThrowIfCancellationRequested();
+          if ((double.IsNaN(minTime) || block.BeginTime >= minTime)
+            && (double.IsNaN(maxTime) || block.BeginTime <= maxTime))
+          {
+            foreach (var action in block.Actions)
+            {
+              if (action is HealRecord record)
+              {
+                if (counted is not null && !counted.Contains(record.Healed)) continue;
+
+                var stats = StatsUtil.CreatePlayerStats(index.ByName, record.Healed);
+                StatsUtil.UpdateHealStats(stats, record);
+
+                var subStats2 = stats.SubStat2Of(record.Healer, record.Type);
+                StatsUtil.UpdateHealStats(subStats2, record);
+
+                var spellStatName = record.SubType ?? Labels.SelfHeal;
+                var spellStats = stats.SubStatOf(spellStatName, record.Type);
+                StatsUtil.UpdateHealStats(spellStats, record);
+
+                var subStats3 = subStats2.SubSubStatOf(spellStatName, HealerHealedKey(record.Healer, record.Healed));
+                StatsUtil.UpdateHealStats(subStats3, record);
+
+                long value = 0;
+                if (index.Totals.TryGetValue(record.Healed, out var total))
+                {
+                  value = total;
+                }
+
+                index.Totals[record.Healed] = record.Total + value;
+              }
+            }
+          }
+        }
+      }
+
+      foreach (var indStats in index.ByName.Values)
+      {
+        UpdateStats(window, indStats, _allHealedBySpellTimeRanges, _allHealedByHealerTimeRanges,
+          _allHealedByHealerSpellTimeRanges, true, minTime, maxTime);
+
+        foreach (var subStat in CollectionsMarshal.AsSpan(indStats.SubStats))
+        {
+          StatsUtil.UpdateCalculations(subStat, indStats);
+        }
+
+        foreach (var subStat2 in CollectionsMarshal.AsSpan(indStats.SubStats2))
+        {
+          StatsUtil.UpdateCalculations(subStat2, indStats);
+
+          foreach (var subSubStats in CollectionsMarshal.AsSpan(subStat2.SubSubStats))
+          {
+            StatsUtil.UpdateCalculations(subSubStats, indStats);
+          }
+        }
+      }
+
+      return index;
+    }
+
     internal bool PopulateHealing(CombinedStats combined)
     {
       lock (_lock)
       {
-        var raidTotals = combined.RaidStats;
         var playerStats = combined.StatsList;
-        var individualStats = new Dictionary<string, PlayerStats>();
-        var totals = new Dictionary<string, long>();
 
         // shouldn't happen
         if (_allHealingGroups == null)
@@ -521,70 +615,29 @@ namespace EQLogParser
           stats.MoreStats = null;
         }
 
-        foreach (var group in CollectionsMarshal.AsSpan(_allHealingGroups))
+        /*
+         * The tanking board decorates its own rows and nothing else, so only those names are gathered. Before this, every
+         * healed name on the capture — thousands of them on a long night — was built and timed to be thrown away unused.
+         */
+        // Ordinal, like the dictionary this replaced: the names came out of the same records and were matched as written.
+        var counted = new HashSet<string>(playerStats.Count, StringComparer.Ordinal);
+        foreach (var stats in playerStats)
         {
-          foreach (var block in CollectionsMarshal.AsSpan(group))
-          {
-            if ((double.IsNaN(raidTotals.MinBeginTime) || block.BeginTime >= raidTotals.MinBeginTime)
-              && (double.IsNaN(raidTotals.MaxBeginTime) || block.BeginTime <= raidTotals.MaxBeginTime))
-            {
-              foreach (var action in block.Actions)
-              {
-                if (action is HealRecord record)
-                {
-                  var stats = StatsUtil.CreatePlayerStats(individualStats, record.Healed);
-                  StatsUtil.UpdateHealStats(stats, record);
-
-                  var subStats2 = stats.SubStat2Of(record.Healer, record.Type);
-                  StatsUtil.UpdateHealStats(subStats2, record);
-
-                  var spellStatName = record.SubType ?? Labels.SelfHeal;
-                  var spellStats = stats.SubStatOf(spellStatName, record.Type);
-                  StatsUtil.UpdateHealStats(spellStats, record);
-
-                  var subStats3 = subStats2.SubSubStatOf(spellStatName, HealerHealedKey(record.Healer, record.Healed));
-                  StatsUtil.UpdateHealStats(subStats3, record);
-
-                  long value = 0;
-                  if (totals.TryGetValue(record.Healed, out var total))
-                  {
-                    value = total;
-                  }
-
-                  totals[record.Healed] = record.Total + value;
-                }
-              }
-            }
-          }
+          counted.Add(stats.Name);
         }
+
+        var index = CollectReceived(combined.RaidStats, counted);
 
         foreach (var stat in CollectionsMarshal.AsSpan(playerStats))
         {
-          if (individualStats.TryGetValue(stat.Name, out var indStats))
+          if (index.ByName.TryGetValue(stat.Name, out var indStats))
           {
-            if (totals.TryGetValue(stat.Name, out var total))
+            if (index.Totals.TryGetValue(stat.Name, out var total))
             {
               stat.Extra = total;
             }
 
             stat.MoreStats = indStats;
-            UpdateStats(combined.RaidStats, indStats, _allHealedBySpellTimeRanges, _allHealedByHealerTimeRanges,
-              _allHealedByHealerSpellTimeRanges, true, raidTotals.MinBeginTime, raidTotals.MaxBeginTime);
-
-            foreach (var subStat in CollectionsMarshal.AsSpan(indStats.SubStats))
-            {
-              StatsUtil.UpdateCalculations(subStat, indStats);
-            }
-
-            foreach (var subStat2 in CollectionsMarshal.AsSpan(indStats.SubStats2))
-            {
-              StatsUtil.UpdateCalculations(subStat2, indStats);
-
-              foreach (var subSubStats in CollectionsMarshal.AsSpan(subStat2.SubSubStats))
-              {
-                StatsUtil.UpdateCalculations(subSubStats, indStats);
-              }
-            }
           }
         }
       }
@@ -703,6 +756,7 @@ namespace EQLogParser
             {
               foreach (var block in CollectionsMarshal.AsSpan(group))
               {
+                options.Stop.ThrowIfCancellationRequested();
                 foreach (var action in block.Actions)
                 {
                   if (action is HealRecord record)
@@ -732,7 +786,7 @@ namespace EQLogParser
             StatsBuildTrace.Stage(trace, "walk");
 
             _raidTotals.Dps = StatsUtil.RatePerSecond(_raidTotals.Total, _raidTotals.TotalSeconds);
-            StatsUtil.PopulateSpecials(_raidTotals);
+            if (options.Scope is null) StatsUtil.PopulateSpecials(_raidTotals);
 
             var uniqueClasses = new HashSet<string>();
             var playerClasses = new Dictionary<string, string>();
@@ -747,7 +801,8 @@ namespace EQLogParser
 
               // Healing has no fight segments to lean on, so the coverage is the healer's own spell spans - the same ones Sec divides by.
               BusyTimePolicy.Apply(stats, covered);
-              var playerClass = PlayerRegistry.Instance.GetPlayerClass(stats.OrigName, lastTime);
+              var playerClass = options.Scope is { } scope ? scope.ClassAt(stats.OrigName, lastTime)
+                : PlayerRegistry.Instance.GetPlayerClass(stats.OrigName, lastTime);
               stats.ClassName = playerClass;
               playerClasses.TryAdd(stats.OrigName, playerClass);
 
@@ -804,6 +859,7 @@ namespace EQLogParser
           }
           catch (Exception ex)
           {
+            options.Stop.ThrowIfCancellationRequested();
             options.BuildFailed = true;
             Log.Error(ex);
             if (StatsBuildTrace.FailFast)

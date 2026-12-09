@@ -890,23 +890,26 @@ namespace EQLogParser
 
     internal static bool ResolveSpellAmbiguity(ReceivedSpell spell, double currentTime, out SpellData replaced)
     {
-      replaced = null;
-
-      var className = PlayerRegistry.Instance.GetPlayerClass(spell.Receiver, currentTime);
-      var spellClass = (int)Instance.GetClassEnum(className);
-      var subset = spell.Ambiguity.FindAll(test => test.Target == (int)SpellTarget.Self && spellClass != 0 && (test.ClassMask & spellClass) == spellClass);
-      var distinct = subset.Distinct(AbbrvComparer).ToList();
-      if (distinct.Count == 1)
-      {
-        replaced = distinct.First();
-      }
-      else
-      {
-        // Without a matching cast for this landing, use the normal candidate order, never another line's evidence.
-        replaced = spell.Ambiguity.First();
-      }
-
+      replaced = ResolveSpellCandidates(spell.Ambiguity, PlayerRegistry.Instance.GetPlayerClass(spell.Receiver, currentTime));
       return replaced != null;
+    }
+
+    internal static SpellData ResolveSpellCandidates(IReadOnlyList<SpellData> candidates, string className)
+    {
+      if (candidates is not { Count: > 0 }) return null;
+      var spellClass = (int)Instance.GetClassEnum(className);
+      SpellData match = null;
+      if (spellClass != 0)
+      {
+        foreach (var candidate in candidates)
+        {
+          if (candidate.Target != (int)SpellTarget.Self || (candidate.ClassMask & spellClass) != spellClass) continue;
+          if (match is not null && !AbbrvComparer.Equals(match, candidate)) return candidates[0];
+          match ??= candidate;
+        }
+      }
+
+      return match ?? candidates[0];
     }
 
     /// <summary>
