@@ -3178,8 +3178,6 @@
 12993^Color Shock Stun IX^254^0^0^0^5^8192^0^0^6^0^0^0^9^0^1^1^You are stunned.^ is stunned.^You are no longer stunned.
 12994^Flaming Arrows XVIII^254^0^1^0^6^8^0^0^0^0^2^0^18^0^1^1^Your arrows sparkle with burning energy.^'s arrows sparkle with burning energy.^
 12995^Flaming Arrows XIX^254^0^1^0^6^8^0^0^0^0^2^0^19^0^1^1^Your arrows sparkle with burning energy.^'s arrows sparkle with burning energy.^
-12996^BETA SPA 521 - 50% - 1:1 - 1k Cap^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
-12997^BETA SPA 521 - 25% - 1:2 - No Cap^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
 12998^Dragonbane^255^0^0^0^5^0^1^0^0^0^0^0^0^0^1^1^Your soul is assaulted by the ages.^'s soul is assaulted by the ages.^
 12999^Machine Static^255^0^0^0^5^0^1^0^1^0^0^0^0^0^0^0^The power generator shocks you.^^
 13^Complete Heal^39^0^1^0^5^2^-1^0^0^0^0^0^0^0^1^1^You are completely healed.^ is completely healed.^
@@ -8214,8 +8212,6 @@
 17995^Whirling Distemper^255^0^0^0^5^0^1^0^1^0^0^0^0^0^0^0^You get dizzy with enlightenment.^ gets dizzy.^
 17996^Charburst^255^0^0^0^4^0^1^0^2^0^0^0^0^0^1^0^You are burned.^^
 17997^Repulse^255^0^0^0^4^0^0^0^1^0^0^0^0^0^0^0^You are flung back.^^
-17998^For Me^255^0^0^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
-17999^For Me Too^255^0^0^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
 18^Guard^25^900^1^0^5^6^0^0^0^0^4^0^0^0^1^1^You feel the favor of the gods upon you.^ feels the favor of the gods upon them.^You no longer feel blessed.
 180^Insipid Weakness^34^39^0^0^5^8192^0^0^1^0^0^0^0^0^1^1^You feel weak.^ is weakened.^Your strength returns.
 1800^Imbue Plains Pebble^29^0^1^0^6^34^0^0^0^0^0^0^0^0^0^0^^^
@@ -14218,12 +14214,7 @@
 24774^Zephyr: Slaughter^67^0^1^0^5^32^0^0^0^0^0^0^0^0^0^1^^ fades away.^
 24775^Zephyr: Undershore^52^0^1^0^5^32^0^0^0^0^0^0^0^0^0^1^^ fades away.^
 24776^Zephyr: Arcstone^56^0^1^0^5^32^0^0^0^0^0^0^0^0^0^1^^ fades away.^
-24777^BetaTest spell - 10k extension^255^3600^1^0^5^0^0^0^8^0^0^0^0^0^0^0^^^
-24778^BetaTest spell  - Enemy or Target's Target^255^0^0^0^55^0^1^0^1^0^0^0^0^0^0^0^^^
-24779^BetaTest spell  - Swarm Pet EoTT^255^0^0^0^55^0^1^0^1^0^0^0^0^0^0^0^^^
 2478^Succussion of Shadows Recourse^255^120^1^0^3^1024^0^0^5^0^4^0^0^0^0^0^Living shadows surround you with energy.^ is surrounded by the energy of shadows.^
-24780^BetaTest spell Reserved 3^255^0^0^0^5^0^1^0^8^0^0^0^0^0^0^0^^^
-24781^BetaTest spell Reserved 4^255^0^0^0^5^0^1^0^8^0^0^0^0^0^0^0^^^
 2479^Crippling Claudication Recourse^255^120^1^0^3^1024^0^0^5^0^2^0^0^0^1^1^Your arms become light.^'s arms move with new strength.^The claudication ends.
 248^Ward Summoned^2^0^0^0^11^4138^1^0^1^0^0^0^1^0^0^1^^ staggers.^
 2480^Mind Wrack Recourse^255^8^1^0^3^1024^0^0^5^0^9^0^0^0^1^0^You feel foreign mana strengthen your mind.^^The mind wrack ends.
@@ -15353,8 +15344,6 @@
 25948^Intercepting Fist Recourse II^255^6^0^0^6^0^0^0^0^0^4^0^0^0^1^1^Your focus is strained.^'s focus is strained.^You regain your lost focus.
 25949^Intercepting Fist Recourse III^255^6^0^0^6^0^0^0^0^0^4^0^0^0^1^1^Your focus is strained.^'s focus is strained.^You regain your lost focus.
 2595^Force of Nature^48^410^1^0^5^8^-1^0^0^0^2^0^0^0^0^0^You become a force of nature.^ becomes a force of nature.^You return to normal.
-25951^Test - Fist of Legend^255^0^0^0^5^0^0^0^0^0^0^0^0^0^0^0^You are struck by a fist of legend.^ is struck by a fist of legend.^
-25952^Test - Slice of Legend^255^0^0^0^5^0^0^0^0^0^0^0^0^0^0^0^You are sliced by a... slice... of legend.^ is legendarily sliced.^
 25956^Aria of Amelioration^86^0^1^0^5^128^0^0^0^0^0^0^1^0^1^1^Notes of purity cleanse your body.^ is cleansed by notes of purity.^
 25957^Aria of Amelioration Rk. II^86^0^1^0^5^128^0^0^0^0^0^0^5^0^1^1^Notes of purity cleanse your body.^ is cleansed by notes of purity.^
 25958^Aria of Amelioration Rk. III^86^0^1^0^5^128^0^0^0^0^0^0^10^0^1^1^Notes of purity cleanse your body.^ is cleansed by notes of purity.^
@@ -16426,7 +16415,6 @@
 26987^Serenity Rk. III^88^1^0^0^4^8192^0^0^1^0^0^0^10^0^1^1^You are completely content to stay here forever.^ gazes happily into space.^You regain your senses.
 26988^Serenity Relapse^255^15^0^0^5^8192^0^0^1^0^0^0^1^0^1^1^Your body slows down.^'s body slows down.^You are no longer slowed.
 26989^Serenity Relapse II^255^15^0^0^5^8192^0^0^1^0^0^0^5^0^1^1^Your body slows down.^'s body slows down.^You are no longer slowed.
-2699^Test Surety^255^3000^1^0^5^0^-1^0^0^0^4^0^10^0^1^1^You are filled with a powerful surety.^'s eyes gleam with surety.^Your surety fades.
 26990^Serenity Relapse III^255^15^0^0^5^8192^0^0^1^0^0^0^10^0^1^1^Your body slows down.^'s body slows down.^You are no longer slowed.
 26991^Spectral Assault^88^0^0^0^5^8192^1^0^6^0^0^0^1^0^1^1^A blast of multicolored lights tears at your mind.^'s mind is torn by a blast of multicolored lights.^
 26992^Spectral Assault Rk. II^88^0^0^0^5^8192^1^0^6^0^0^0^5^0^1^1^A blast of multicolored lights tears at your mind.^'s mind is torn by a blast of multicolored lights.^
@@ -16777,11 +16765,7 @@
 2733^Summon Horse^255^7200^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
 27330^Fire Elemental Bolt XI Rk. VI^255^0^0^0^5^0^1^0^2^0^0^0^0^0^1^1^Your skin ignites.^'s skin ignites.^
 27331^Fire Elemental Bolt XII Rk. II^255^0^0^0^5^0^1^0^2^0^0^0^0^0^1^1^Your skin ignites.^'s skin ignites.^
-27332^Test Spell - Free Target Spawn NPC 33^255^0^1^0^45^0^0^0^0^0^0^0^0^0^0^0^You spawn an NPC at a location.^ spawns a pet at a location.^
-27333^Test Spell - Free Target PetSwarm 152^255^0^1^0^45^0^0^0^0^0^0^0^0^0^0^0^You spawn a swarm pet at a location.^ spawns a swarm pet at a location.^
-27334^Test Spell - Free Target Spawn IO 351^255^0^1^0^45^0^0^0^0^0^3^0^0^0^0^0^You spawn an interactive object at a location.^ spawns an interactive object at a location.^
 2734^The Nexus^254^0^1^0^6^2048^0^0^0^0^0^0^1^0^0^1^^ fades away.^
-27341^Evacuate Eshmacuate^255^0^1^0^41^0^0^0^0^0^0^0^0^0^0^1^^ creates a mystic portal.^The portal shimmers and fades.
 27342^Rocketeer Boots^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^You activate the boots!^ activates their rocket boots.^
 27343^Mirage Goggles^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^1^You can see the world differently.^ puts on some goggles.^Your world returns to normal.
 27344^Frostburn^255^0^0^0^8^0^1^0^2^0^0^0^0^0^0^0^Blue flames lick at your heels.^ is enveloped in blue flames.^
@@ -17368,7 +17352,6 @@
 27895^Poke^254^0^1^0^5^1^0^0^0^0^0^0^1^0^0^0^^^
 27896^Replicate^254^0^1^0^5^1^0^0^0^0^0^0^1^0^0^0^^^
 27897^Insight^254^0^1^0^5^8193^0^0^0^0^0^0^1^0^0^0^^^
-27898^AT_Test^255^0^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
 27899^Thunderous Roar^255^0^0^0^4^0^0^0^1^0^0^0^0^0^1^0^Waves of sound throw you into the air as the beast roars.^^
 279^Spirit of Bear^6^720^1^0^5^16896^0^0^0^0^4^0^0^0^0^0^You feel the spirit of bear enter you.^ is surrounded by a brief ursine aura.^The spirit of bear leaves you.
 2790^Elemental Form II^254^0^1^0^6^4096^0^0^0^0^9^0^2^0^1^1^You embody the elements.^ embodies the elements.^You no longer embody the elements.
@@ -17410,7 +17393,7 @@
 27932^Arm Cannon Shot^255^0^0^0^1^0^1^0^1^0^0^0^0^0^0^0^^ is hit by a massive blast from an arm cannon.^
 27933^Death Sling^255^0^0^0^5^0^1^0^0^0^0^0^0^0^0^0^A wave of death pierces you.^ is pierced by a wave of death.^
 27934^Mended Wounds^255^0^1^0^5^0^-1^0^0^0^0^0^0^0^0^1^^'s wounds close.^
-27935^Blood Smash^255^3^0^0^5^0^1^0^8^0^0^0^0^0^1^1^Your bones break through your skin and begin to bleed.^'s bones break through the skin and begin to bleed.^
+27935^Blood Smash^255^3^0^0^5^0^1^0^8^0^0^0^0^0^0^0^Your bones break through your skin and begin to bleed.^'s bones break through the skin and begin to bleed.^
 27936^Blaze Burst^255^0^0^0^8^0^1^0^2^0^0^0^0^0^0^0^The air ignites around you.^ is burned by a draft of ignited air.^
 27937^Ballistic Concussion^255^0^0^0^4^0^1^0^2^0^0^0^0^0^0^1^A magic burst explodes around you.^ is caught in a violent explosion.^
 27938^Siege Burn^255^3^0^0^5^0^1^0^2^0^0^0^0^0^0^0^You are smothered in siege flames.^ is smothered in siege flames.^
@@ -18288,9 +18271,6 @@
 28782^Gift of Piqiorn II^95^80^1^0^6^16^-1^0^0^0^4^0^0^0^1^1^Your body shivers with dark energy.^'s body shivers with dark energy.^The gift of Piqiorn fades.
 28783^Gift of Piqiorn III^95^80^1^0^6^16^-1^0^0^0^4^0^0^0^1^1^Your body shivers with dark energy.^'s body shivers with dark energy.^The gift of Piqiorn fades.
 2879^Phantasmal Armor^54^1800^1^0^6^4096^-1^0^0^0^4^0^0^0^1^1^You are covered in illusionary armor.^ dons gleaming armor.^Your illusionary armor fades.
-28793^Test Trigger Spell^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-28794^Test Trigger Spell Rk. II^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-28795^Test Trigger Spell Rk. III^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
 28796^Spirit of the Indomitable^91^720^1^0^5^544^-1^0^0^0^0^0^1^0^1^1^Your body begins to heal faster.^'s body begins to heal faster.^Your healing slows.
 28797^Spirit of the Indomitable Rk. II^91^720^1^0^5^544^-1^0^0^0^0^0^5^0^1^1^Your body begins to heal faster.^'s body begins to heal faster.^Your healing slows.
 28798^Spirit of the Indomitable Rk. III^91^720^1^0^5^544^-1^0^0^0^0^0^10^0^1^1^Your body begins to heal faster.^'s body begins to heal faster.^Your healing slows.
@@ -18574,7 +18554,6 @@
 29049^Heel of Kojai Rk. II^95^8^1^0^6^64^0^1^0^0^2^0^5^0^1^1^Your feet move with the speed of Kojai.^'s feet move with the speed of Kojai.^Your speed returns to normal.
 2905^Touch of the Mistress^255^1200^0^0^4^0^1^0^1^0^0^0^0^0^1^1^Your soul is consumed by shadows of torment.^'s soul is consumed by shadows of torment.^The torment ends.
 29050^Heel of Kojai Rk. III^95^8^1^0^6^64^0^1^0^0^2^0^10^0^1^1^Your feet move with the speed of Kojai.^'s feet move with the speed of Kojai.^Your speed returns to normal.
-29051^Test Stance^255^0^0^0^5^0^0^1^0^0^0^0^0^0^1^1^You are struck by a powerful flying kick.^ is struck by a powerful flying kick.^
 29057^Aria of Impeccability^91^0^1^0^5^128^0^0^0^0^0^0^1^0^1^1^Notes of purity cleanse your body.^ is cleansed by notes of purity.^
 29058^Aria of Impeccability Rk. II^91^0^1^0^5^128^0^0^0^0^0^0^5^0^1^1^Notes of purity cleanse your body.^ is cleansed by notes of purity.^
 29059^Aria of Impeccability Rk. III^91^0^1^0^5^128^0^0^0^0^0^0^10^0^1^1^Notes of purity cleanse your body.^ is cleansed by notes of purity.^
@@ -18790,9 +18769,7 @@
 29256^Wild Escape Rk. II^95^1^0^0^5^256^0^1^4^0^0^0^5^0^0^1^^ is blinded by poison.^
 29257^Wild Escape Rk. III^95^1^0^0^5^256^0^1^4^0^0^0^10^0^0^1^^ is blinded by poison.^
 29258^Wild Move^255^4^1^0^6^256^0^0^0^0^0^0^0^0^1^1^You feel more limber and swift.^ has become more limber and swift.^
-29259^N-A Wild Move II^255^4^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You feel more limber and swift.^ has become more limber and swift.^
 2926^Aura of Vinitras^255^180^1^0^6^0^0^0^0^0^0^0^0^0^0^1^^ is surrounded by a shadowy aura.^
-29260^N-A Wild Move III^255^4^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You feel more limber and swift.^ has become more limber and swift.^
 29261^Smokeblind^95^0^1^0^6^256^0^1^0^0^3^0^1^0^1^0^You set a smoke screen trap.^^
 29262^Smokeblind Rk. II^95^0^1^0^6^256^0^1^0^0^3^0^5^0^1^0^You set a smoke screen trap.^^
 29263^Smokeblind Rk. III^95^0^1^0^6^256^0^1^0^0^3^0^10^0^1^0^You set a smoke screen trap.^^
@@ -19814,7 +19791,6 @@
 30226^Issuance of Mana Repercussion^95^0^1^0^45^8192^0^0^0^0^3^0^1^0^1^1^You are enveloped in an aura of mana repercussion.^ is enveloped in an aura of mana repercussion.^
 30227^Issuance of Mana Repercussion Rk. II^95^0^1^0^45^8192^0^0^0^0^3^0^5^0^1^1^You are enveloped in an aura of mana repercussion.^ is enveloped in an aura of mana repercussion.^
 30228^Issuance of Mana Repercussion Rk. III^95^0^1^0^45^8192^0^0^0^0^3^0^10^0^1^1^You are enveloped in an aura of mana repercussion.^ is enveloped in an aura of mana repercussion.^
-30237^Testflares^255^0^0^0^5^0^1^0^2^0^0^0^0^0^1^1^You are engulfed in flashpyres.^'s skin burns.^
 30238^Bestial Rending^91^0^1^0^6^16384^0^1^0^0^0^0^1^0^0^0^^^
 30239^Bestial Rending Rk. II^91^0^1^0^6^16384^0^1^0^0^0^0^5^0^0^0^^^
 30240^Bestial Rending Rk. III^91^0^1^0^6^16384^0^1^0^0^0^0^10^0^0^0^^^
@@ -20069,12 +20045,6 @@
 30479^Reflected Savagery II^255^10^1^0^6^32768^0^0^0^-1^2^0^0^0^1^1^You feel more physically lethal.^ becomes more physically lethal.^
 3048^Plague Silk^255^24^0^0^8^0^1^0^5^0^0^0^0^0^0^0^You are entangled in a plagued web.^ is covered in a plagued web.^You break free of the web.
 30480^Reflected Savagery III^255^10^1^0^6^32768^0^0^0^-1^2^0^0^0^1^1^You feel more physically lethal.^ becomes more physically lethal.^
-30481^Test - Surprise Attack^255^0^0^0^5^0^0^1^8^0^0^0^0^0^1^1^A focused blow leaves you stunned.^ is stunned by a focused blow.^
-30482^Test - Blinding Burst^255^1^0^0^5^0^0^1^4^0^0^0^0^0^1^1^A flash of light causes you to lose track of your opponent.^ is momentarily blinded.^You regain your bearings.
-30483^Test - Jugular Hack^255^8^0^0^5^0^1^1^8^0^0^0^0^0^1^1^Your jugular is gashed open!^'s jugular is gashed open!^The bleeding stops.
-30484^Test - Exuberant Dagger-Throw^255^0^0^0^5^0^0^1^8^0^0^0^0^0^1^1^You are struck from a distance by a razor-sharp dagger.^ is struck by a razor-sharp dagger.^
-30485^Test - Disorientation^255^0^0^0^5^0^0^1^0^0^0^0^0^0^1^1^You suddenly feel more hatred for your opponent.^ snarls at their opponent.^
-30486^Test - Barrage^255^0^0^0^5^0^0^1^0^0^0^0^0^0^1^1^You are attacked.^ is attacked.^
 3049^Infernal Darkness^255^2^0^0^4^0^0^0^0^0^0^0^0^0^1^1^You are consumed in a wave of endless darkness.^ is consumed in a wave of endless darkness.^
 30491^Summon Riding Spider^255^7200^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
 30492^Summon Mechanical Spider^255^7200^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
@@ -20597,7 +20567,7 @@
 31061^Tactical Disruption^255^0^0^0^5^0^1^0^1^0^0^0^0^0^0^0^You mind BOOMS with an order to cease and desist.^^
 31062^Infinite Enforcement^255^1^0^0^4^0^1^0^6^0^0^0^0^0^0^0^The god-possessed Archon strikes with incredible power.^^You are free.
 31063^Perfect Riot Control^255^0^0^0^5^0^1^0^6^0^0^0^0^0^0^0^You hear the voice of a god, and it tells you to die.^^
-31064^Clerical Error^255^6^0^0^5^546^0^0^1^0^0^0^0^0^1^0^An error has occurred.^^You correct the error.
+31064^Clerical Error^255^6^0^0^5^546^0^0^1^0^0^0^0^0^0^0^An error has occurred.^^You correct the error.
 31065^Procedural Failure^255^6^0^0^5^0^0^0^1^0^3^0^0^0^1^0^You feel circuits in your mind get crossed.^^Your mind is your own again.
 31066^Hero's Toxin Poison I^255^2400^1^60^6^0^0^0^0^0^0^0^0^0^1^1^You poison your weapon with Hero's Toxin Poison.^ poisons their weapon.^The Hero's Toxin Poison wears off your weapon.
 31067^Hero's Toxin Poison Strike I^255^0^0^0^5^0^1^0^4^0^0^0^1^0^0^1^^ is afflicted by a potent poison.^
@@ -20970,14 +20940,7 @@
 31442^Illusion: Tyrannosaurus^255^1200^1^0^6^8192^0^0^0^0^0^0^0^0^1^1^You feel different.^'s image shimmers.^Your illusion fades.
 31443^Illusion: Tyrannosaurus Companion^255^1200^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You feel different.^'s image shimmers.^Your illusion fades.
 31444^Illusion: Tyrannosaurus^1^1200^1^0^6^8192^0^0^0^0^0^0^0^0^1^1^You feel different.^'s image shimmers.^Your illusion fades.
-31445^TEST SPA 464 Pet Rampage - 50 - 50^255^20^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-31446^TEST SPA 465 Pet AE Rampage - 50 - 50^255^20^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-31447^TEST SPA 466 Pet Flurry - 50 - 0^255^20^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-31448^TEST - STACK TYPE 1 - GROUP 1 - RANK 1^255^15^0^0^5^0^0^0^0^-1^0^0^0^0^0^0^^^
-31449^TEST - STACK TYPE 1 - GROUP 1 - RANK 2^255^15^0^0^5^0^0^0^0^-1^0^0^0^0^0^0^^^
 3145^Spirit of Unbridled Rage^255^0^1^0^5^0^0^0^0^-1^11^0^0^0^0^0^^^
-31450^TEST - STACK TYPE 2 - GROUP 2 - RANK 1^255^15^0^0^5^0^0^0^0^-1^0^0^0^0^0^0^^^
-31451^TEST - STACK TYPE 2 - GROUP 2 - RANK 2^255^15^0^0^5^0^0^0^0^-1^0^0^0^0^0^0^^^
 31452^Entangling Domain Vines^255^2^0^0^5^0^0^0^1^0^0^0^0^0^1^1^Vines grasp at you!^ is snagged by a vine!^The vines release you.
 31453^King's Roar^255^2^0^0^4^0^0^0^8^0^0^0^0^0^1^1^The King's roar shakens and deafens you!^ is shaken by the King's roar.^Your ears stop ringing from the beast's call.
 31454^King's Quake^255^0^0^0^4^0^1^0^8^0^0^0^0^0^1^1^You're knocked back by the force of the tremor!^ is knocked back by the King's ground-smash!^
@@ -21447,7 +21410,6 @@
 31872^Weight of Regret^255^10^0^0^5^0^0^0^0^0^0^0^0^0^0^0^You feel less able to purify your allies.^^Your regret has subsided.
 31873^Slow Depletion^255^20^0^0^5^0^1^0^0^0^0^0^0^0^0^0^^^
 31874^Aura of the Hall^255^0^1^0^5^0^1^0^0^-1^2^0^0^0^0^0^^^
-31875^Curse of Surprise Cats^255^0^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
 31876^Scavenger Saliva^255^0^0^0^5^0^1^0^5^0^0^0^0^0^0^0^Putrid enzymes numb your body.^'s body is numbed by putrid enzymes.^
 31877^Form of Arcanum^255^60^1^0^5^0^0^0^0^0^0^0^0^0^0^0^You assume the appearance of Arcanum.^ assumes the appearance of Arcanum.^
 31878^Form of Nature^255^60^1^0^5^0^0^0^0^0^0^0^0^0^0^0^You assume the appearance of Nature.^ assumes the appearance of Nature.^
@@ -22042,7 +22004,6 @@
 32454^Thunder Blast^255^65^0^0^5^0^1^0^1^0^0^0^0^0^1^0^Your body is electrified as the lightning strikes you.^^
 32455^Acid Jet^255^50^0^0^4^0^1^0^4^0^0^0^0^0^1^0^Acid begins to eat at your flesh.^^
 32456^Flame Jet^255^0^0^0^4^0^1^0^2^0^0^0^0^0^1^0^Your body is engulfed in a jet of flames.^^
-32457^Test Error^255^6^0^0^5^546^0^0^1^0^0^0^0^0^1^0^An error has occurred.^^You correct the error.
 32458^Abundant Healing XXX^254^5^1^0^5^2^-1^0^0^-1^0^0^30^0^0^1^^ is covered in a soft healing light.^
 32459^Abundant Healing XXXI^254^5^1^0^5^2^-1^0^0^-1^0^0^31^0^0^1^^ is covered in a soft healing light.^
 3246^Shackles of Tunare^65^14^0^0^5^4^0^0^1^0^0^0^1^0^1^1^Your feet adhere to the ground.^ adheres to the ground.^Your feet come free.
@@ -22411,13 +22372,7 @@
 32952^Speed of the Wind^255^0^0^0^5^0^0^0^0^1^0^0^0^0^0^0^^^
 32953^Ring of Jaggedpine^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^1^^ fades away.^
 32954^Take a Nap^255^0^1^0^5^0^0^0^0^-1^0^0^0^0^0^0^You lay down to take a nap.^ takes a nap.^
-32955^TEST - STACK TYPE 3 - GROUP 3 - RANK 1^255^15^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-32956^TEST - STACK TYPE 3 - GROUP 3 - RANK 2^255^15^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-32957^TEST - STACK TYPE 4 - GROUP 4 - RANK 1^255^15^0^0^5^0^0^0^0^-1^0^0^0^0^0^0^^^
-32958^TEST - STACK TYPE 4 - GROUP 4 - RANK 2^255^15^0^0^5^0^0^0^0^-1^0^0^0^0^0^0^^^
-32959^TEST - STACK TYPE 5 - GROUP 5 - RANK 1^255^15^0^0^5^0^0^0^0^-1^0^0^0^0^0^0^^^
 3296^Faith^61^1440^1^0^5^2^-1^0^0^0^4^0^0^0^0^0^You feel faithful.^'s eyes gleam with faith.^Your faith fades.
-32960^TEST - STACK TYPE 5 - GROUP 5 - RANK 2^255^15^0^0^5^0^0^0^0^-1^0^0^0^0^0^0^^^
 32961^Desire of Hatred^255^0^0^0^5^0^1^0^0^0^0^0^0^0^0^0^You are drawn by a malevolent will.^ is drawn by a malevolent will.^
 32962^Desire of Hatred^255^4^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
 32963^Strikes of Insanity^255^5^1^0^6^0^0^0^0^0^6^0^0^0^0^0^^^
@@ -22545,7 +22500,6 @@
 33074^Strike of the Chosen^255^0^0^0^13^0^1^0^1^0^0^0^0^0^1^1^You feel your life force drain away.^ staggers.^
 33075^Planar Healing^255^600^1^8^6^0^0^0^0^0^4^0^0^0^1^1^You drink the medicine.^ looks alert and flushed with health.^The planar medicine has worn off.
 33076^Planar Infusion^255^360^1^0^6^0^0^0^0^0^15^0^0^0^0^0^You quaff the beverage.^ takes a drink of a bubbly beverage.^The euphoric effect has worn off.
-33077^Fear Fumes^255^3^0^0^5^0^0^0^1^0^0^0^0^0^0^1^You are struck by a foul liquid! You are filled with dread.^ is covered in a poisonous liquid.^
 33078^Fear Coma^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^You drink and pass out.^ downs a drink and then falls over, seemingly dead.^You no longer appear dead.
 33079^Cazic Hallucination^255^360^1^0^6^0^0^0^0^0^4^0^0^0^0^0^You consume the drink, and immediately feel different!^ starts to shift appearance.^You feel normal.
 3308^Death's Silence^63^5^0^0^10^1024^0^0^1^0^0^0^0^0^0^0^The anger of undeath abates.^ stops moaning.^Your anger returns.
@@ -23304,7 +23258,6 @@
 33899^Enslave the Living^255^1^0^0^5^0^0^0^1^0^0^0^0^1^0^0^You feel compelled to obey Droolbrood.^ is loyal to Droolbrood.^Your will has returned.
 339^Coldlight^1^0^1^0^6^1024^0^0^0^0^0^0^0^0^0^0^A globe of cold light forms in your hand.^'s hands pulse blue.^
 3390^Velium Strike^64^0^0^0^5^512^1^0^3^0^0^0^0^0^0^0^Velium shards slam against you.^ staggers as velium shards slam against them.^
-33900^Foraging^255^300^1^0^6^0^0^0^1^0^0^0^0^0^0^0^^^
 33901^Thaumaturge's Focus IV^254^26^1^0^6^4096^0^0^0^0^1^0^4^0^1^1^You become an embodiment of mystical force.^ becomes an embodiment of mystical force.^The mystical force leaves your body.
 33902^Thaumaturge's Focus V^254^26^1^0^6^4096^0^0^0^0^1^0^5^0^1^1^You become an embodiment of mystical force.^ becomes an embodiment of mystical force.^The mystical force leaves your body.
 33903^Thaumaturge's Focus VI^254^28^1^0^6^4096^0^0^0^0^1^0^6^0^1^1^You become an embodiment of mystical force.^ becomes an embodiment of mystical force.^The mystical force leaves your body.
@@ -26269,45 +26222,9 @@
 36949^Heart of Skyfire XXIII^254^60^1^0^6^4096^0^0^0^0^1^0^23^0^1^1^You become an embodiment of burning skies.^ becomes an embodiment of burning skies.^The elemental spirit leaves your body.
 3695^Frost Zephyr^255^100^0^0^5^0^0^0^3^0^0^0^0^0^0^0^A thin layer of water slithers over you.^ is covered in a thin layer of water.^The water disappears.
 36950^Tashan's Lingering Cry IV^254^140^0^0^5^8192^0^0^0^0^0^0^4^0^1^1^You feel very vulnerable.^ looks weaker.^Your vulnerability fades.
-36951^Test Level Scalar 3001^255^0^0^0^5^0^1^0^2^0^0^0^0^0^1^1^You are struck by a scalar spell. This may be bad.^ is struck by a scalar spell.^
-36952^Test Level Scalar 3002^255^0^0^0^5^0^1^0^2^0^0^0^0^0^1^1^You are struck by a scalar spell. This may be bad.^ is struck by a scalar spell.^
-36953^Test Free Target Rez Spell^255^0^1^0^45^0^0^0^0^0^0^0^0^0^0^1^^ is offered a resurrection.^
-36954^Test Targeted AE Rez Spell^255^0^1^0^8^0^0^0^0^0^0^0^0^0^0^1^^ is offered a resurrection.^
-36955^Test PBAE Rez Spell^255^0^1^0^4^0^0^0^0^0^0^0^0^0^0^1^^ is offered a resurrection.^
-36956^Test Doom Melee Threshold 10000^255^80^1^0^5^0^0^0^0^0^0^0^0^0^0^0^You will now cast a heal if you take a lot of melee damage.^ does something special vs melee damage.^You took more than 10000 melee damage!
-36957^Test Doom Spell Threshold 10000^255^80^1^0^5^0^0^0^0^0^0^0^0^0^0^0^You will now cast a heal if you take a lot of spell damage.^ does something special vs spell damage.^You took more than 10000 spell damage!
-36958^Test Big Old Heal^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^0^0^You get a big ol' danged heal, I tell you what.^ gets healed, big time, holy cow.^
-36959^Test Dot Guard 100 10000 0^255^80^1^0^5^0^0^0^0^0^4^0^0^0^1^1^You will now absorb DoT damage.^ begins absorbing DoT damage.^You stop absorbing DoT damage.
 3696^Leviathan Eyes^44^720^1^0^5^8192^0^0^0^0^0^0^0^0^1^1^The spirit of the deep fills your eyes.^'s eyes fill with the water of the deep.^The spirit of the deep leaves you.
-36960^Test Dot Guard 50 10000 0^255^80^1^0^5^0^0^0^0^0^4^0^0^0^1^1^You will now absorb DoT damage.^ begins absorbing DoT damage.^You stop absorbing DoT damage.
-36961^Test Dot Guard 100 0 100^255^80^1^0^5^0^0^0^0^0^4^0^0^0^1^1^You will now absorb DoT damage.^ begins absorbing DoT damage.^You stop absorbing DoT damage.
-36962^Test Dot Guard 50 0 100^255^80^1^0^5^0^0^0^0^0^4^0^0^0^1^1^You will now absorb DoT damage.^ begins absorbing DoT damage.^You stop absorbing DoT damage.
-36963^Test Melee Threshold 100 250000 25000^255^80^1^0^5^0^0^0^0^0^4^0^0^0^1^1^You will now absorb melee hits over 5000 HP.^ begins absorbing melee hits.^You stop absorbing melee damage.
-36964^Test Melee Threshold 50 100000 5000^255^80^1^0^5^0^0^0^0^0^4^0^0^0^1^1^You will now absorb melee hits over 5000 HP.^ begins absorbing melee hits.^You stop absorbing melee damage.
-36965^Test Melee Threshold 100 0 5000^255^80^1^0^5^0^0^0^0^0^4^0^0^0^1^1^You will now absorb melee hits over 5000 HP.^ begins absorbing melee hits.^You stop absorbing melee damage.
-36966^Test Melee Threshold 50 0 5000^255^80^1^0^5^0^0^0^0^0^4^0^0^0^1^1^You will now absorb melee hits over 5000 HP.^ begins absorbing melee hits.^You stop absorbing melee damage.
-36967^Test Spell Threshold 100 100000 5000^255^80^1^0^5^0^0^0^0^0^4^0^0^0^1^1^You will now absorb spell hits over 5000 HP.^ begins absorbing spell hits.^You stop absorbing spell damage.
-36968^Test Spell Threshold 50 100000 5000^255^80^1^0^5^0^0^0^0^0^4^0^0^0^1^1^You will now absorb spell hits over 5000 HP.^ begins absorbing spell hits.^You stop absorbing spell damage.
-36969^Test Spell Threshold 100 0 5000^255^80^1^0^5^0^0^0^0^0^4^0^0^0^1^1^You will now absorb spell hits over 5000 HP.^ begins absorbing spell hits.^You stop absorbing spell damage.
 3697^Scryer's Trespass^52^10^0^0^5^8192^0^0^1^0^0^0^0^0^0^0^You hear voices in your head.^ looks around wildly.^The voices in your head grow quiet.
-36970^Test Spell Threshold 50 0 5000^255^80^1^0^5^0^0^0^0^0^4^0^0^0^1^1^You will now absorb spell hits over 5000 HP.^ begins absorbing spell hits.^You stop absorbing spell damage.
-36971^Test Buff Blocker A^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter A.^ is buffed by the letter A.^The letter A leaves you.
-36972^Test Buff Blocker B^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter B.^ is buffed by the letter B.^The letter B leaves you.
-36973^Test Buff Blocker C^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter C.^ is buffed by the letter C.^The letter C leaves you.
-36974^Test Buff Blocker D^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter D.^ is buffed by the letter D.^The letter D leaves you.
-36975^Test Buff Blocker A2^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter A.^ is buffed by the letter A.^The letter A leaves you.
-36976^Test Buff Blocker B2^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter B.^ is buffed by the letter B.^The letter B leaves you.
-36977^Test Buff Blocker C2^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter C.^ is buffed by the letter C.^The letter C leaves you.
-36978^Test Buff Blocker D2^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter D.^ is buffed by the letter D.^The letter D leaves you.
-36979^Test Buff Blocker A3^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter A.^ is buffed by the letter A.^The letter A leaves you.
 3698^Scryer's Trespass Recourse^255^20^1^0^6^8192^0^0^1^0^9^0^0^0^1^1^Your mind fills with stolen energy.^'s aura radiates with power.^The energy fades away.
-36980^Test Buff Blocker B3^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter B.^ is buffed by the letter B.^The letter B leaves you.
-36981^Test Buff Blocker C3^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter C.^ is buffed by the letter C.^The letter C leaves you.
-36982^Test Buff Blocker D3^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter D.^ is buffed by the letter D.^The letter D leaves you.
-36983^Test Buff Blocker A2 Block^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter A.^ is buffed by the letter A.^The letter A leaves you.
-36984^Test Buff Blocker B2 Block^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter B.^ is buffed by the letter B.^The letter B leaves you.
-36985^Test Buff Blocker C2 Block^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter C.^ is buffed by the letter C.^The letter C leaves you.
-36986^Test Buff Blocker D2 Block^255^20^1^0^5^0^0^0^0^0^0^0^0^0^1^1^This buff was brought to you by the letter D.^ is buffed by the letter D.^The letter D leaves you.
 3699^Primal Remedy^44^10^1^0^14^4096^-1^0^0^1^0^0^0^0^0^0^^ is infused with the primal elements.^
 37^Hammer of Striking^20^0^1^0^6^6^0^0^0^0^0^0^0^0^1^0^A magical hammer appears in your hand.^^
 370^Shadow Vortex^19^75^0^0^5^1040^0^0^1^0^0^0^0^0^0^0^You feel a shadow pass over you.^ is surrounded by a vortex of shadows.^The vortex of shadows fades.
@@ -26840,8 +26757,6 @@
 37534^Deadly Explosion IV^255^0^0^0^4^0^1^0^0^0^0^0^0^0^1^1^You are disoriented by a deadly explosion.^ looks confused.^
 37535^Deadly Explosion V^255^0^0^0^4^0^1^0^0^0^0^0^0^0^1^1^You are disoriented by a deadly explosion.^ looks confused.^
 37536^Burden of Cowardice^255^30^0^0^5^0^0^0^0^0^0^0^0^0^1^1^You are punished for your cowardice.^ is punished for their cowardice.^You are freed.
-37537^Surprise Cats^255^0^1^0^6^0^0^0^0^1^0^0^0^0^0^0^^^
-37538^Surprise Cats Again^255^1^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
 37539^Stung to Death^255^0^0^0^5^0^1^0^0^0^0^0^0^0^0^0^You are stung to death!^ has been stung to death!^
 3754^Horrifying Affliction^255^4^0^0^4^0^0^0^5^0^0^0^0^0^1^1^Your mind pulses in pain.^ staggers to the ground.^Your mind calms.
 37540^Removed Fortitude^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
@@ -26987,8 +26902,6 @@
 37689^Hero's Folly ^255^16^1^0^5^0^0^0^0^0^0^0^0^0^0^0^You can not be healed.^'s wounds refuse to close.^The power blocking spells fades.
 3769^Glacier Breath^255^5^0^0^4^32^1^0^3^0^0^0^0^0^1^1^Thick, black ice forms around your body.^ is surrounded in thick black ice.^The ice melts away into a black pool.
 37690^Heel Turn^255^0^0^0^2^0^1^0^0^0^0^0^0^0^0^0^You are slashed by a magical sword.^ is slashed by a magical sword.^
-37691^Final Strike ^255^199998^1^0^5^0^2^0^1^0^0^0^0^0^0^0^^ has been knocked out by a crushing blow.^
-37692^The Crowd Goes Wild^255^199998^1^0^5^0^0^0^1^0^0^0^0^0^0^0^You are being chastised by the crowd.^ is being chastised by the crowd.^
 37693^Summon Familiar: Mithaniel's Aceheart Lion^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^Your lion leaps forth.^ is joined by a lion.^Your lion runs away.
 37694^Pet Illusion: Mithaniel's Aceheart Lion^255^1200^1^0^38^0^0^0^0^0^0^0^0^0^1^0^You alter your pet.^^
 37695^Summon Familiar: Mithaniel's Freeheart Lion^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^Your lion leaps forth.^ is joined by a lion.^Your lion runs away.
@@ -27394,7 +27307,6 @@
 38105^Bloodfury II^254^2^0^0^6^32768^1^0^1^-1^0^0^2^0^1^1^Your blood ignites into a furious rage.^ is empowered by bloodfury.^The bloodfury fades.
 38106^Furious Rampage I^254^7^1^0^6^32768^0^0^0^0^2^0^1^0^1^1^You become more destructive.^ becomes more destructive.^ you are less destructive.
 38107^Furious Rampage II^254^8^1^0^6^32768^0^0^0^0^2^0^2^0^1^1^You become more destructive.^ becomes more destructive.^ you are less destructive.
-38108^Throw Bait^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^You throw some poisoned bait.^^
 38109^Communion of Blood I^254^0^1^0^6^32768^1^0^0^0^2^0^1^0^1^1^Your body aches as your muscles bulge.^ winces.^
 3811^Vision Shift^40^1200^1^0^5^2048^0^0^0^0^0^0^0^0^0^0^Your vision shifts to perceive the ethereal.^'s eyes shift in and out of focus.^The vision shift fades.
 38110^Rest the Dead I^254^60^1^0^10^1040^0^0^1^0^0^0^1^0^0^1^^ looks ambivalent.^
@@ -27602,7 +27514,6 @@
 38299^Ferocious Kick III^254^0^0^0^5^8^1^0^8^0^0^0^3^0^1^0^You unleash a ferocious kick upon your enemy!^^
 383^Shock of Lightning^10^0^0^0^5^2048^1^0^1^0^0^0^0^0^0^0^You convulse as the lightning arcs through you.^ convulses as the lightning arcs through them.^
 3830^Summon Drogmor^255^7200^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
-38300^ParryTest^255^10^1^0^6^0^0^0^0^0^4^0^0^0^0^0^You parry everything in sight!^ is full of pancakes^
 38304^Shield of the Elements VI^254^20^1^0^6^4096^-1^0^0^-1^4^0^6^0^1^1^The elements form a barrier around you.^ is shielded by the elements.^Your elemental shield fades away.
 38305^Shield of the Elements VII^254^20^1^0^6^4096^-1^0^0^-1^4^0^7^0^1^1^The elements form a barrier around you.^ is shielded by the elements.^Your elemental shield fades away.
 38306^Shield of the Elements VIII^254^20^1^0^6^4096^-1^0^0^-1^4^0^8^0^1^1^The elements form a barrier around you.^ is shielded by the elements.^Your elemental shield fades away.
@@ -27855,9 +27766,6 @@
 38533^Direct Damage returns Endurance^255^0^0^0^5^0^1^0^0^0^0^0^0^0^0^0^^^
 38534^DoT returns HP^255^10^0^0^5^0^1^0^0^0^0^0^0^0^0^0^^^
 38535^DoT returns Mana^255^10^0^0^5^0^1^0^0^0^0^0^0^0^0^0^^^
-38536^DoT returns Endurance^255^10^0^0^5^0^1^0^0^0^0^0^0^0^0^0^^^
-38537^AE Direct Damage returns HP^255^0^0^0^45^0^1^0^0^0^0^0^0^0^0^0^^^
-38538^AE DoT returns HP^255^10^0^0^45^0^1^0^0^0^0^0^0^0^0^0^^^
 38539^Repeating Crossbow^255^0^0^0^5^0^1^0^8^0^0^0^0^0^1^1^You're hit by a crossbow!^ is shot by a crossbow!^
 3854^Form of Protection II^255^1^1^0^6^0^0^0^0^0^0^0^0^0^1^1^Your body feels protected.^'s body glows slightly.^Your protection fades.
 38540^Black Powder Bomb^255^0^0^0^8^0^1^0^2^0^0^0^0^0^1^1^You are hit with a clockwork bomb that explodes!^ is hit with an explosive clockwork bomb!^
@@ -28556,7 +28464,6 @@
 39239^Warden's Bladework^255^0^0^0^32^0^1^0^8^0^0^0^0^0^1^1^You are slashed up!^ is slashed up!^
 3924^Blood Draw^255^0^0^0^13^0^1^0^1^0^0^0^0^0^0^0^You feel blood being drawn from your veins.^ staggers slightly.^
 39240^Avenging Leap^255^0^0^0^5^0^0^0^0^-1^0^0^0^0^1^1^You get hit with a goopy honey-arrow.^ gets hit with a goopy honey-arrow.^
-39241^DON'T USE^255^1^0^0^4^0^0^0^0^-1^0^0^0^0^0^0^Dirt gets in your eyes, causing you to miss all attacks.^ is blinded!^You can see clearly again.
 39242^Lost Shipment^255^6^1^0^5^0^0^0^0^-1^0^0^0^0^0^0^Your activities have been hindered by magical forces.^ moves slowly.^You feel strong again.
 39243^Expedited Delivery^255^6^1^0^5^0^0^0^0^-1^11^0^0^0^0^0^You feel swift of mind and body.^ is on an important delivery!^Your mind and body feel sluggish.
 39245^Cold Jolt^255^8^0^0^4^0^1^0^6^0^0^0^0^0^1^1^A wave of shocking cold overwhelms you.^ is buffeted by a wave of freezing energy.^
@@ -28583,7 +28490,7 @@
 39264^Wrath of the Unliving^255^10^0^0^4^0^1^0^5^0^0^0^0^0^0^0^You are punished by the Wrath of the Unliving.^ is punished by the Wrath of the Unliving.^
 39265^Dinner Time^255^2^0^0^5^0^1^0^5^0^0^0^0^0^0^1^You have become a tasty meal for Simira the Dreadwidow.^ grows wings and extra legs.^You return to normal.
 39266^Web Fling^255^0^0^0^5^0^1^0^1^0^0^0^0^0^0^0^You are pulled into Simira's deadly embrace.^ is caught in a web.^
-39267^Psychopathic Rage^255^2^1^0^6^0^0^0^1^0^4^0^0^0^0^1^^ flies into a rage.^
+39267^Psychopathic Rage^255^2^1^0^6^0^0^0^1^0^4^0^0^0^0^0^^ flies into a rage.^
 39268^Decimation^255^1^0^0^5^0^1^0^1^0^0^0^0^0^0^0^You are struck by a massive blow.^ is hit by a massive blow.^
 39269^Decimation^255^6^1^0^6^0^1^0^0^0^0^0^0^0^0^0^You are dazed by the pulverizing blow.^ is dazed by the pulverizing blow.^
 3927^Dark Infection^255^30^0^0^5^0^1^0^5^0^0^0^0^0^1^1^You are infected with a dark plague.^ is infected with a dark plague.^The dark infection abates.
@@ -28998,7 +28905,6 @@
 39655^Piercing Shot^255^0^0^0^5^0^1^0^0^0^0^0^0^0^0^0^You are pierced by an arrow.^^
 39656^Life Syphon^255^4^0^0^5^0^0^0^0^0^4^0^0^0^0^0^^^
 39657^Wither^255^3^0^0^5^0^1^0^6^0^0^0^0^0^0^0^Poison withers your body, you become weak and vulnerable^^You regain your strength
-39658^Test 122^255^10^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
 39659^Bond of the Flame^255^3300^1^0^6^0^0^0^0^0^1^0^0^0^0^0^^^
 3966^Epidemic^255^3^0^0^5^0^1^0^5^0^0^0^0^0^0^0^Your body is covered in a oozing pus.^ is covered in oozing pus.^The pus stops oozing.
 39660^Oathbound^255^0^0^0^5^0^0^0^0^0^0^0^0^0^0^0^You summon an oathbound guard of Qeynos.^ summons an oathbound guard of Qeynos.^
@@ -29636,7 +29542,7 @@
 40473^Summon Bulwark of Many Portals^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^A strange door appears in your hands.^^
 40474^Summon Imprint of the Enhanced Minion^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^0^An attuned fragment appears in your hands.^^
 40475^Summon Exalted Tonic of Healing^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^0^A powerful tonic appears in your hands.^^
-40476^Failed Summoning^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^0^Your summoning implodes in a sulfurous cloud.^^
+40476^Failed Summoning^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^Your summoning implodes in a sulfurous cloud.^^
 4048^Divine Aura XI^254^3^1^0^6^6^-1^0^0^1^0^0^11^0^1^1^The gods have rendered you invulnerable.^ has been rendered invulnerable by the gods.^Your invulnerability fades.
 40480^Mental Appropriation^96^0^0^0^5^8192^1^0^6^0^0^0^1^0^1^1^Multicolored lights tear at your concentration.^'s concentration is broken by multicolored lights.^
 40481^Mental Appropriation Rk. II^96^0^0^0^5^8192^1^0^6^0^0^0^5^0^1^1^Multicolored lights tear at your concentration.^'s concentration is broken by multicolored lights.^
@@ -29769,20 +29675,7 @@
 40624^Illusion Benefit Levitation^255^7200^1^0^6^8192^0^0^0^0^0^0^0^0^0^0^^^
 40625^Illusion Benefit Gunthak Pirate^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
 40626^Illusion Benefit Gnoll Reaver^255^1^1^0^6^0^0^0^0^0^4^0^0^0^0^0^^^
-40627^Illusion Benefit Reserved 4^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-40628^Illusion Benefit Reserved 5^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-40629^Illusion Benefit Reserved 6^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
 4063^Call of Darkness^54^1200^1^0^6^16^1^0^0^0^2^0^0^0^1^1^A dark energy fills your body.^'s aura grows cold.^The dark energy fades away.
-40630^Illusion Benefit Reserved 7^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-40631^Illusion Benefit Reserved 8^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-40632^Illusion Benefit Reserved 9^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-40633^Illusion Benefit Reserved 10^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-40634^Illusion Benefit Reserved 11^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-40635^Illusion Benefit Reserved 12^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-40636^Illusion Benefit Reserved 13^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-40637^Illusion Benefit Reserved 14^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-40638^Illusion Benefit Reserved 15^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-40639^Illusion Benefit Reserved 16^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
 4064^Austerity^55^1200^1^0^5^4^-1^0^0^0^4^0^0^0^1^1^A feeling of temperance washes over you.^ is surrounded in an aura of temperance.^The temperance fades.
 40640^Innate Defense I^255^2000^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
 40641^Innate Defense II^255^2000^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
@@ -29937,13 +29830,7 @@
 40781^Scouring Decay^255^100^0^0^5^0^1^0^0^0^0^0^0^0^0^0^You are covered in acidic slime.^^The slime falls away.
 40782^Mitigation of the Mighty I^255^0^1^0^6^0^0^0^0^-1^4^0^0^0^0^0^^^
 40784^Feeling Foolish^255^5^0^0^5^0^0^0^0^0^0^0^0^0^0^0^You feel foolish.^^You no longer feel foolish.
-40785^TEST - STACK TYPE 6 - GROUP 6 - RANK 1^255^15^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-40786^TEST - STACK TYPE 6 - GROUP 6 - RANK 2^255^15^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-40787^TEST - STACK TYPE 7 - GROUP 7 - RANK 1^255^15^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-40788^TEST - STACK TYPE 7 - GROUP 7 - RANK 2^255^15^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-40789^TEST - STACK TYPE 8 - GROUP 8 - RANK 1^255^15^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
 4079^Ward of Calliav^46^720^1^0^14^21504^0^0^0^0^4^0^0^0^0^0^You have been warded from harm.^ has been surrounded in the ward of Calliav.^The ward fades away.
-40790^TEST - STACK TYPE 8 - GROUP 8 - RANK 2^255^15^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
 40791^Rusank Rot^255^2^0^0^5^0^1^0^6^0^0^0^0^0^1^1^You feel your blood being corrupted!^'s body succumbs to corruption.^The corruption subsides.
 40792^Rusank Strike^255^0^0^0^8^0^1^0^6^0^0^0^0^0^1^1^You stagger back.^ staggers.^
 40793^Improved Invisibility to Undead^255^0^1^0^6^1046^0^0^0^0^0^0^0^0^0^0^^^
@@ -30849,7 +30736,6 @@
 41637^Cacophony XXVI^255^10^0^0^5^0^1^0^1^0^0^0^26^0^1^1^You stagger from a barrage of noise.^ staggers from a barrage of noise.^Your ears stop ringing.
 41638^Cacophony XXVII^255^10^0^0^5^0^1^0^1^0^0^0^27^0^1^1^You stagger from a barrage of noise.^ staggers from a barrage of noise.^Your ears stop ringing.
 41639^Dance of Blades XXII^255^10^1^0^6^0^0^0^0^1^2^0^22^0^1^1^You begin to whirl in a deadly dance of blades.^ begins to whirl in a deadly dance of blades.^Your dancing ceases.
-4164^GMHP5t^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You feel very lucky.^ feels very lucky.^You no longer feel lucky.
 41640^Dance of Blades XXIII^255^10^1^0^6^0^0^0^0^1^2^0^23^0^1^1^You begin to whirl in a deadly dance of blades.^ begins to whirl in a deadly dance of blades.^Your dancing ceases.
 41641^Dance of Blades XXIV^255^10^1^0^6^0^0^0^0^1^2^0^24^0^1^1^You begin to whirl in a deadly dance of blades.^ begins to whirl in a deadly dance of blades.^Your dancing ceases.
 41642^Bladewhirl XVII^255^6^0^0^5^0^1^0^6^0^0^0^17^0^0^1^^ is struck by a bladewhirl.^ recovers from the bladewhirl.
@@ -31140,45 +31026,11 @@
 41951^Cleave IX - 47^255^1200^1^0^6^0^0^0^0^0^2^0^0^0^0^0^^^
 41952^Cleave IX - 49^255^1200^1^0^6^0^0^0^0^0^2^0^0^0^0^0^^^
 41953^Cleave IX - 51^255^1200^1^0^6^0^0^0^0^0^2^0^0^0^0^0^^^
-41959^BETA Base1 9631 and Base2 9619^255^20^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
 4196^Effusion of Druzzil^255^800^1^0^6^0^0^0^0^0^0^0^0^0^0^0^You are protected by the aura of Druzzil.^ is protected by the aura of Druzzil.^You are no longer protected by the aura of Druzzil.
-41960^BETA SPA 478 Base1 100^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
-41961^BETA SPA 474 Base1 100^255^20^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
-41962^BETA SPA 471 Base1 100 - Base2 100^255^20^1^0^6^0^0^0^0^0^2^0^0^0^0^0^You start hitting more.^^You stop hitting more.
-41963^BETA SPA 522 -20% - Cap 20k^255^6^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
-41964^BETA SPA 522 +20% - Cap 50k^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
-41965^BETA SPA 523 -20% - Cap 100k^255^6^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
-41966^BETA SPA 523 +20% - Cap 100k^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
-41967^BETA SPA 482 Base1 100 - Base2 3^255^0^1^0^6^0^0^0^0^0^2^0^0^0^0^0^Your Two-Handed attacks deal more damage.^^
-41968^BETA SPA 482 Base1 100 - Base2 -1^255^0^1^0^6^0^0^0^0^0^2^0^0^0^0^0^Your melee attacks deal more dmage.^^
-41969^BETA 10% Percent Mana Cost^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^0^0^^^
 4197^Boulder Strike^255^0^0^0^5^0^1^0^1^0^0^0^0^0^0^0^You are struck by a massive boulder.^ is struck by a massive boulder.^
-41970^BETA 10% + 3k Percent Mana Cost^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^0^0^^^
 41971^Enable Ability^254^0^1^0^6^65407^0^0^0^0^0^0^1^0^0^0^You enable an ability.^^
-41972^BETA Detrimental Doom 373 B^255^20^0^0^5^0^0^0^0^0^0^0^0^0^0^0^Detrimental spell B landed on you.^^Detrimental spell B is removed.
-41973^BETA Poison Doom 373 A^255^20^0^0^5^0^0^0^0^0^0^0^0^0^0^0^Poison spell A landed on you.^^Poison spell A is removed.
-41974^BETA Poison Doom 373 B^255^20^0^0^5^0^0^0^0^0^0^0^0^0^0^0^Poison spell B landed on you.^^Poison spell B is removed.
-41975^BETA Drain Doom 373 A^255^20^0^0^13^0^0^0^0^0^2^0^0^0^0^0^Drain A landed on you.^^Drain B is removed.
-41976^BETA SPA 495 - 5^255^200^1^0^6^0^0^0^0^0^3^0^0^0^0^0^^^
-41977^BETA SPA 491 - 4000^255^200^1^0^6^0^0^0^0^0^3^0^0^0^0^0^^^
-41978^BETA 10% Percent Endurance Cost^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^0^0^^^
-41979^BETA 10% + 3k Percent Endurance Cost^255^0^1^0^6^0^-1^0^0^0^0^0^0^0^0^0^^^
 4198^Vindication of Stone^255^0^0^0^5^0^1^0^1^0^0^0^0^0^0^0^You are struck by the vengeance of stone.^ is struck by the vengeance of stone.^You are no longer stunned.
-41980^BETA Rune1 Doom 373 A^255^40^1^0^5^0^0^0^0^0^4^0^0^0^0^0^Rune A landed on you.^^Rune A is removed.
-41981^BETA Rune2 Doom 373 B^255^40^1^0^5^0^0^0^0^0^4^0^0^0^0^0^Rune B landed on you.^^Rune B is removed.
-41982^BETA Rune3 Doom 333 C^255^40^1^0^5^0^0^0^0^0^4^0^0^0^0^0^Rune C landed on you.^^Rune C is removed.
-41983^BETA DistanceRemoval Doom 373 A^255^40^1^0^5^0^0^0^0^0^0^0^0^0^0^0^DistanceRemoval A landed on you.^^DistanceRemoval A is removed.
-41984^BETA DistanceRemoval Doom 373 B^255^40^1^0^5^0^0^0^0^0^0^0^0^0^0^0^DistanceRemoval B landed on you.^^DistanceRemoval B is removed.
-41985^BETA React Bitmask 16^255^20^0^0^5^65535^0^0^0^0^0^0^0^0^0^0^^^
-41986^BETA React Same Caster^255^20^0^0^5^65535^0^0^0^0^0^0^0^0^0^0^^^
-41987^BETA React Different Caster^255^20^0^0^5^65535^0^0^0^0^0^0^0^0^0^0^^^
-41988^BETA SPA 267 34 and 35^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
-41989^BETA SPA 481 Cap 0^255^40^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
 4199^Curse of Kel`Novar^255^0^0^0^4^0^1^0^6^0^0^0^0^0^0^0^You feel faint as your essence is stripped away.^ staggers deliriously about.^
-41990^BETA SPA 481 Cap 1^255^40^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-41991^BETA SPA 481 Cap 2^255^40^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-41992^BETA SPA 481 Cap 3^255^40^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-41993^BETA SPA 178 -50 1^255^20^0^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
 41994^Life Strike Array^255^0^0^0^4^0^1^0^6^0^0^0^0^0^0^0^Your life force is being burned away.^^
 41995^Aura of Health Decay^255^0^0^0^5^0^1^0^0^0^0^0^0^0^0^0^^^
 41996^Aura of Withering^255^0^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
@@ -31211,9 +31063,6 @@
 42021^Raincall^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^You call forth the rain.^ calls forth the rain.^
 42022^Aura of the Void^255^0^1^0^6^0^0^0^0^0^1^0^0^0^1^1^You harness the power of the void.^ harnesses the power of the void.^The power of the void has faded.
 42023^Rot Vulnerability^255^50^0^0^5^0^0^0^6^0^0^0^0^0^1^1^You feel uncomfortable.^ looks uncomfortable.^Your vulnerability fades.
-42024^BETA SPA 178 100 2^255^40^1^0^6^0^0^0^0^0^4^0^0^0^0^0^^^
-42025^BETA SPA 178 50 2^255^40^1^0^6^0^0^0^0^0^4^0^0^0^0^0^^^
-42026^Test - SPA 419 + SPA 428^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
 42027^Blinded!^255^3^0^0^5^0^0^0^0^0^0^0^0^0^0^1^The kidnappers bash you over the head!^ is blind.^You awake in a cliknar prison pit.
 42029^Thunder Gun'd!^255^0^0^0^5^0^0^0^0^-1^0^0^0^0^0^0^^ is stunned by the Thunder Gun.^
 42030^Thunder Leap!^255^0^0^0^5^0^0^0^0^-1^0^0^0^0^0^0^^ get stomped on by The Thunder Gun.^
@@ -31580,13 +31429,8 @@
 42638^Somnolence VII^254^20^0^0^5^8192^0^0^1^0^0^0^7^0^1^1^You feel incredibly sleepy.^ looks incredibly sleepy.^You feel slightly more awake.
 42639^Somnolence VIII^254^20^0^0^5^8192^0^0^1^0^0^0^8^0^1^1^You feel incredibly sleepy.^ looks incredibly sleepy.^You feel slightly more awake.
 4264^Xalirilan's Lesser Discombobulation^14^0^0^0^5^2048^0^0^1^0^0^0^0^0^0^1^^ begins to rattle slightly.^
-42640^BETA SPA 178 -50 2^255^20^0^0^6^0^0^0^8^0^0^0^0^0^0^0^^^
-42641^BETA SPA 178 -20 0^255^20^0^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
-42642^BETA SPA 161 Limit Use Type 13^255^20^1^100^5^0^0^0^0^0^4^0^0^0^0^0^^^
-42643^BETA SPA 429 on Bash^255^20^1^0^5^0^0^0^0^0^2^0^0^0^0^0^^^
 42644^Gift of Chromatic Haze I^254^2^2^1^41^8192^0^0^0^1^1^0^1^0^1^1^You feel strengthened by a gift of magic.^ is strengthened by a gift of magic.^The gift of chromatic haze clears.
 42645^Endless Decay^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
-42646^BETA SPA DESCRIPTION TEST^255^0^1^0^5^0^0^0^0^0^15^0^0^0^0^0^^^
 42647^Repentance of Health^255^4^0^0^8^0^0^0^0^0^4^0^0^0^1^0^Everything hurts more.^^
 42648^Health Reverberation^255^1^0^0^8^0^0^0^0^0^0^0^0^0^1^0^You sense a disconnection.^^
 42649^Thou Shall Not Float^255^0^1^0^5^0^0^0^0^1^0^0^0^0^0^0^You stop floating about.^^
@@ -34644,7 +34488,6 @@
 45690^Goblet of Adventure II^255^4800^1^0^6^0^0^0^0^0^0^0^0^0^1^0^You are filled with the spirit of adventure.^^
 45691^Teleport: Gorowyn^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^1^^ fades away.^
 45692^Summon Familiar: Devourer^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^You summon forth a devourer^^The devourer wiggles off into the distance.
-45693^Familiar: Devourer^255^0^1^0^6^0^1^0^0^0^9^0^0^0^0^0^You summon forth a devourer.^^The devourer wiggles off into the distance.
 45694^Summon Cockatrice Mount^255^7200^1^0^6^0^0^0^0^0^0^0^0^0^0^0^You summon a cockatrice mount.^ summons a cockatrice mount.^ your cockatrice leaves.
 45695^Illusion: Iron-Toothed Earthdigger^1^720^1^0^6^8192^0^0^0^0^0^0^0^0^1^1^You feel different.^'s image shimmers.^Your illusion fades.
 45696^Goblet of Shared Adventure II^255^4800^1^0^41^0^0^0^0^0^0^0^0^0^1^0^You are filled with the spirit of adventure.^^
@@ -35821,8 +35664,6 @@
 4697^Incite^63^10^0^0^5^1^0^1^0^0^0^0^0^0^1^1^You hear someone screaming profanity at you.^ looks angry.^
 46979^Summon Snow Griffin^255^7200^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You summon a restless griffon.^ summons a restless griffon.^Your restless griffon flies away.
 4698^Phantom Call^64^0^1^0^5^64^0^1^0^0^0^0^0^0^1^1^You hear something behind you.^ turns to look around, very confused.^
-46986^Test: Area - PBAE - Group's Pets (No TBG)^255^40^1^0^53^0^-1^0^0^0^6^0^0^0^0^1^^ is filled with stolen energies!^
-46987^Test: Area - PBAE - Own Pets^255^40^1^0^54^0^-1^0^0^0^6^0^0^0^0^1^^ is filled with stolen energies!^
 46988^Stunning Snap II^255^0^0^0^5^0^1^0^1^0^0^0^0^0^1^1^You are hit by a stunning strike.^ is hit by a stunning strike.^
 46989^Warlord's Grasp I^254^1^0^0^5^1^0^0^8^0^0^0^1^0^1^1^You feel the grasp of the warlord.^ is grasped by the warlord.^
 4699^Bite of the Hounds^255^0^0^0^5^0^1^0^4^0^0^0^0^0^0^0^Your skin burns from a hounds bite.^'s skin begins to burn.^
@@ -37218,7 +37059,6 @@
 48522^Mark of the Old Ways XXIII^255^10^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
 48523^Mark of the Old Ways XXIV^255^10^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
 48524^Mark of the Old Ways XXV^255^10^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-48525^BETA TEST - Base Effect x 2.0^255^0^1^0^5^0^0^0^0^0^1^0^0^0^0^0^^^
 48526^Rampage IV^254^0^1^0^6^32769^0^0^0^0^0^0^4^0^0^0^^^
 48527^Area Taunt III^254^0^1^0^6^1^0^0^0^0^0^0^3^0^0^0^^^
 48528^Area Taunt IV^254^0^1^0^6^1^0^0^0^0^0^0^4^0^0^0^^^
@@ -38399,7 +38239,6 @@
 49650^Flames of Power Dena I^254^0^1^0^6^4096^0^0^0^0^0^0^1^0^0^0^^^
 49651^Flames of Power Dena II^254^0^1^0^6^4096^0^0^0^0^0^0^2^0^0^0^^^
 49652^Flames of Power Dena III^254^0^1^0^6^4096^0^0^0^0^0^0^3^0^0^0^^^
-49653^BETA TEST - SUSPEND SWAP^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
 49654^Abundant Healing VI^255^5^1^0^5^0^-1^0^0^-1^0^0^6^0^0^1^^ is covered in a soft healing light.^
 49655^Abundant Healing XII^255^5^1^0^5^0^-1^0^0^-1^0^0^12^0^0^1^^ is covered in a soft healing light.^
 49656^Abundant Healing XVIII^255^5^1^0^5^0^-1^0^0^-1^0^0^18^0^0^1^^ is covered in a soft healing light.^
@@ -38707,7 +38546,7 @@
 4994^Searing Blood Arrow I^255^20^0^0^5^0^1^0^5^0^0^0^0^0^1^1^Your blood turns dark.^ is pierced by a blood arrow.^Your blood returns to normal.
 49940^Blood in the Eye^255^3^0^0^5^0^0^0^1^0^0^0^0^0^0^0^Blood hampers your sight.^'s sight is hampered.^You feel better.
 49941^Entangling Whip^255^1^0^0^5^0^0^0^7^0^0^0^0^0^0^0^You are entangled by a whip.^ is entangled by a whip.^You are free.
-49942^Slavemaster's Control^255^2^0^0^5^0^0^0^1^0^0^0^0^1^0^1^You are controlled.^ is controlled.^You are free.
+49942^Slavemaster's Control^255^2^0^0^5^0^0^0^1^0^0^0^0^1^0^0^You are controlled.^ is controlled.^You are free.
 49943^Encrusting Mud^255^4^0^0^5^0^1^0^1^0^0^0^0^0^0^0^You are encrusted by mud.^ is encrusted by mud.^You are free.
 49944^Fanatic Zeal^255^0^0^0^4^0^1^0^6^0^0^0^0^0^0^0^You are struck with zeal.^ is struck with zeal.^
 49945^Axe Sweep^255^0^0^0^42^0^0^0^0^0^0^0^0^0^0^1^You are struck by an axe.^ is struck by an axe.^
@@ -38830,9 +38669,6 @@
 5005^Tamuik's Ghastly Presence^255^0^0^0^5^0^0^0^0^0^0^0^0^0^0^0^The presence of Tamuik stuns you.^ is stunned by the presence of Tamuik.^
 50050^Vicarum's Retort Effect II^255^0^1^0^6^0^-1^0^0^0^0^0^5^0^1^1^You are infused with the Vicarum's power.^ is infused with the Vicarum's power.^
 50051^Vicarum's Retort Effect III^255^0^1^0^6^0^-1^0^0^0^0^0^10^0^1^1^You are infused with the Vicarum's power.^ is infused with the Vicarum's power.^
-50052^CLR Spells 6 - 1^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50053^CLR Spells 6 - 2^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50054^CLR Spells 6 - 3^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
 50055^Harmonious Blessing^103^40^1^40^6^4^0^0^0^0^0^0^1^0^1^1^You don a mantle of harmonious blessings.^ dons a mantle of blessings.^The blessings fade.
 50056^Harmonious Blessing Rk. II^103^40^1^40^6^4^0^0^0^0^0^0^5^0^1^1^You don a mantle of harmonious blessings.^ dons a mantle of blessings.^The blessings fade.
 50057^Harmonious Blessing Rk. III^103^40^1^40^6^4^0^0^0^0^0^0^10^0^1^1^You don a mantle of harmonious blessings.^ dons a mantle of blessings.^The blessings fade.
@@ -38888,9 +38724,6 @@
 50101^Nettlespear Reflection^255^20^1^0^3^8^-1^0^0^-1^0^0^0^0^1^1^Reflected growth pumps through your body.^'s body is covered with a soft glow.^The reflected light fades.
 50102^Nettlespear Reflection II^255^20^1^0^3^8^-1^0^0^-1^0^0^0^0^1^1^Reflected growth pumps through your body.^'s body is covered with a soft glow.^The reflected light fades.
 50103^Nettlespear Reflection III^255^20^1^0^3^8^-1^0^0^-1^0^0^0^0^1^1^Reflected growth pumps through your body.^'s body is covered with a soft glow.^The reflected light fades.
-50104^RNG Spells 4 - 1^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50105^RNG Spells 4 - 2^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50106^RNG Spells 4 - 3^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
 50107^Harmonious Disruption^103^40^1^40^6^16^0^0^0^0^0^0^1^0^1^1^You attune your body to incoming heals.^ attunes their body to incoming heals.^Your attunement to incoming heals fades.
 50108^Harmonious Disruption Rk. II^103^40^1^40^6^16^0^0^0^0^0^0^5^0^1^1^You attune your body to incoming heals.^ attunes their body to incoming heals.^Your attunement to incoming heals fades.
 50109^Harmonious Disruption Rk. III^103^40^1^40^6^16^0^0^0^0^0^0^10^0^1^1^You attune your body to incoming heals.^ attunes their body to incoming heals.^Your attunement to incoming heals fades.
@@ -39022,9 +38855,6 @@
 50222^Disassociative Puncture^104^0^0^0^5^256^0^1^0^0^0^0^1^0^1^1^You are punctured by an unseen attacker.^ is struck by an unseen attacker.^
 50223^Disassociative Puncture Rk. II^104^0^0^0^5^256^0^1^0^0^0^0^5^0^1^1^You are punctured by an unseen attacker.^ is struck by an unseen attacker.^
 50224^Disassociative Puncture Rk. III^104^0^0^0^5^256^0^1^0^0^0^0^10^0^1^1^You are punctured by an unseen attacker.^ is struck by an unseen attacker.^
-50225^ROG Spells 4b - 1^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50226^ROG Spells 4b - 2^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50227^ROG Spells 4b - 3^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
 50228^Spirit of Tala'Tak^74^720^1^0^41^16896^0^0^0^0^2^1^1^0^0^1^You feel the spirit of Tala`Tak enter you.^ is surrounded by a brief lupine aura.^The spirit of Tala`Tak leaves you.
 50229^Responsive Spirit^101^200^1^0^6^512^0^0^0^0^0^0^1^0^1^1^A responsive spirit begins watching over you.^ is watched over by a responsive spirits.^The responsive spirit leaves you.
 5023^Chaos Epidemic^255^5^0^0^5^0^0^0^1^0^0^0^0^1^1^1^You fall into a chaotic fury.^ begins to froth at the mouth.^You regain your senses.
@@ -39042,10 +38872,6 @@
 50240^Chaotic Venom Rk. III^104^1^0^0^5^512^0^0^0^1^0^0^10^0^0^0^^^
 50241^Reefmaw's Bite Chance^255^0^0^0^5^512^0^0^0^0^0^0^0^0^0^0^^^
 50242^Serisaria's Spear of Venom Chance^255^0^0^0^5^512^0^0^0^0^0^0^0^0^0^0^^^
-50243^SHM Spells 3a - 1^255^0^0^0^5^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50244^SHM Spells 3a - 2^255^0^0^0^5^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50245^SHM Spells 3a - 3^255^0^0^0^5^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50246^SHM Spells 3a - 4^255^0^0^0^5^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
 50247^Ancient Alliance^103^40^1^120^5^512^0^0^0^0^0^0^1^0^1^1^An ancient alliance forms over your spirit.^'s spirit is watched by an ancient alliance.^The ancient alliance leaves you.
 50248^Ancient Alliance Rk. II^103^40^1^120^5^512^0^0^0^0^0^0^5^0^1^1^An ancient alliance forms over your spirit.^'s spirit is watched by an ancient alliance.^The ancient alliance leaves you.
 50249^Ancient Alliance Rk. III^103^40^1^120^5^512^0^0^0^0^0^0^10^0^1^1^An ancient alliance forms over your spirit.^'s spirit is watched by an ancient alliance.^The ancient alliance leaves you.
@@ -39076,9 +38902,6 @@
 50271^Decay Effect^255^0^0^0^5^0^1^0^5^0^0^0^0^0^1^1^Your body withers.^'s body withers.^
 50272^Decay Effect II^255^0^0^0^5^0^1^0^5^0^0^0^0^0^1^1^Your body withers.^'s body withers.^
 50273^Decay Effect III^255^0^0^0^5^0^1^0^5^0^0^0^0^0^1^1^Your body withers.^'s body withers.^
-50274^NEC Spells 4 - 1^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50275^NEC Spells 4 - 2^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50276^NEC Spells 4 - 3^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
 50277^Lceanium Gate^98^0^1^0^6^2048^0^0^0^0^0^0^0^0^0^1^^ fades away.^
 50278^Lceanium Portal^99^0^1^0^3^2048^0^0^0^0^0^0^0^0^0^1^^ creates a shimmering portal.^The portal shimmers and fades.
 50279^Translocate: Lceanium^99^0^1^0^5^2048^0^0^0^0^0^0^0^0^0^1^^ fades away.^
@@ -39102,11 +38925,8 @@
 50295^Ice Grinder^104^30^0^0^5^2048^1^0^3^0^0^0^1^0^1^1^You are encased in a slab of ice.^ is encased in a slab of ice.^The ice breaks apart.
 50296^Ice Grinder Rk. II^104^30^0^0^5^2048^1^0^3^0^0^0^5^0^1^1^You are encased in a slab of ice.^ is encased in a slab of ice.^The ice breaks apart.
 50297^Ice Grinder Rk. III^104^30^0^0^5^2048^1^0^3^0^0^0^10^0^1^1^You are encased in a slab of ice.^ is encased in a slab of ice.^The ice breaks apart.
-50298^WIZ Spells 3 - 1^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50299^WIZ Spells 3 - 2^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
 503^Tishan's Clash^19^0^0^0^5^2048^1^0^1^0^0^0^0^0^1^1^You are struck by a sudden force.^ is struck by a sudden force.^You are no longer stunned.
 5030^War Cry of Dravel^64^10^1^0^3^32768^0^1^0^-1^2^-1^0^0^1^1^Berserker energy wells up inside you.^ bellows with rage.^The berserker energy fades.
-50300^WIZ Spells 3 - 3^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
 50301^Monster Summoning VIII^90^0^1^0^6^4096^0^0^1^0^0^0^0^0^1^0^You beckon to the elements of time forgotten.^^
 50302^Monster Summoning IX^95^0^1^0^6^4096^0^0^1^0^0^0^0^0^1^0^You beckon to the elements of time forgotten.^^
 50303^Monster Summoning X^100^0^1^0^6^4096^0^0^1^0^0^0^0^0^1^0^You beckon to the elements of time forgotten.^^
@@ -39134,8 +38954,6 @@
 50323^Chaotic Fire Chance III^255^0^0^0^5^4096^0^0^0^0^0^0^0^0^0^0^^^
 50324^Chaotic Fire Refreshment^255^0^1^0^6^4096^0^0^0^0^9^0^0^0^1^1^Your mind feels refreshed.^'s mind feels refreshed.^
 50325^Chaotic Fire Jolt^255^0^0^0^5^4096^0^0^1^0^0^0^0^0^1^1^You forget some of your hatred.^ forgets some of their hatred.^
-50326^MAG Spells 3 - 1^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50327^MAG Spells 3 - 2^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
 50328^Chromatic Alliance^101^3^0^6^5^8192^0^0^6^1^0^0^1^0^1^1^You become the target of a chromatic alliance.^ becomes the target of a chromatic alliance.^The chromatic alliance fades.
 50329^Chromatic Alliance Rk. II^101^3^0^6^5^8192^0^0^6^1^0^0^5^0^1^1^You become the target of a chromatic alliance.^ becomes the target of a chromatic alliance.^The chromatic alliance fades.
 50330^Chromatic Alliance Rk. III^101^3^0^6^5^8192^0^0^6^1^0^0^10^0^1^1^You become the target of a chromatic alliance.^ becomes the target of a chromatic alliance.^The chromatic alliance fades.
@@ -39150,9 +38968,6 @@
 50339^Enticer's Demand Rk. III^104^100^0^0^5^8192^0^0^1^0^0^0^10^1^1^1^You lose control of yourself.^ has been charmed.^You regain control of yourself.
 5034^Burning Rage Discipline^60^15^1^0^6^32768^0^1^0^0^2^0^0^0^0^0^You are filled with a burning rage.^'s face twists into a burning rage.^The burning rage fades.
 50340^Illusion: Goblin Shaman^104^720^1^0^6^8192^0^0^0^0^0^0^0^0^1^1^You feel different.^ feels different.^You return to your normal form.
-50341^ENC Spells 3 - 1^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50342^ENC Spells 3 - 2^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50343^ENC Spells 3 - 3^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
 50344^Venomous Alliance^101^3^0^4^5^16384^0^0^1^1^0^0^1^0^1^1^You are targeted by a venomous alliance.^ is targeted by a venomous alliance.^The venomous alliance fades.
 50345^Venomous Alliance Rk. II^101^3^0^4^5^16384^0^0^1^1^0^0^5^0^1^1^You are targeted by a venomous alliance.^ is targeted by a venomous alliance.^The venomous alliance fades.
 50346^Venomous Alliance Rk. III^101^3^0^4^5^16384^0^0^1^1^0^0^10^0^1^1^You are targeted by a venomous alliance.^ is targeted by a venomous alliance.^The venomous alliance fades.
@@ -39160,9 +38975,6 @@
 50348^Venomous Fulmination II^255^0^0^0^5^16384^1^0^4^0^0^0^0^0^1^1^The venomous alliance is fulfilled!^'s venomous alliance is fulfilled!^
 50349^Venomous Fulmination III^255^0^0^0^5^16384^1^0^4^0^0^0^0^0^1^1^The venomous alliance is fulfilled!^'s venomous alliance is fulfilled!^
 5035^Focused Fury Discipline^57^10^1^0^6^32768^0^1^0^0^0^0^0^0^0^0^You are filled with focused fury.^ is filled with focused fury.^The focused fury fades.
-50350^BST Spells 1b - 1^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50351^BST Spells 1b - 2^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50352^BST Spells 1b - 3^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
 50353^Al`ele's Vindication^102^0^1^0^6^16384^0^1^0^0^0^0^1^0^0^0^^^
 50354^Al`ele's Vindication Rk. II^102^0^1^0^6^16384^0^1^0^0^0^0^5^0^0^0^^^
 50355^Al`ele's Vindication Rk. III^102^0^1^0^6^16384^0^1^0^0^0^0^10^0^0^0^^^
@@ -39217,25 +39029,7 @@
 504^Frenzied Strength^31^60^1^0^5^6^0^0^0^0^2^0^0^0^0^0^Your muscles erupt with frenzied strength.^'s muscles bulge with frenzied strength.^You feel your strength return.
 5040^Reckless Discipline^56^2^1^0^6^32768^0^1^0^0^4^0^0^0^0^0^You are filled with reckless fury.^ falls into a reckless rage.^The reckless rage fades.
 50400^Demolisher's Fulmination III^255^0^0^0^5^32768^1^0^1^0^0^0^0^0^1^1^The demolisher's alliance is fulfilled!^'s demolisher's alliance is fulfilled!^
-50401^Enhanced Minion XLI^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50402^Enhanced Minion XLII^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50403^Enhanced Minion XLIII^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50404^Enhanced Minion XLIV^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50405^Enhanced Minion XLV^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50406^Enhanced Minion XLVI^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50407^Enhanced Minion XLVII^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50408^Enhanced Minion XLVIII^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50409^Enhanced Minion XLIX^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
 5041^Blind Rage Discipline^58^10^1^0^6^32768^0^1^0^0^2^0^1^0^0^0^You are consumed in a blind rage.^ is consumed by a blind rage.^The blind rage fades.
-50410^Enhanced Minion L^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50411^Enhanced Minion LI^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50412^Enhanced Minion LII^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50413^Enhanced Minion LIII^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50414^Enhanced Minion LIV^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50415^Enhanced Minion LV^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50416^Enhanced Minion LVI^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50417^Enhanced Minion LVII^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
-50418^Enhanced Minion LVIII^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^You waffle.^ waffles.^The waffles fade.
 5042^Indomitable Discipline^63^20^1^0^6^32768^0^1^0^0^0^0^0^0^0^0^Your will becomes indomitable.^'s face twists with resolve.^Your will falters.
 50420^Teleport: Cobalt Scar^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^1^^ fades away.^
 50421^Summon Familiar: Bulthar^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^You summon forth a bulthar.^^The bulthar lumbers off into the distance.
@@ -39633,57 +39427,6 @@
 50837^Illusionary Spikes XXIII^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^0^Illusionary spikes sprout from your armor.^^The illusionary spikes fade away.
 50838^Boon of the Soother^255^3300^1^0^6^0^0^0^0^0^3^0^0^0^0^0^^^
 50839^Holy Soothing^255^0^1^0^41^0^-1^0^0^0^0^0^0^0^1^1^A holy light surrounds you.^ is surrounded by a holy light.^
-50840^BETA SPA 524-526 - Restore and Drain^255^10^1^0^6^0^0^0^0^0^4^0^0^0^0^0^^^
-50841^BETA SPA 524-526 - Restore^255^10^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
-50842^BETA Increase H/M/E^255^0^1^0^6^0^0^0^0^0^11^0^0^0^0^0^^^
-50843^BETA SPA 499 Slot1: 100: 1^255^0^1^0^6^0^0^0^0^0^2^0^0^0^0^0^^^
-50844^BETA SPA 499 Slot1: 50: 2^255^0^1^0^6^0^0^0^0^0^2^0^0^0^0^0^^^
-50845^BETA SPA 499 Slot2: 50: 2^255^0^1^0^6^0^0^0^0^0^2^0^0^0^0^0^^^
-50846^BETA SPA 500 Base1: 10^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
-50847^BETA SPA 500 Base1: 1000^255^0^1^0^6^0^0^0^0^0^9^0^0^0^0^0^^^
-50848^BETA SPA 502 Base1: 5000^255^0^0^0^5^0^0^0^1^0^0^0^0^0^0^0^^^
-50849^BETA SPA 503 Slot1: Base1: 5 - Base2: 0^255^0^1^0^5^0^0^0^0^0^2^0^0^0^0^0^^^
-50850^BETA SPA 503 Slot1: Base1: -50 - Base2: 1^255^0^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50851^BETA SPA 503 Slot2: Base1: -100 - Base2: 0^255^0^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50852^BETA SPA 504 Slot1: Base1: -500 - Base2: 0^255^0^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50853^BETA SPA 504 Slot1: Base1: 100 - Base2: 1^255^0^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50854^BETA SPA 505 Slot1: Base1: 1000 - Base2: 0^255^0^0^0^5^0^0^0^0^0^4^0^0^0^0^0^^^
-50855^BETA SPA 505 Slot1: Base1: -500 - Base2: 1^255^0^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50856^BETA SPA 506 Slot1: Base1: -500 - Base2: 0^255^0^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50857^BETA SPA 506 Slot1: Base1: 1500 - Base2: 1^255^0^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50858^BETA SPA 503 Slot1: Base1 -20 - Base2: 0^255^0^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50859^BETA SPA 506 Slot1: Base1: -20 - Base2: 1^255^0^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50860^BETA SPA 506 Slot1: Base1: 2000 - Base2: 1^255^0^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50861^BETA SPA 506 Slot1: Base1: -2500 - Base2: 0^255^0^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50862^BETA SPA 507: Base1: 500 - Base2: 250^255^0^1^0^5^0^0^0^0^0^1^0^0^0^0^0^^^
-50863^BETA SPA 507: Base1: 1000 - Base2: 750^255^0^1^0^5^0^0^0^0^0^1^0^0^0^0^0^^^
-50864^BETA SPA 508: Base1: 5000 - Base2: 350^255^0^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50865^BETA SPA 508: Base1: 10000 - Base2: 1000^255^0^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50866^BETA SPA 510: Base1: 10000^255^0^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50868^BETA Target Type 51^255^20^1^0^51^0^0^0^0^0^0^0^0^0^1^1^You have been hit by a spell!^ has been hit by a spell!^Spell Over!
-50869^BETA Target Type 52^255^20^1^0^52^0^0^0^0^0^0^0^0^0^1^1^You have been hit by a spell!^ has been hit by a spell!^Spell Over!
-50878^BETA SPA 519 Slot1: 50^255^0^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50879^BETA SPA 519 Slot2: 100^255^0^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50880^BETA SPA 520 Slot1: 2000^255^0^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50881^BETA SPA 520 Slot2: 6000^255^0^1^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
-50882^BETA SPA 517^255^20^1^0^5^0^0^0^0^0^0^0^0^0^0^0^Test 517^^
-50883^BETA SPA 518^255^20^1^0^5^0^0^0^0^0^0^0^0^0^0^0^Test 518^^
-50884^BETA SPA 443 EC 4^255^10^0^0^5^0^0^0^0^0^0^0^0^0^1^1^Doom incoming!^ has a doom incoming.^Doom done!
-50885^BETA SPA 453 EC 0^255^10^0^0^5^0^0^0^0^0^0^0^0^0^1^1^Doom incoming!^ has a doom incoming.^Doom done!
-50886^BETA SPA 453 EC 1^255^10^0^0^5^0^0^0^0^0^0^0^0^0^1^1^Doom incoming!^ has a doom incoming.^Doom done!
-50887^BETA SPA 453 EC 2^255^10^0^0^5^0^0^0^0^0^0^0^0^0^1^1^Doom incoming!^ has a doom incoming.^Doom done!
-50888^BETA SPA 453 EC 3^255^10^0^0^5^0^0^0^0^0^0^0^0^0^1^1^Doom incoming!^ has a doom incoming.^Doom done!
-50889^BETA SPA 453 EC 4^255^10^0^0^5^0^0^0^0^0^0^0^0^0^1^1^Doom incoming!^ has a doom incoming.^Doom done!
-50890^BETA SPA 454 EC 0^255^10^0^0^5^0^0^0^0^0^0^0^0^0^1^1^Doom incoming!^ has a doom incoming.^Doom done!
-50891^BETA SPA 454 EC 1^255^10^0^0^5^0^0^0^0^0^0^0^0^0^1^1^Doom incoming!^ has a doom incoming.^Doom done!
-50892^BETA SPA 454 EC 2^255^10^0^0^5^0^0^0^0^0^0^0^0^0^1^1^Doom incoming!^ has a doom incoming.^Doom done!
-50893^BETA SPA 454 EC 3^255^10^0^0^5^0^0^0^0^0^0^0^0^0^1^1^Doom incoming!^ has a doom incoming.^Doom done!
-50894^BETA SPA 454 EC 4^255^10^0^0^5^0^0^0^0^0^0^0^0^0^1^1^Doom incoming!^ has a doom incoming.^Doom done!
-50895^BETA SPA 266 Slot1: 100: 1^255^0^1^0^6^0^0^0^0^0^2^0^0^0^0^0^^^
-50896^BETA SPA 266 Slot1: 50: 2^255^0^1^0^6^0^0^0^0^0^2^0^0^0^0^0^^^
-50897^BETA SPA 266 Slot2: 50: 2^255^0^1^0^6^0^0^0^0^0^2^0^0^0^0^0^^^
-50898^BETA SPA 339 Base2: 5905^255^0^1^0^6^65535^0^0^0^0^3^0^0^0^0^0^^^
-50899^BETA SPA 383 Base2: 5905^255^0^1^0^6^65535^0^0^0^0^3^0^0^0^0^0^^^
 509^Winter's Roar^33^0^0^0^5^512^1^0^3^0^0^0^0^0^1^1^You stagger as spirits of frost slam against you.^ staggers as spirits of frost slam against them.^
 50900^Killing Spree IV^254^6^1^0^6^33089^0^0^0^-1^2^0^4^0^1^0^You go on a killing spree!^^
 50901^Killing Spree V^254^7^1^0^6^33089^0^0^0^-1^2^0^5^0^1^0^You go on a killing spree!^^
@@ -46257,7 +46000,7 @@
 57267^Tenebrous Auspice^109^20^1^0^5^8192^0^0^0^0^4^0^1^0^1^1^A shadowy auspice protects you.^ is protected by a shadowy auspice.^The auspice fades.
 57268^Tenebrous Auspice Rk. II^109^20^1^0^5^8192^0^0^0^0^4^0^5^0^1^1^A shadowy auspice protects you.^ is protected by a shadowy auspice.^The auspice fades.
 57269^Tenebrous Auspice Rk. III^109^20^1^0^5^8192^0^0^0^0^4^0^10^0^1^1^A shadowy auspice protects you.^ is protected by a shadowy auspice.^The auspice fades.
-5727^Clockwork Doom^255^5^0^0^33^0^0^0^4^0^0^0^0^0^1^1^A fatal poison courses through your veins.^ coughs and wheezes.^The poison is purged from your system.
+5727^Clockwork Doom^255^5^0^0^33^0^0^0^4^0^0^0^0^0^0^1^A fatal poison courses through your veins.^ coughs and wheezes.^The poison is purged from your system.
 57270^Hastening of Milyex^109^840^1^0^41^8192^0^0^0^0^6^1^1^0^1^1^Your body begins to move faster.^'s body begins to move faster.^Your speed fades.
 57271^Hastening of Milyex Rk. II^109^840^1^0^41^8192^0^0^0^0^6^1^5^0^1^1^Your body begins to move faster.^'s body begins to move faster.^Your speed fades.
 57272^Hastening of Milyex Rk. III^109^840^1^0^41^8192^0^0^0^0^6^1^10^0^1^1^Your body begins to move faster.^'s body begins to move faster.^Your speed fades.
@@ -47888,7 +47631,7 @@
 59047^Summer's Sleet Burn^114^0^0^0^5^8^1^0^2^0^0^0^1^0^1^1^You are caught in a hot summer's storm.^ is caught in a hot summer's storm.^
 59048^Summer's Sleet Burn II^114^0^0^0^5^8^1^0^2^0^0^0^5^0^1^1^You are caught in a hot summer's storm.^ is caught in a hot summer's storm.^
 59049^Summer's Sleet Burn III^114^0^0^0^5^8^1^0^2^0^0^0^10^0^1^1^You are caught in a hot summer's storm.^ is caught in a hot summer's storm.^
-5905^Strike of Toxin^255^0^0^0^5^65535^1^0^4^0^0^0^0^0^0^1^You are covered in a poisonous liquid.^ is covered in a poisonous liquid.^
+5905^Strike of Toxin^255^0^0^0^5^0^1^0^4^0^0^0^0^0^0^0^You are covered in a poisonous liquid.^ is covered in a poisonous liquid.^
 59050^Summer's Sleet Splash^114^0^0^0^5^8^1^0^3^0^0^0^1^0^1^1^The storm's splash chills you.^ is chilled by the storm's splash.^
 59051^Summer's Sleet Splash II^114^0^0^0^5^8^1^0^3^0^0^0^5^0^1^1^The storm's splash chills you.^ is chilled by the storm's splash.^
 59052^Summer's Sleet Splash III^114^0^0^0^5^8^1^0^3^0^0^0^10^0^1^1^The storm's splash chills you.^ is chilled by the storm's splash.^
@@ -53367,13 +53110,7 @@
 65155^Focused Tempest of Blades^119^0^0^0^5^8^0^1^0^0^0^0^1^0^1^1^You are cut by many blades.^ is cut by many blades.^
 65156^Focused Tempest of Blades Rk. II^119^0^0^0^5^8^0^1^0^0^0^0^5^0^1^1^You are cut by many blades.^ is cut by many blades.^
 65157^Focused Tempest of Blades Rk. III^119^0^0^0^5^8^0^1^0^0^0^0^10^0^1^1^You are cut by many blades.^ is cut by many blades.^
-65158^Dusksage Stalker's Demeanor^120^4000^1^0^6^8^0^0^0^0^0^0^1^0^1^1^You take on a hunter's demeanor.^ takes on a hunter's demeanor.^
-65159^Dusksage Stalker's Demeanor Rk. II^120^4000^1^0^6^8^0^0^0^0^0^0^5^0^1^1^You take on a hunter's demeanor.^ takes on a hunter's demeanor.^
 6516^Blessing of Cazic Thule^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^0^You invoke a divine blessing.^^
-65160^Dusksage Stalker's Demeanor Rk. III^120^4000^1^0^6^8^0^0^0^0^0^0^10^0^1^1^You take on a hunter's demeanor.^ takes on a hunter's demeanor.^
-65161^Dusksage Stalker's Demeanor Effect^255^60^1^2^6^0^0^0^0^1^0^0^1^0^1^1^You are enthralled by the hunt.^ is enthralled by the hunt.^The thrill fades.
-65162^Dusksage Stalker's Demeanor Effect II^255^60^1^2^6^0^0^0^0^1^0^0^5^0^1^1^You are enthralled by the hunt.^ is enthralled by the hunt.^The thrill fades.
-65163^Dusksage Stalker's Demeanor Effect III^255^60^1^2^6^0^0^0^0^1^0^0^10^0^1^1^You are enthralled by the hunt.^ is enthralled by the hunt.^The thrill fades.
 6517^Blessing of Brell Serilis^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^0^You invoke a divine blessing.^^
 65170^Ecliptic Fang^116^0^0^0^5^16^1^0^0^0^0^0^0^0^0^0^^^
 65171^Ecliptic Bite 1^250^0^0^0^5^16^1^0^1^0^0^0^1^0^1^1^Your heart is pierced by a black fang.^'s heart is pierced by a black fang.^
@@ -53548,16 +53285,7 @@
 6533^RB_reflect_test^255^4^1^2^6^0^0^0^0^0^0^0^0^0^0^0^A reflective shield materializes in front of you.^ is guarded by a reflective shield.^The shield fades.
 65330^Resolution of Broken Bones IV Beza^255^0^0^0^5^128^1^0^1^0^0^0^0^0^1^1^Sticks and stones break your bones.^'s bones are broken by sticks and stones.^
 65331^Resolution of Broken Bones IV Caza^255^0^0^0^5^128^1^0^1^0^0^0^0^0^1^1^Sticks and stones break your bones.^'s bones are broken by sticks and stones.^
-65332^Kai's Demeanor^116^4000^1^0^6^128^0^0^0^0^0^0^1^0^1^1^You take on a restorative demeanor.^ takes on a restorative demeanor.^
-65333^Kai's Demeanor Rk. II^116^4000^1^0^6^128^0^0^0^0^0^0^5^0^1^1^You take on a restorative demeanor.^ takes on a restorative demeanor.^
-65334^Kai's Demeanor Rk. III^116^4000^1^0^6^128^0^0^0^0^0^0^10^0^1^1^You take on a restorative demeanor.^ takes on a restorative demeanor.^
-65335^Kai's Demeanor Effect^255^60^1^2^6^128^0^0^0^1^3^0^1^0^1^1^You are overcome with restorative power.^ is overcome with restorative power.^The restorative power fades.
-65336^Kai's Demeanor Effect II^255^60^1^2^6^128^0^0^0^1^3^0^5^0^1^1^You are overcome with restorative power.^ is overcome with restorative power.^The restorative power fades.
-65337^Kai's Demeanor Effect III^255^60^1^2^6^128^0^0^0^1^3^0^10^0^1^1^You are overcome with restorative power.^ is overcome with restorative power.^The restorative power fades.
-65338^Kai's Demeanor Trigger^255^0^1^0^41^128^-1^0^0^1^11^0^1^0^1^0^Your body is restored.^^
-65339^Kai's Demeanor Trigger II^255^0^1^0^41^128^-1^0^0^1^11^0^5^0^1^0^Your body is restored.^^
 6534^Makural's Torment^255^2^0^0^5^0^1^0^2^0^0^0^0^0^0^0^^^
-65340^Kai's Demeanor Trigger III^255^0^1^0^41^128^-1^0^0^1^11^0^10^0^1^0^Your body is restored.^^
 65344^Ecliptic Weapons^116^0^1^0^6^256^0^1^0^0^0^0^0^0^0^0^^^
 65345^Ecliptic Weapon Trigger 1^250^0^1^0^6^256^0^1^0^0^0^0^1^0^0^0^^^
 65346^Ecliptic Weapon Trigger 2^250^0^1^0^6^256^0^1^0^0^0^0^2^0^0^0^^^
@@ -53793,13 +53521,7 @@
 65575^Venomous Resolution IV Azia^255^0^0^0^5^16384^1^0^4^0^0^0^0^0^1^1^The venomous covenant is resolved!^'s venomous covenant is resolved!^
 65576^Venomous Resolution IV Beza^255^0^0^0^5^16384^1^0^4^0^0^0^0^0^1^1^The venomous covenant is resolved!^'s venomous covenant is resolved!^
 65577^Venomous Resolution IV Caza^255^0^0^0^5^16384^1^0^4^0^0^0^0^0^1^1^The venomous covenant is resolved!^'s venomous covenant is resolved!^
-65578^Panthea's Demeanor^119^4000^1^0^6^16384^0^0^0^0^0^0^1^0^1^1^You take on a remorseful demeanor.^ takes on a remorseful demeanor.^
-65579^Panthea's Demeanor Rk. II^119^4000^1^0^6^16384^0^0^0^0^0^0^5^0^1^1^You take on a remorseful demeanor.^ takes on a remorseful demeanor.^
 6558^Malleable Ice^255^200^1^0^6^0^0^0^0^0^0^0^0^0^0^0^Your scales become incredibly resistant to attack.^ is coated in a sheet of hardened ice.^The resistance fades.
-65580^Panthea's Demeanor Rk. III^119^4000^1^0^6^16384^0^0^0^0^0^0^10^0^1^1^You take on a remorseful demeanor.^ takes on a remorseful demeanor.^
-65581^Panthea's Demeanor Effect^255^60^1^2^6^0^0^0^0^1^1^0^1^0^1^1^You are overcome with remorse for the fallen.^ is overcome with remorse for the fallen.^The remorsefulness fades.
-65582^Panthea's Demeanor Effect II^255^60^1^2^6^0^0^0^0^1^1^0^5^0^1^1^You are overcome with remorse for the fallen.^ is overcome with remorse for the fallen.^The remorsefulness fades.
-65583^Panthea's Demeanor Effect III^255^60^1^2^6^0^0^0^0^1^1^0^10^0^1^1^You are overcome with remorse for the fallen.^ is overcome with remorse for the fallen.^The remorsefulness fades.
 65584^Kejaan's Vindication^120^0^1^0^6^16384^0^1^0^0^0^0^1^0^0^0^^^
 65585^Kejaan's Vindication Rk. II^120^0^1^0^6^16384^0^1^0^0^0^0^5^0^0^0^^^
 65586^Kejaan's Vindication Rk. III^120^0^1^0^6^16384^0^1^0^0^0^0^10^0^0^0^^^
@@ -57018,8 +56740,6 @@
 68990^Deafening Caw^255^0^0^0^42^0^1^0^8^0^0^0^0^0^1^1^Your eardrums rupture.^ staggers with intense pain.^
 68991^Summon Familiar: Onyx Scaled Hatchling^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^Your familiar joins you.^ is joined by a familiar.^Your familiar flies off.
 68992^Pet Illusion: Onyx Scaled Hatchling^255^1200^1^0^38^0^0^0^0^0^0^0^0^0^1^0^You alter your pet.^^
-68994^Spirit of Urgency VI^254^0^0^0^6^512^0^0^0^0^3^0^6^0^0^0^^^
-68995^Spiritual Lure VI^255^1^0^0^37^0^0^0^0^0^0^0^6^0^0^0^^ is lured by the spirits.^
 68996^Bestowed Ivory Steed's Saddle^255^7200^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
 68997^Summon Midnight Steed^255^7200^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
 68998^Reaver's Bargain III^254^25^1^0^6^16^0^0^0^0^4^0^3^0^1^1^You make a dark bargain.^ makes a dark bargain.^Your bargain ends.
@@ -61438,19 +61158,7 @@
 73285^Potion - Ampoule of Restoration^255^0^1^0^6^0^-1^0^0^0^11^0^0^0^1^1^You feel refreshed.^ uses a restorative tincture.^
 73286^Summon Familiar: Burdened Pack Pony^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^Your burdened familiar joins you.^ is joined by a burdened familiar.^Your burdened familiar departs.
 73287^Pet Illusion: Burdened Pack Pony^255^1200^1^0^38^0^0^0^0^0^0^0^0^0^1^0^You alter your pet.^^
-73288^TEST Slumber of Keftlik All^254^3^0^0^5^65535^0^0^1^0^0^0^1^0^1^1^You struggle to keep your eyes open.^ falls unconscious.^You wake up.
-73289^TEST Slumber of Keftlik Rel^254^3^0^0^5^65535^0^0^1^0^0^0^1^0^1^1^You struggle to keep your eyes open.^ falls unconscious.^You wake up.
 7329^Jagged Wound^255^5^0^0^5^0^1^0^1^0^0^0^0^0^1^1^You bleed profusely.^ is bleeding profusely.^
-73290^TEST Slumber of Keftlik NonRel^254^3^0^0^5^65535^0^0^1^0^0^0^1^0^1^1^You struggle to keep your eyes open.^ falls unconscious.^You wake up.
-73291^TEST Quiet Mind All^254^14^1^0^5^65535^0^0^1^0^0^0^1^0^1^1^You are washed over with a sense of calm.^ looks very calm.^
-73292^TEST Quiet Mind Rel^254^14^1^0^5^65535^0^0^1^0^0^0^1^0^1^1^You are washed over with a sense of calm.^ looks very calm.^
-73293^TEST Quiet Mind NonRel^254^14^1^0^5^65535^0^0^1^0^0^0^1^0^1^1^You are washed over with a sense of calm.^ looks very calm.^
-73294^TEST Voice of Keftlik All^254^10^0^0^5^65535^0^0^1^0^0^0^1^1^0^1^^ has succumbed to the enticing call.^
-73295^TEST Voice of Keftlik Rel^254^10^0^0^5^65535^0^0^1^0^0^0^1^1^0^1^^ has succumbed to the enticing call.^
-73296^TEST Voice of Keftlik NonRel^254^10^0^0^5^65535^0^0^1^0^0^0^1^1^0^1^^ has succumbed to the enticing call.^
-73297^TEST Instinctual Fear All^254^7^0^0^9^65535^0^0^1^0^0^0^1^0^1^1^You flee in panic.^ flees in panic.^You are no longer afraid.
-73298^TEST Instinctual Fear Rel^254^7^0^0^9^65535^0^0^1^0^0^0^1^0^1^1^You flee in panic.^ flees in panic.^You are no longer afraid.
-73299^TEST Instinctual Fear NonRel^254^7^0^0^9^65535^0^0^1^0^0^0^1^0^1^1^You flee in panic.^ flees in panic.^You are no longer afraid.
 733^Supernova^45^0^0^0^4^2048^1^0^2^0^0^0^0^0^1^1^You are immolated by flame.^ is immolated by flame.^
 7330^Precision Strike^255^0^0^0^5^1^1^0^1^0^0^0^0^0^0^0^You are stabbed by a hurled dagger.^ is stabbed by a hurled dagger.^
 73300^Enchant Honed Riven Arcana (x1)^255^0^1^0^6^0^0^0^0^0^0^0^13^0^0^0^^^
@@ -62212,13 +61920,7 @@
 73984^Roar of Thunder Weakness XXV^254^10^0^0^5^16384^0^0^1^0^0^0^25^0^0^0^^^You return to your senses.
 73985^Roar of Thunder Weakness XXVI^254^10^0^0^5^16384^0^0^1^0^0^0^26^0^0^0^^^You return to your senses.
 73986^Chaotic Storm Sickness^254^2^1^0^5^65535^0^0^0^1^0^0^1^0^1^0^You are severed from wild magic.^^The storm sickness fades.
-73987^TEST Stunning Kick All^254^0^0^0^5^65535^0^0^8^0^0^0^1^0^0^1^^ is stunned.^
-73988^TEST Stunning Kick Rel^254^0^0^0^5^65535^0^0^8^0^0^0^1^0^0^1^^ is stunned.^
-73989^TEST Stunning Kick Non-Rel^254^0^0^0^5^65535^0^0^8^0^0^0^1^0^0^1^^ is stunned.^
 7399^Mend Companion XXVIII^254^0^1^0^14^21504^-1^0^0^0^0^0^28^0^0^1^^ is restored.^
-73990^TEST Phantom Shadow All^254^0^1^0^5^65535^0^1^0^0^0^0^1^0^1^1^You hear something behind you.^ looks around, very confused.^
-73991^TEST Phantom Shadow Rel^254^0^1^0^5^65535^0^1^0^0^0^0^1^0^1^1^You hear something behind you.^ looks around, very confused.^
-73992^TEST Phantom Shadow NonRel^254^0^1^0^5^65535^0^1^0^0^0^0^1^0^1^1^You hear something behind you.^ looks around, very confused.^
 73993^Bestial Bloodrage XIX^254^60^1^0^14^16384^1^0^1^-1^2^0^19^0^1^1^You send your warder into a bloodrage.^ enters a bloodrage.^Your warder's blood begins to cool.
 73994^Bestial Bloodrage XX^254^60^1^0^14^16384^1^0^1^-1^2^0^20^0^1^1^You send your warder into a bloodrage.^ enters a bloodrage.^Your warder's blood begins to cool.
 73995^Bestial Bloodrage XXI^254^60^1^0^14^16384^1^0^1^-1^2^0^21^0^1^1^You send your warder into a bloodrage.^ enters a bloodrage.^Your warder's blood begins to cool.
@@ -62934,8 +62636,6 @@
 7485^Lesion III^254^2^0^0^5^65407^1^0^8^0^0^0^3^0^1^1^You begin to bleed.^ begins to bleed.^The bleeding stops.
 74850^Cascade of Life XXXI^254^0^1^0^5^2^-1^0^0^-1^0^0^31^0^0^1^^ is covered in a soft healing light.^
 74851^Cascade of Life XXXII^254^0^1^0^5^2^-1^0^0^-1^0^0^32^0^0^1^^ is covered in a soft healing light.^
-74852^Summon Familiar: Friendly Gumdrop^255^0^1^0^6^0^0^0^0^0^0^0^0^0^1^1^Your familiar joins you.^ is joined by a familiar.^Your familiar bounces off.
-74853^Pet Illusion: Friendly Gumdrop^255^1200^1^0^38^0^0^0^0^0^0^0^0^0^1^0^You alter your pet.^^
 74855^Pry Open the Quellious Heritage Crate^255^0^1^0^6^0^0^0^0^0^0^0^0^0^0^0^^^
 74856^Summon Serene Drifting Cloud^255^7200^1^0^6^0^0^0^0^0^0^0^0^0^0^0^You summon a serene drifting cloud.^ summons a serene drifting cloud.^Your mount drifts off into the distance.
 74857^Nimbus of the Centered Mind^255^720^1^0^6^0^0^0^0^0^0^0^0^0^0^0^A calming aura of Quellious manifests above you.^^
@@ -63903,7 +63603,7 @@
 8004^Death's Regret^68^0^0^0^10^2^1^0^1^0^0^0^0^0^0^1^^ staggers.^
 8005^Bind Death^255^5^0^0^10^2^1^0^1^0^0^0^0^0^0^0^^'s body is wrapped in divine chains.^
 8006^Chromastrike^69^0^0^0^5^2^1^0^6^0^0^0^0^0^1^1^You are outlined in colored flames.^ is outlined in colored flames.^
-8007^Desperate Renewal^70^0^1^0^5^2^-1^0^0^0^0^0^1^0^1^1^You have been healed.^ has been healed.^
+8007^Desperate Renewal^70^0^1^0^5^2^-1^0^0^0^0^0^1^0^0^1^You have been healed.^ has been healed.^
 8008^Skin of the Reptile^68^90^1^72^5^32^0^0^6^0^4^0^0^0^1^1^Your skin takes on a scaly, green appearance.^'s skin takes on a scaly, green appearance.^The scales fade away.
 8009^Skin of the Reptile Trigger^255^1^1^0^6^0^-1^0^0^-1^0^0^0^0^1^0^Your wounds close.^^
 801^Avatar Sight^255^0^1^0^6^0^0^0^0^0^9^0^0^0^1^0^Your eyes tingle.^^Your eyes stop tingling.
@@ -65408,19 +65108,7 @@
 941^Desperate Hope^255^720^1^0^6^0^-1^0^0^0^4^0^0^0^0^0^A flickering shield surrounds you.^ is covered by a flickering shield.^The shield fades.
 9410^Aura of the Golden Pick^255^0^0^0^5^0^0^0^0^0^0^0^0^0^0^0^^^
 9411^Lethar's Blinding Breath^255^1^0^0^4^0^0^0^0^0^0^0^0^0^1^1^Your eyes are stung by hot ashes.^ blindly stumbles away.^You can see again.
-9412^Cancel Negative 50 No Cap^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You feel light wash over you.^ is bathed in a purifying light.^
-9413^Cancel Negative 50 103 Cap^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You feel light wash over you.^ is bathed in a purifying light.^
-9414^Cancel Negative 50 105 Cap^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You feel light wash over you.^ is bathed in a purifying light.^
-9415^Cancel Negative 50 No Cap Half Duration^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You feel light wash over you.^ is bathed in a purifying light.^
-9416^Cancel Negative 500 No Cap^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You feel light wash over you.^ is bathed in a purifying light.^
-9417^Cancel Negative 500 103 Cap^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You feel light wash over you.^ is bathed in a purifying light.^
-9418^Cancel Negative 500 105 Cap^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You feel light wash over you.^ is bathed in a purifying light.^
-9419^Cancel Negative 500 No Cap Half Duration^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You feel light wash over you.^ is bathed in a purifying light.^
 942^Ghoul Drain^255^0^0^0^13^0^1^0^1^0^0^0^0^0^1^1^You feel your life force drain away.^ staggers.^
-9420^Cancel Negative 1 No Cap^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You feel light wash over you.^ is bathed in a purifying light.^
-9421^Cancel Negative 1 103 Cap^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You feel light wash over you.^ is bathed in a purifying light.^
-9422^Cancel Negative 1 105 Cap^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You feel light wash over you.^ is bathed in a purifying light.^
-9423^Cancel Negative 1 No Cap Half Duration^255^0^1^0^5^0^0^0^0^0^0^0^0^0^1^1^You feel light wash over you.^ is bathed in a purifying light.^
 9424^Lightning Breath Attack^255^0^0^0^44^0^1^0^0^0^0^0^0^0^0^0^You are struck by lightning breath.^ is struck by lightning breath.^
 9425^Selay Stomp^255^0^0^0^4^0^1^0^1^0^0^0^0^0^0^1^The stomp of a gigantic dragon sends you flying.^ is flung into the air.^
 9426^Selay Breath Attack^255^10^0^0^44^0^1^0^6^0^0^0^0^0^0^0^You are engulfed in dragon's breath.^ is engulfed in dragon's breath.^

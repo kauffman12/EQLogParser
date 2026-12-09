@@ -1,3 +1,8 @@
+# 2.4.14 | 12/08/26
+1. Fix sorting of the Fight list.
+2. Changed how received spells are found.
+3. Updates to live spell DB.
+
 # 2.4.13 | 11/20/26
 1. Updated roster parsing to auto-load the latest seen in the log.
 2. Fix for HP column in fight list showing too much damage.
