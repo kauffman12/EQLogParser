@@ -18821,9 +18821,11 @@ menus drift.
 Tests: `GroupSectionSelectTest` covers both arms, overlap, identity rather than name, and empty-selection equivalence in
 Core. `FightTableGroupGestureTest.HeldModifierKeyDownsKeepAddingGroupsAcrossRepeatedMenus` feeds both Ctrl and Shift sides
 through the modifier seam, routes intervening modifier key-downs, opens the real handler and checks successive unions by
-group id, overlapping groups, both close/click orders and a final plain replacement. The keyboard-abandonment cases retain
-F10/Apps/navigation coverage. These are Windows-only tests: building them on Linux does not execute them, and scripted
-key events do not prove hardware repeat delivery. The physical hold sequence is untested.
+group id, overlapping groups, both close/click orders and a final plain replacement. Plain presses pass `ModifierKeys.None`
+to the same seam: raising a synthetic mouse event does not control the real `Keyboard.Modifiers`, and a held Ctrl/Shift
+would correctly skip restoration. The keyboard-abandonment cases assert the saved selection before routing a key to clear
+it. `FightTableInputMarkupTest` pins the preview and menu handler declarations separately. Grid behavior tests run only on
+Windows; scripted input does not cover physical mouse/keyboard delivery.
 
 ## Trigger overlay positions are signed desktop coordinates
 

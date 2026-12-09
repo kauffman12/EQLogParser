@@ -3,13 +3,14 @@ using System.Collections;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 
 #nullable enable annotations
 
 namespace EQLogParser.Wpf.Test;
 
-// Exercise preview-press, context-opening and keyboard wiring on a real grid.
+// Exercise press capture, context opening and keyboard wiring on a real grid.
 // Group membership and additive selection arithmetic live in GroupSectionSelectTest.
 [TestClass]
 [TestCategory("WindowsIntegration")]
@@ -28,82 +29,62 @@ public sealed class FightTableGroupGestureTest
      * PreviewMouseRightButtonDown - which tunnels ahead of the control's bubbling MouseDown - and putting it back at
      * ContextMenuOpening, before the menu items, the boards or any gesture read what survived the button.
      *
-     * Scripted gestures cannot make a real CellRenderer run, so the collapse is applied here exactly as ProcessSelection
-     * applies it; the preview press goes through the real XAML wiring as a routed event. If a control upgrade ever stops
-     * collapsing on right-press, the restore degrades to a no-op and this test still passes - it pins the pane's promise,
-     * not the vendor's habit.
+     * Name the modifiers at the press seam: a synthetic mouse event does not set the desktop's Keyboard.Modifiers.
+     * Replay the control's collapse separately so the real menu-opening handler must restore the saved rows.
      */
-    [TestMethod]
-    public void RightPressOnUnselectedRow_LeavesTheOperatorsSelectionAlone()
+  [TestMethod]
+  public void RightPressOnUnselectedRow_LeavesTheOperatorsSelectionAlone()
+  {
+    var expected = new List<string>();
+    var afterOpening = new List<string>();
+    var afterUnselect = new List<string>();
+
+    Sta.Run(() =>
     {
-        var protectedRows = new List<DerivedFightRow>();
-        var afterOpening = new List<DerivedFightRow>();
-        var afterUnselect = new List<DerivedFightRow>();
-        DerivedFightRow? clicked = null;
-        string? failure = null;
+      var app = Application.Current ?? new Application();
+      app.Resources["CustomCheckBoxTemplate"] ??= new ControlTemplate(typeof(CheckBox));
+      app.Resources["TemplateToolTip"] ??= new DataTemplate();
+      app.Resources["EQIconStyle"] ??= new Style(typeof(System.Windows.Controls.Image));
 
-        Sta.Run(() =>
-        {
-            try
-            {
-                var app = Application.Current ?? new Application();
-                app.Resources["CustomCheckBoxTemplate"] ??= new ControlTemplate(typeof(CheckBox));
-                app.Resources["TemplateToolTip"] ??= new DataTemplate();
-                app.Resources["EQIconStyle"] ??= new Style(typeof(System.Windows.Controls.Image));
+      var table = Paint(Snapshot());
+      var window = new Window { Content = table, Width = 640, Height = 480 };
+      window.Show();
+      try
+      {
+        Flush();
+        var grid = table.fightGrid;
+        var rows = ((IEnumerable)grid.ItemsSource).Cast<DerivedFightRow>().Where(row => !row.IsDivider).ToList();
+        var protectedRows = rows.TakeLast(FightsPerGroup).ToList();
+        var target = rows[2];
+        expected.AddRange(protectedRows.Select(row => row.Name));
+        foreach (var row in protectedRows) grid.SelectedItems.Add(row);
+        CollectionAssert.AreEquivalent(protectedRows, grid.SelectedItems.Cast<DerivedFightRow>().ToList(),
+          "precondition: the operator selected the last group, not the target row");
 
-                var table = Paint(Snapshot());
-                var window = new Window { Content = table, Width = 640, Height = 480 };
-                window.Show();
-                Flush();
+        RememberRightPress(table, ModifierKeys.None);
+        CollectionAssert.AreEquivalent(protectedRows, Field<List<DerivedFightRow>>(table, "_rightPressSelection"),
+          "a plain press must remember the operator's rows before the control can change them");
 
-                var grid = table.fightGrid;
-                var rows = ((IEnumerable)grid.ItemsSource).Cast<DerivedFightRow>().ToList();
+        grid.SelectedItems.Clear();
+        grid.SelectedItems.Add(target);
+        Assert.AreSame(target, grid.SelectedItems.Cast<DerivedFightRow>().Single(),
+          "precondition: the replayed control gesture selected only the target");
 
-                // The operator's working set: group five selected. The pointer then aims at group one - an
-                // UNSELECTED fight, the exact condition the report named.
-                protectedRows.AddRange(rows.Skip(44).Take(FightsPerGroup));
-                foreach (var row in protectedRows) grid.SelectedItems.Add(row);
-                var target = rows[2];
-                clicked = target;
-                Assert.IsFalse(grid.SelectedItems.Contains(target), "precondition: the right-click lands on an unselected row");
+        Invoke(table, "GridContextMenuOpening", grid, ContextMenuArgs());
+        afterOpening.AddRange(SelectedNames(table));
+        RightClickOn(table, target);
+        Invoke(table, "RemoveGroupFromSelection");
+        afterUnselect.AddRange(SelectedNames(table));
+      }
+      finally
+      {
+        window.Close();
+      }
+    });
 
-                // 1. The press tunnels down; the pane remembers the selection before anything can spend it.
-                grid.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(
-                    System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, System.Windows.Input.MouseButton.Right)
-                {
-                    RoutedEvent = UIElement.PreviewMouseRightButtonDownEvent,
-                    Source = grid,
-                });
-
-                // 2. The control's collapse, replayed as ProcessSelection applies it: everything gone, clicked row alone.
-                grid.SelectedItems.Clear();
-                grid.SelectedItems.Add(target);
-                Assert.AreEqual(1, grid.SelectedItems.Count, "precondition: the press left exactly the clicked row");
-
-                // 3. The menu opens - and finds the operator's selection, not the button's.
-                Invoke(table, "GridContextMenuOpening", grid, ContextMenuArgs());
-                afterOpening.AddRange(grid.SelectedItems.Cast<DerivedFightRow>());
-
-                // 4. And the menu item the report was about: unselecting a group nobody had selected spends nothing.
-                RightClickOn(table, target);
-                Invoke(table, "RemoveGroupFromSelection");
-                afterUnselect.AddRange(grid.SelectedItems.Cast<DerivedFightRow>());
-
-                window.Close();
-            }
-            catch (Exception ex)
-            {
-                failure = ex.ToString();
-            }
-        });
-
-        Assert.IsNull(failure, "the gesture sequence must run on a shown grid");
-        CollectionAssert.AreEquivalent(protectedRows, afterOpening,
-            "a plain right-press on an unselected row replaced the operator's selection; the opening must put it back");
-        Assert.IsTrue(clicked is not null && !afterOpening.Contains(clicked), "the clicked row joins only when a gesture says so");
-        CollectionAssert.AreEquivalent(protectedRows, afterUnselect,
-            "unselect group over an unselected group must not spend the selection that was");
-    }
+    CollectionAssert.AreEquivalent(expected, afterOpening, "opening must restore the selection a plain right-press displaced");
+    CollectionAssert.AreEquivalent(expected, afterUnselect, "unselecting an unselected group must leave the selection alone");
+  }
 
   [TestMethod]
   [DataRow(System.Windows.Input.Key.Down)]
@@ -129,9 +110,9 @@ public sealed class FightTableGroupGestureTest
         var grid = table.fightGrid;
         var rows = ((IEnumerable)grid.ItemsSource).Cast<DerivedFightRow>().Where(r => !r.IsDivider).ToList();
         grid.SelectedItems.Add(rows[0]);
-        grid.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(
-          System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, System.Windows.Input.MouseButton.Right)
-        { RoutedEvent = UIElement.PreviewMouseRightButtonDownEvent, Source = grid });
+        RememberRightPress(table, ModifierKeys.None);
+        Assert.AreSame(rows[0], Field<List<DerivedFightRow>>(table, "_rightPressSelection").Single(),
+          "precondition: there is an abandoned mouse selection for the keyboard gesture to clear");
         // No menu opened. A later key press tunnels through the real XAML wiring.
         var source = KeyboardSource(window);
         grid.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
