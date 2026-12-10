@@ -116,8 +116,14 @@ internal sealed class RaidSummarySection
   /// <summary>Ranked rows: every name this lane saw, rank 1 first.</summary>
   internal required IReadOnlyList<RaidReportRow> Rows { get; init; }
 
-  /// <summary>The one chart of this lane, up to ten series. Null when the lane has nothing to plot.</summary>
+  /// <summary>This lane's top-ranked chart (up to <see cref="RaidReportBuilder.ChartSeriesLimit"/> names). Null when the lane has nothing to plot.</summary>
   internal RaidReportChart? Chart { get; init; }
+
+  /// <summary>
+  /// The same lane summed over every name, so pull timing is readable without adding ranked lines by eye. Its total must
+  /// equal the table's grand total, and the builder refuses the chart (and so the report) when it does not.
+  /// </summary>
+  internal RaidReportChart? RaidChart { get; init; }
 
   /// <summary>Why a lane is empty, or what its numbers exclude. Null when there is nothing to say.</summary>
   internal string? Note { get; init; }
@@ -181,6 +187,9 @@ internal sealed class RaidReportChart
 
   /// <summary>The window each value summarizes, in log seconds (the boards' own six-second rolling window).</summary>
   internal int WindowSeconds { get; init; }
+
+  /// <summary>True when the one series is this lane's total rather than a ranked name: drawn its own way, and never linked to a person.</summary>
+  internal bool Aggregate { get; init; }
 
   internal required IReadOnlyList<RaidReportSeries> Series { get; init; }
 }

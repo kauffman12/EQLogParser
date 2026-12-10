@@ -20002,10 +20002,24 @@ clearing and All Fights isolation (Windows-only). It does not exercise nonempty 
 
 ## The HTML raid report is one file, and its numbers are the boards' own
 
-**Selected Fights → As HTML Raid Report** writes one offline `.html`: three summaries and up-to-ten-series charts,
-class spell matrices, and linked damage dealt/taken and healing done/received details. The writer consumes typed results,
-encodes user text, and ships inline CSS, SVG and fixed script. No panes, dependencies or network are needed. The
-existing Summary Tables as HTML and the Excel raw-row contract are unchanged.
+**Selected Fights → As HTML Raid Report** writes one offline `.html` that reads like the app's own boards rather than a
+document: a rail (Damage · Healing · Tanking · Spell Counts · Fight Lives · Players, each with its row count) and **one pane
+visible at a time**, opened by ordinary links so it works with scripting off. Each pane is a board — ranked rows, the share
+column, charts under it — and a row's numbers sit in a band directly beneath it. The writer consumes typed results, encodes
+user text, and ships inline CSS, SVG and fixed script. No panes, dependencies or network are needed; nothing reaches for a
+font, a CDN or analytics. The existing Summary Tables as HTML and the Excel raw-row contract are unchanged.
+
+**The board is the workspace and its band is the drill-in.** A lane owns one band per row (`LaneGroups`), holding exactly the
+breakdowns that lane can explain — Damage dealt for Damage; by-spell and by-target for Healing; damage taken plus healing
+received by healer and by spell for Tanking — so a name's numbers appear once, under the number that raised the question.
+The band is a `tr.detail` **inside the board's own tbody**, immediately after its owning row so the two move together
+through a sort. The Players pane uses the same owner and expander for groups no board row can host. Breakdown tables are
+not themselves sortable: their row order puts spells under their groups and contributors. A link opens its band even if the
+fragment did not change; if the target is filtered out, only the destination pane's filters are cleared. A board filter walks
+only its own table body; a spell matrix searches only the table in its own container. Collapsed bands hide by class, while
+`hidden` belongs to filtered rows. Print opens all disclosures, then restores their state, without undoing any filter.
+The **`%` column is `PercentOfRaid`**, this row's share of the lane's headline; the builder's `Percent` is parent-relative
+and reads 100 on an unreparented top-level row.
 
 **Freeze first, compute outside the gate.** The UI captures the dials and selection; `DeriveEngine.PrepareReport` accepts
 only member rows of the still-current published projection. Continued passes can grow old row and index references, so
@@ -20029,12 +20043,16 @@ answer at the event's own second, with columns per (class, actor), including Mer
 interrupts and landings stay separate, including interrupt-only rows; wear-offs stay out. `RaidReportBuilderTest` pins
 these rules, including an overlap and a two-persona actor.
 
-**One clock, exact credit.** Rank each lane by total then stable name, pick ten, and use the builders' accepted records
+**One clock, exact credit.** Rank each lane by total then stable name, pick five, and use the builders' accepted records
 with `ChartSeriesBuilder` and `ChartRollingSeries` on a shared log-time axis. The damage walk must ask the private damage
 builder for the exact credited row: a later pet owner may not override a timed record. A series total that disagrees with
-its row aborts the report. Display reduction retains time-bucket extrema, edges and run boundaries; it cannot move a
-table value. Empty lanes still have a section, but no chart. `RaidReportBuilderTest` pins timed-pet credit and the tied
-cutoff; `RaidReportHtmlWriterTest` pins valid SVG, safe text, local links and exact numeric sort keys.
+its row aborts the report. Alongside it the lane draws one **aggregate line over every name**, which means a second walk over
+the same groups (a `RecordGroupCollection` carries its own cursor) and its own agreement check: that line must equal the lane's
+headline, and it has no person to link. Display reduction keeps at most 600 samples per series: bucket edges and extrema
+carry their original run, so dropping a run's first point never joins it to another pull or invents a gap within a continuous
+run. Short runs may be omitted, and a single retained sample is drawn as a dot. None of this changes a table value.
+Empty lanes still have a section, but no chart. `RaidReportBuilderTest` pins timed-pet credit and the tied cutoff;
+`RaidReportHtmlWriterTest` pins SVG run breaks and the point budget, safe text, local links and exact numeric sort keys.
 
 **Only a complete report replaces the destination.** `RaidReportFile` stages UTF-8 beside the target. An empty lane is
 valid; a failed builder, cancelled export or replaced capture may not publish. The final rename is ordered with capture
@@ -20042,7 +20060,12 @@ changes on the dispatcher; materialization, builds and rendering stay off it. `R
 partial-write cleanup. `RaidReportPreparationTest` pins projection/session refusal (Windows-only); no automated test
 reaches the save picker, progress window or print layout.
 
-Headless measurements over a whole 1.50M-hit THJ capture: 25,017 selected lives, about 1.27 s to prepare, 1.44 s to build,
-and 0.10 s to write a 4.0 MB file. A 323,565-hit live-format capture had 87 visible selection lives plus eight hidden
-custody rows: about 0.12 s to prepare, 0.40 s to build and 0.04 s to write 7.5 MB. That artifact opened in Firefox with
-network access unavailable; links, sorting in a later summary, chart toggles and matrix filtering worked.
+`RaidReportRealCaptureTest` (gated on `EQLP_REPORT_CAPTURE=<log>`, `EQLP_EMU=1` for emu shapes) is what holds this together
+over data no fixture reaches: every lane's rows must add to its own headline and the raid chart line must equal it, which is
+where a hidden charm custody row would show up. Measured there: a 12,807-life THJ marathon with 106 participants builds in
+1.3 s and writes 2.20 MB, its longest ranked series carrying 177,925 raw points before render reduction; an 87-life
+live-format capture with **eight hidden charm rows** builds in 0.7 s and writes 7.17 MB, where the file is dominated not by
+fights (0.01 MB) but by per-player spell matrices (2.9 MB) and the bands (tanking pane 2.1 MB) — the price of one forwarded
+file holding every breakdown, paid at open time inside collapsed disclosures. Both artifacts were driven in headless Firefox:
+rail switches panes, a row opens its band, sorting moves rows with their bands, a deep link opens a band hosted by another
+pane, one matrix's search leaves its sibling's 471 rows alone, and `beforeprint` opens all 282 disclosures and puts them back.

@@ -9,8 +9,20 @@ internal sealed record RaidReportRequest(RaidReportScope Scope, string Title = "
 
 internal static class RaidReportBuilder
 {
-  /// <summary>How many ranked rows each of the three charts draws. The tables always hold everyone.</summary>
-  internal const int ChartSeriesLimit = 10;
+  /*
+   * How many ranked names a chart draws, per lane. Ten lines at report width turn into spaghetti: the reader cannot tell
+   * which line is theirs and the y scale is set by whoever spiked once. Five stay legible, and the table above every chart
+   * still holds everyone (the raid-total chart next to it holds the sum of all of them).
+   */
+  internal const int ChartSeriesLimit = 5;
+
+  /// <summary>The one chart line that is not a name: this lane's total, so pull timing is visible without adding ten lines by eye.</summary>
+  private static string AggregateWord(RaidReportLane lane) => lane switch
+  {
+    RaidReportLane.Healing => "Raid healing done",
+    RaidReportLane.Tanking => "Raid damage taken",
+    _ => "Raid damage dealt"
+  };
 
   private const string PetRowSuffix = " +Pets";
   private const string SourceLabel = "HTML raid report";
@@ -110,12 +122,24 @@ internal static class RaidReportBuilder
     var tankingSection = Section(RaidReportLane.Tanking, "Tanking", "Damage Taken", "DPS", tanking.Combined, CanHavePage,
       received.Totals);
 
-    damageSection = WithChart(damageSection, Chart("Top ten damage dealt", "Damage dealt per second", damageSection,
-      new DamageGroupCollection(damage.Groups, scope.Board.Damage, damageBuilder.CreditedRow), chartWindows, request.Stop));
-    healingSection = WithChart(healingSection, Chart("Top ten healing done", "Effective healing per second", healingSection,
-      new HealGroupCollection(healing.Groups), chartWindows, request.Stop));
-    tankingSection = WithChart(tankingSection, Chart("Top ten damage taken", "Damage taken per second", tankingSection,
-      new TankGroupCollection(tanking.Groups, scope.Options.TankDamageType), chartWindows, request.Stop));
+    /*
+     * Each lane walks its own accepted records twice: once for the five ranked names, once for the raid total. A walk keeps
+     * its cursor on the collection (the law in RecordGroupCollections), so a second pass needs a second collection over the
+     * same record groups - which is cheap here, because the groups themselves are the board's own lists.
+     */
+    Func<RecordGroupCollection> damageWalk = () => new DamageGroupCollection(damage.Groups, scope.Board.Damage, damageBuilder.CreditedRow);
+    Func<RecordGroupCollection> healingWalk = () => new HealGroupCollection(healing.Groups);
+    Func<RecordGroupCollection> tankingWalk = () => new TankGroupCollection(tanking.Groups, scope.Options.TankDamageType);
+
+    damageSection = WithCharts(damageSection,
+      Chart("Top five damage dealt", "Damage dealt per second", damageSection, damageWalk(), chartWindows, request.Stop),
+      Chart(AggregateWord(RaidReportLane.Damage), "Damage dealt per second by every name", damageSection, damageWalk(), chartWindows, request.Stop, aggregate: true));
+    healingSection = WithCharts(healingSection,
+      Chart("Top five healing done", "Effective healing per second", healingSection, healingWalk(), chartWindows, request.Stop),
+      Chart(AggregateWord(RaidReportLane.Healing), "Effective healing per second by every name", healingSection, healingWalk(), chartWindows, request.Stop, aggregate: true));
+    tankingSection = WithCharts(tankingSection,
+      Chart("Top five damage taken", "Damage taken per second", tankingSection, tankingWalk(), chartWindows, request.Stop),
+      Chart(AggregateWord(RaidReportLane.Tanking), "Damage taken per second by every name", tankingSection, tankingWalk(), chartWindows, request.Stop, aggregate: true));
 
     var spellResult = SpellGroups(request);
     var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -227,7 +251,7 @@ internal static class RaidReportBuilder
     };
   }
 
-  private static RaidSummarySection WithChart(RaidSummarySection section, RaidReportChart? chart) => new()
+  private static RaidSummarySection WithCharts(RaidSummarySection section, RaidReportChart? chart, RaidReportChart? raidChart) => new()
   {
     Lane = section.Lane,
     Title = section.Title,
@@ -236,6 +260,7 @@ internal static class RaidReportBuilder
     GrandTotal = section.GrandTotal,
     Rows = section.Rows,
     Chart = chart,
+    RaidChart = raidChart,
     Note = section.Note
   };
 
@@ -248,26 +273,70 @@ internal static class RaidReportBuilder
   // ---------------------------------------------------------------- charts
 
   private static RaidReportChart? Chart(string title, string unitWord, RaidSummarySection section, RecordGroupCollection walk,
-    List<TimeSegment> windows, CancellationToken stop)
+    List<TimeSegment> windows, CancellationToken stop, bool aggregate = false)
   {
     if (section.Rows.Count == 0 || windows.Count == 0) return null;
-    var ranked = section.Rows.Take(ChartSeriesLimit).ToList();
-    var builders = ranked.ToDictionary(row => row.Name, row => new ChartSeriesBuilder(row.Name, row.Name), StringComparer.Ordinal);
+
+    /*
+     * Ranked mode keeps one builder per top-ranked name; aggregate mode keeps one builder for everything the walk hands out.
+     * Either way a record is read once and aggregated inside the loop - the walk reuses its DataPoint (RecordGroupCollections).
+     */
+    var ranked = aggregate ? [] : section.Rows.Take(ChartSeriesLimit).ToList();
+    Dictionary<string, ChartSeriesBuilder>? builders = ranked.ToDictionary(row => row.Name, row => new ChartSeriesBuilder(row.Name, row.Name), StringComparer.Ordinal);
+    var every = aggregate ? new ChartSeriesBuilder(title) : null;
+
     foreach (var point in walk)
     {
       stop.ThrowIfCancellationRequested();
+      var isCrit = LineModifiersParser.IsCrit(point.ModifiersMask);
+      var isTwincast = LineModifiersParser.IsTwincast(point.ModifiersMask);
+      var isHit = !NonHitTypes.Contains(point.Type ?? string.Empty);
+
+      every?.Add(point, isCrit, isTwincast, isHit);
+      if (builders is null) continue;
+
       // The damage walk supplies the exact credited row; tanking and healing key directly on the record's name.
       var key = point.PlayerName ?? point.Name;
       if (string.IsNullOrEmpty(key) || !builders.TryGetValue(key, out var builder)) continue;
-      builder.Add(point, LineModifiersParser.IsCrit(point.ModifiersMask),
-        LineModifiersParser.IsTwincast(point.ModifiersMask), !NonHitTypes.Contains(point.Type ?? string.Empty));
+      builder.Add(point, isCrit, isTwincast, isHit);
     }
 
     var through = windows[^1].EndTime;
+
+    if (every is not null)
+    {
+      every.Finish();
+      var raidTotal = every.Points.Sum(point => point.TotalPerSecond);
+      if (raidTotal != section.GrandTotal)
+      {
+        throw new InvalidOperationException(
+            $"The raid report's {section.Title} raid line sums to {raidTotal}, where its table totals {section.GrandTotal}.");
+      }
+
+      return every.Points.Count == 0 ? null : new RaidReportChart
+      {
+        Title = title,
+        UnitWord = unitWord,
+        FromTime = windows[0].BeginTime,
+        ToTime = through,
+        WindowSeconds = RollingWindow.Seconds,
+        Aggregate = true,
+        Series =
+        [
+          new RaidReportSeries
+          {
+            Name = "Raid total",
+            TotalAmount = raidTotal,
+            Points = ChartPoints(every, through, windows, stop)
+          }
+        ]
+      };
+    }
+
     var series = new List<RaidReportSeries>(ranked.Count);
     foreach (var row in ranked)
     {
-      var builder = builders[row.Name];
+      var builder = builders![row.Name];
       builder.Finish();
       var total = builder.Points.Sum(point => point.TotalPerSecond);
       if (total != row.Total) throw new InvalidOperationException($"The raid report's {section.Title} chart disagrees with its summary.");

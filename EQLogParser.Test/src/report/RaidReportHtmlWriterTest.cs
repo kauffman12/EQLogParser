@@ -2,6 +2,8 @@ using System.IO;
 using System.Text;
 using System.Xml.Linq;
 
+#nullable enable annotations
+
 namespace EQLogParser;
 
 /*
@@ -32,7 +34,8 @@ public sealed class RaidReportHtmlWriterTest
         return buffer.ToString();
     }
 
-    private static RaidReportData Sample(bool withChart = true) => new()
+    private static RaidReportData Sample(IReadOnlyList<RaidReportPoint>? chartPoints = null,
+        IReadOnlyList<RaidSpellClassGroup>? spellClasses = null) => new()
     {
         Title = HostileTitle,
         FightCount = 2,
@@ -63,12 +66,12 @@ public sealed class RaidReportHtmlWriterTest
                 },
                 new RaidReportRow { Rank = 2, Name = "A stone sentinel", Total = 10, Seconds = 5, Rate = 2, RaidRate = 1, PercentOfRaid = 0f }
             ],
-            Chart = withChart ? new RaidReportChart
+            Chart = new RaidReportChart
             {
-                Title = "Top ten damage dealt",
+                Title = "Top five damage dealt",
                 UnitWord = "Damage dealt per second",
                 FromTime = 100,
-                ToTime = 360,
+                ToTime = chartPoints is null ? 360 : chartPoints[^1].Time,
                 WindowSeconds = 6,
                 Series =
                 [
@@ -81,14 +84,14 @@ public sealed class RaidReportHtmlWriterTest
                          * Two clusters three minutes apart. Inside a cluster the seconds are contiguous, so the line is one
                          * stroke; across the gap it must lift the pen rather than invent a climb nobody fought through.
                          */
-                        Points =
+                        Points = chartPoints ??
                         [
                             new RaidReportPoint(100, 500, 83), new RaidReportPoint(106, 480, 80),
                             new RaidReportPoint(300, 900, 150), new RaidReportPoint(306, 700, 116)
                         ]
                     }
                 ]
-            } : null
+            }
         },
         Healing = new RaidSummarySection
         {
@@ -127,7 +130,7 @@ public sealed class RaidReportHtmlWriterTest
                 }
             ]
         },
-        SpellClasses =
+        SpellClasses = spellClasses ??
         [
             new RaidSpellClassGroup
             {
@@ -284,6 +287,38 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     [TestMethod]
+    public void Write_ReducedChartBreaksEvenWhenTheFirstPointOfARunWasDropped()
+    {
+        // The 100-second buckets thin this continuous run without inserting breaks between its kept samples.
+        var points = Enumerable.Range(100, 602).Select(second => new RaidReportPoint(second, 60, 10)).ToList();
+        points.AddRange([
+            new RaidReportPoint(720, 120, 20, startsRun: true), new RaidReportPoint(740, 600, 100),
+            new RaidReportPoint(745, 180, 30), new RaidReportPoint(790, 480, 80), new RaidReportPoint(798, 180, 30),
+            new RaidReportPoint(15100, 300, 50)
+        ]);
+
+        var svg = XDocument.Parse(SvgElements(Render(Sample(chartPoints: points))).Single());
+        var path = svg.Descendants().Single(node => node.Name.LocalName == "path");
+        var commands = path.Attribute("d")!.Value;
+        // 720 starts a window and 790 follows silence. Neither is an extreme or edge, so their next kept points must lift the pen.
+        Assert.AreEqual(4, commands.Count(c => c == 'M'));
+        Assert.AreEqual(3, CountOccurrences(commands, "h0"), "a pull with one kept point must still draw a dot");
+        Assert.AreEqual("round", path.Attribute("stroke-linecap")?.Value);
+    }
+
+    [TestMethod]
+    public void Write_ReducedChartIncludesTheEndpointWithoutExceedingThePointBudget()
+    {
+        // Each bucket has a distinct first, last, high and low; the last bucket also includes the exact axis endpoint.
+        var points = Enumerable.Range(100, 601)
+            .Select(second => new RaidReportPoint(second, 60, (second % 4) switch { 1 => 5, 2 => 15, _ => 10 })).ToList();
+        var svg = XDocument.Parse(SvgElements(Render(Sample(chartPoints: points))).Single());
+        var commands = svg.Descendants().Single(node => node.Name.LocalName == "path").Attribute("d")!.Value;
+        Assert.AreEqual(600, commands.Count(c => c is 'M' or 'L'));
+        StringAssert.Contains(commands, "L628 ", "the exact axis endpoint must survive thinning");
+    }
+
+    [TestMethod]
     public void Write_CellsCarryTheirExactValueForSorting()
     {
         var html = Render(Sample());
@@ -299,6 +334,45 @@ public sealed class RaidReportHtmlWriterTest
         Assert.IsTrue(html.Contains("class=\"num blank\" data-sort=\"0\"", StringComparison.Ordinal));
     }
 
+    [TestMethod]
+    public void Write_EachLargeSpellMatrixKeepsItsOwnSearchControls()
+    {
+        var many = Enumerable.Range(0, 32).Select(i => new RaidSpellRow
+        {
+            Spell = "Spell " + i, Total = (uint)(32 - i), Interrupted = 0,
+            ByPlayer = new Dictionary<string, uint> { [QuotedName] = (uint)(32 - i) }
+        }).ToList();
+        var groups = new List<RaidSpellClassGroup>
+        {
+            new()
+            {
+                ClassName = "Druid", Players = [new RaidSpellColumn(QuotedName, "Druid")],
+                Casts = many, Received = many.Take(30).ToList(),
+                CastTotal = many.Sum(row => row.Total), ReceivedTotal = 465, InterruptedTotal = 0
+            },
+            new()
+            {
+                ClassName = "Shaman", Players = [new RaidSpellColumn(HostileName, "Shaman")],
+                Casts = [new RaidSpellRow { Spell = "Call of Fire", Total = 2, ByPlayer = new Dictionary<string, uint> { [HostileName] = 2 } }],
+                Received = [new RaidSpellRow { Spell = "Call of Fire", Total = 1, ByPlayer = new Dictionary<string, uint> { [HostileName] = 1 } }],
+                CastTotal = 2, ReceivedTotal = 1, InterruptedTotal = 0
+            }
+        };
+
+        var html = Render(Sample(spellClasses: groups));
+        var spells = Pane(html, "spells");
+
+        var tables = System.Text.RegularExpressions.Regex.Matches(spells,
+            "<div class=\"matrix\">\\s*<h4>(Casts|Landings) \\(\\d+\\)</h4>\\s*"
+            + "(<div class=\"matrix-search\" hidden>[^\\n]+</div>\\s*)?"
+            + "<div class=\"scroll\">\\s*<table class=\"matrix sortable\">");
+        CollectionAssert.AreEqual(new[] { "Casts", "Landings", "Casts", "Landings" },
+            tables.Select(match => match.Groups[1].Value).ToList());
+        CollectionAssert.AreEqual(new[] { true, true, false, false },
+            tables.Select(match => match.Groups[2].Success).ToList(),
+            "the search script looks for the table inside the controls' own matrix container");
+    }
+
     /*
      * A summary row has nothing above it, so its share is of the lane's grand total. `PlayerStats.Percent` is the
      * parent-relative number the breakdown rows use and stays 100 on a top-level row that nobody re-parented, which put
@@ -308,10 +382,76 @@ public sealed class RaidReportHtmlWriterTest
     public void Write_PercentColumnIsTheShareOfTheBoardTotal()
     {
         var html = Render(Sample());
-        var damage = html[html.IndexOf("id=\"damage\"", StringComparison.Ordinal)..html.IndexOf("id=\"healing\"", StringComparison.Ordinal)];
+        var damage = Pane(html, "damage");
 
-        Assert.AreEqual(1, CountOccurrences(damage, ">100%<"), "only the name holding the whole total may claim it");
-        StringAssert.Contains(damage, ">0%<", "the 10-damage row prints its share of the board, not a parent-relative 100");
+        /*
+         * Only the board's own share cells. A breakdown row's percent is parent-relative and legitimately reads 100% for the one
+         * source inside a group, so this asserts on the column that carried the wrong denominator - not on every percent nearby.
+         */
+        var shares = System.Text.RegularExpressions.Regex.Matches(damage, "<td class=\"num pct\"[^>]*>(?:<span[^>]*></span>)?([^<]*)</td>")
+            .Select(match => match.Groups[1].Value).ToList();
+
+        CollectionAssert.AreEqual(new[] { "100%", "0%" }, shares,
+            "each row's share of the lane total, and no second name claiming the whole");
+    }
+
+    /*
+     * The whole shell rests on one property: a breakdown appears exactly once, under the row that explains it. A repeated id would
+     * make an anchor resolve to whichever copy the browser found first, and a repeated table is a second answer to keep in step.
+     */
+    [TestMethod]
+    public void Write_EveryAnchorIsUniqueAndHostedInThePaneThatOwnsIt()
+    {
+        var html = Render(Sample());
+
+        var ids = System.Text.RegularExpressions.Regex.Matches(html, "id=\"([^\"]+)\"")
+            .Select(match => match.Groups[1].Value).ToList();
+        CollectionAssert.AreEqual(ids.Distinct(StringComparer.Ordinal).ToList(), ids, "two elements share an id, so an anchor cannot resolve");
+
+        var hostile = RaidReportId.PlayerKey(HostileName);
+        var quoted = RaidReportId.PlayerKey(QuotedName);
+
+        StringAssert.Contains(Pane(html, "damage"), "id=\"" + hostile + "-damage\"", "what a name dealt belongs under its damage row");
+        StringAssert.Contains(Pane(html, "healing"), "id=\"" + quoted + "-healing\"", "what a healer healed belongs under its healing row");
+
+        Assert.IsFalse(Pane(html, "healing").Contains("id=\"" + hostile + "-damage\"", StringComparison.Ordinal),
+            "the same breakdown printed in two panes");
+    }
+
+    /*
+     * A participant with no row in a lane has nowhere else for those numbers to live. Here the wizard dealt damage (so it has a
+     * Damage row) but never tanked, so its received-healing table has to sit under its Players row rather than disappear along with
+     * the Tanking row it never had. The Players pane hosts exactly that remainder - nothing a board already shows.
+     */
+    [TestMethod]
+    public void Write_AParticipantWithNoRowInALaneKeepsThoseNumbersInThePlayersPane()
+    {
+        var html = Render(Sample());
+        var hostile = RaidReportId.PlayerKey(HostileName);
+        var received = hostile + "-received";
+
+        var players = Pane(html, "players");
+        var band = hostile + "-left-band";
+        StringAssert.Contains(players, "id=\"" + received + "\"", "a breakdown with no board row to host it would be lost");
+        StringAssert.Contains(players, "href=\"#" + received + "\"");
+        StringAssert.Contains(players, "data-band=\"" + band + "\"");
+        StringAssert.Contains(players, "aria-controls=\"" + band + "\"");
+        StringAssert.Contains(players, "<tr class=\"detail\" id=\"" + band + "\"");
+        Assert.IsFalse(Pane(html, "tanking").Contains(received, StringComparison.Ordinal), "the tanking pane has no row of theirs to expand");
+        Assert.IsFalse(players.Contains("id=\"" + hostile + "-damage\"", StringComparison.Ordinal),
+            "the Players pane repeated a breakdown a board row already hosts");
+    }
+
+    [TestMethod]
+    public void Write_BreakdownHeadersDoNotOfferASortThatWouldFlattenTheTree()
+    {
+        var tables = System.Text.RegularExpressions.Regex.Matches(Render(Sample()),
+            "<table class=\"compact[^\"]*\">\\s*<thead>[\\s\\S]*?</thead>");
+        Assert.IsTrue(tables.Count > 0);
+        for (var i = 0; i < tables.Count; i++)
+        {
+            Assert.DoesNotContain("sort", tables[i].Value, "breakdown order keeps contributors, groups and spells together");
+        }
     }
 
     [TestMethod]
@@ -427,6 +567,21 @@ public sealed class RaidReportHtmlWriterTest
         StringAssert.Contains(html, "300 different encounters");
         StringAssert.Contains(html, "<td>Encounter 299</td>", "the appendix must still list the last life");
         Assert.AreEqual(300, System.Text.RegularExpressions.Regex.Matches(html, "<td>Encounter \\d+</td>").Count);
+    }
+
+    /// <summary>One pane's slice of the document, from its section id to the next pane's.</summary>
+    private static string Pane(string html, string paneId)
+    {
+        var start = html.IndexOf("id=\"" + paneId + "\"", StringComparison.Ordinal);
+        Assert.IsTrue(start >= 0, $"the report has no #{paneId} pane");
+        var end = html.Length;
+        foreach (var other in new[] { "damage", "healing", "tanking", "spells", "fights", "players" })
+        {
+            var at = html.IndexOf("id=\"" + other + "\"", start + 1, StringComparison.Ordinal);
+            if (at > 0 && at < end) end = at;
+        }
+
+        return html[start..end];
     }
 
     private static IEnumerable<string> SvgElements(string html)

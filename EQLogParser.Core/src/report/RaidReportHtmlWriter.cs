@@ -1,34 +1,45 @@
-// Renders RaidReportData as ONE self-contained .html file: no network, no local paths, no external font or script.
-//
-// Two rules drive the whole file.
-//
-//   1. **Nothing a log line can write is ever markup.** Every name, spell and title goes through `HtmlEncoder`, and no
-//      player text is ever concatenated into a script, a style, or an SVG attribute. A report is forwarded to other
-//      people and opened from disk, so a hostile log is a real input here: the test suite feeds it a title containing
-//      `</script>` and a name containing `<img onerror=...>`.
-//   2. **The file works without scripting.** Tables, links and charts are plain HTML/SVG; the small fixed script only
-//      adds sorting and series toggles. A reader who disables JavaScript still gets every number and every page.
-//
-// It is headless (a TextWriter in, characters out) so EQLogParser.Test can assert on the artifact itself — anchors,
-// escaping, SVG well-formedness — without a window or a capture.
 #nullable enable annotations
-namespace EQLogParser;
 
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Encodings.Web;
 
+namespace EQLogParser;
+
+/*
+ * Writes the raid report as one HTML file. Three rules govern everything below.
+ *
+ * 1. NOTHING HERE TRUSTS LOG TEXT. Every name, spell, title and filter word came out of a log file that someone else could
+ *    have edited, and this file gets e-mailed around. Data goes through `RenderContext.Text`/`Attribute` (both encode) and has
+ *    no other path to the page; `RenderContext.Write` takes only markup written in this file. The one place an attribute mixes
+ *    data with layout is a numeric width on a share bar, which formats a number and nothing else.
+ *
+ * 2. NOTHING HERE COUNTS. Numbers arrive already computed by the same summary builders the desktop boards run, so this file
+ *    cannot disagree with the application. It walks each section's rows once, and each breakdown once. It never sums a column
+ *     to print a total, re-ranks, or filters a row out of a number.
+ *
+ * 3. THE FILE IS AN APPLICATION SHELL, NOT A SCROLL. One board on screen at a time behind a rail (Boards · Spell Counts ·
+ *    Fight Lives · Players), and every board row expands into the numbers that made it, in a band directly under the row.
+ *    A breakdown therefore appears exactly once per participant: the Damage row hosts what this name dealt, the Healing row
+ *    hosts its healing by spell and by target, the Tanking row hosts what landed on it and who healed it, and the Players pane
+ *    hosts whatever no board row of theirs could host. That partition is why there is no second copy of a person to keep in step.
+ *
+ *    The shell is an enhancement. With JavaScript off every pane is present in document order, each band is a native
+ *    `<details>`, and the rail is ordinary links — nothing needs a script to be readable. Printing must not depend on what the
+ *    operator happened to leave collapsed (a closed `<details>` is invisible to print AND to find-in-page), so beforeprint opens
+ *    everything and afterprint restores the screen. Filters hide rows with the `hidden` attribute, which printing deliberately
+ *    does NOT resurrect: "print this" means every pane, not every row that survived a search box.
+ */
 internal static class RaidReportHtmlWriter
 {
-  // Reduce only SVG display points, never the underlying six-second rate or summary totals.
-  private const int MaxPointsPerSeries = 600;
+  private const int NamedEncounters = 6;
 
-  /* Chart box in viewBox units. The browser scales it; the aspect ratio is what we control. */
-  private const double ChartWidth = 980;
+  /*
+   * A chart's own pixel box, and the margins the axis labels live in. `viewBox` plus width:100% means the browser scales the
+   * drawing to the container at any zoom or screen size — the file has no layout engine of its own, so the chart must be
+   * resolution-free or it lands wrong on somebody's monitor.
+   */
+  private const double ChartWidth = 640;
   private const double ChartHeight = 300;
   private const double PlotLeft = 58;
   private const double PlotRight = 12;
@@ -42,15 +53,23 @@ internal static class RaidReportHtmlWriter
     "#5fdcd2", "#ffd166", "#ff8a5c", "#9ecbff", "#c2e59c"
   ];
 
+  /// <summary>The lane total is not a person, so it gets its own colour and weight rather than a palette slot.</summary>
+  private const string AggregateColour = "#9aa5b5";
+
+  /*
+   * Points per drawn series. A whole raid night is thousands of seconds; past this the browser is handed path coordinates
+   * nobody can resolve at chart width, so runs get bucketed to their two extremes and edges (Reduce). Reconciliation happens
+   * upstream on the builders' own per-second totals, so what follows is a display choice, never an accounting one.
+   */
+  private const int MaxPointsPerSeries = 600;
+  private const int ChartBucketCount = MaxPointsPerSeries / 4;
+
   internal static void Write(TextWriter writer, RaidReportData data, CancellationToken stop = default)
   {
     ArgumentNullException.ThrowIfNull(data);
     stop.ThrowIfCancellationRequested();
 
-    var pageKeys = new HashSet<string>(StringComparer.Ordinal);
-    foreach (var player in data.Players) pageKeys.Add(player.Key);
-
-    var context = new RenderContext(writer, pageKeys, stop);
+    var context = new RenderContext(writer, data, stop);
 
     context.Write("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n");
     context.Write("<meta charset=\"utf-8\">\n");
@@ -63,12 +82,17 @@ internal static class RaidReportHtmlWriter
     context.Write(Styles);
     context.Write("\n</style>\n</head>\n<body>\n");
 
-    Overview(data, context);
-    Summary(data.Damage, context);
-    Summary(data.Healing, context);
-    Summary(data.Tanking, context);
-    SpellCounts(data.SpellClasses, context);
-    Players(data.Players, context);
+    ReportHeader(data, context);
+    Rail(data, context);
+
+    context.Write("<main>\n");
+    Lane(data.Damage, context);
+    Lane(data.Healing, context);
+    Lane(data.Tanking, context);
+    Spells(data, context);
+    Fights(data, context);
+    People(data, context);
+    context.Write("</main>\n");
 
     context.Write("<footer>Generated by EQLogParser from the selected fights of one log. "
       + "Healing done and received are views of the same events; do not add them together.</footer>\n");
@@ -77,102 +101,75 @@ internal static class RaidReportHtmlWriter
     context.Write("\n</script>\n</body>\n</html>\n");
   }
 
-  // ---------------------------------------------------------------- page furniture
+  // ---------------------------------------------------------------- header and rail
 
-  private static void Overview(RaidReportData data, RenderContext context)
+  private static void ReportHeader(RaidReportData data, RenderContext context)
   {
     var writer = context.Writer;
     writer.Write("<header class=\"report\">\n<h1>");
     context.Text(data.Title);
-    writer.Write("</h1>\n<p class=\"sub\">Raid report from EQLogParser · ");
+    writer.Write("</h1>\n<p class=\"sub\">");
 
     writer.Write(Number(data.FightCount));
     writer.Write(data.FightCount == 1 ? " fight life" : " fight lives");
     writer.Write(" · ");
     context.Text(ClockRange(data));
-    writer.Write("</p>\n<p class=\"muted\">Log time as written, without an inferred time zone. "
-      + "This report counts what this log observed, not everything the raid did.</p>\n</header>\n");
+    writer.Write(" · fought ");
+    writer.Write(Duration(data.CombatSeconds));
+    writer.Write("</p>\n");
 
-    writer.Write("<nav class=\"toc\">\n<ul>\n");
-    foreach (var (word, section) in new (string Word, RaidSummarySection Section)[]
-    { ("Damage", data.Damage), ("Healing", data.Healing), ("Tanking", data.Tanking) })
+    /*
+     * The filter words are the accounting decisions behind every number in the file, so they sit where a reader cannot miss
+     * them rather than at the bottom of a page they may never reach. They come from the same options object the math used.
+     */
+    writer.Write("<p class=\"muted filters\">Filters: ");
+    context.Text(data.Filters.Count == 0 ? "none reported" : string.Join(" · ", data.Filters));
+    writer.Write("</p>\n");
+
+    writer.Write("<p class=\"muted\">Log time as written, without an inferred time zone. "
+      + "This report counts what this log observed, not everything the raid did.</p>\n</header>\n");
+  }
+
+  private static void Rail(RaidReportData data, RenderContext context)
+  {
+    var writer = context.Writer;
+    writer.Write("<nav class=\"rail\" aria-label=\"Report boards\">\n<ul>\n");
+    foreach (var (word, anchor, count, unit) in new (string Word, string Anchor, int Count, string Unit)[]
+    {
+      ("Damage", SectionKey(data.Damage), data.Damage.Rows.Count, "rows"),
+      ("Healing", SectionKey(data.Healing), data.Healing.Rows.Count, "rows"),
+      ("Tanking", SectionKey(data.Tanking), data.Tanking.Rows.Count, "rows"),
+      ("Spell Counts", SpellPaneId, data.SpellClasses.Count, "class groups"),
+      ("Fight Lives", FightPaneId, data.Fights.Count, "lives"),
+      ("Players", PlayerPaneId, data.Players.Count, "participants")
+    })
     {
       writer.Write("<li><a href=\"#");
-      context.Attribute(SectionKey(section));
+      context.Attribute(anchor);
       writer.Write("\">");
       context.Text(word);
-      writer.Write("</a> <span class=\"muted\">");
-      writer.Write(Number(section.Rows.Count));
-      writer.Write(" rows</span></li>\n");
+      writer.Write(" <span class=\"count\">");
+      writer.Write(Number(count));
+      writer.Write(" ");
+      writer.Write(unit);
+      writer.Write("</span></a></li>\n");
     }
 
-    writer.Write("<li><a href=\"#spell-counts\">Spell Counts</a> <span class=\"muted\">");
-    writer.Write(Number(data.SpellClasses.Count));
-    writer.Write(" class groups</span></li>\n");
-    writer.Write("<li><a href=\"#players\">Players</a> <span class=\"muted\">");
-    writer.Write(Number(data.Players.Count));
-    writer.Write(" pages</span></li>\n");
     writer.Write("</ul>\n</nav>\n");
-
-    writer.Write("<section class=\"scope\" id=\"scope\">\n<h2>Scope</h2>\n<dl class=\"facts\">\n");
-    Fact(context, "Selected fights", EncounterWords(data.Fights));
-    Fact(context, "Envelope", ClockRange(data));
-    Fact(context, "Combat duration", Duration(data.CombatSeconds) + " (union of accounting windows, including linked charm credit; "
-      + "the envelope above lists only the selected fights and includes time between them)");
-    Fact(context, "Filters", data.Filters.Count == 0 ? "none reported" : string.Join(" · ", data.Filters));
-
-    writer.Write("</dl>\n<details class=\"lives\">\n<summary>The selected fight lives (");
-    writer.Write(Number(data.Fights.Count));
-    writer.Write(")</summary>\n<table class=\"compact\">\n<thead><tr><th scope=\"col\">Fight</th><th scope=\"col\">Initial hit</th><th scope=\"col\">Last action</th></tr></thead>\n<tbody>\n");
-    foreach (var fight in data.Fights)
-    {
-      context.Stop.ThrowIfCancellationRequested();
-      writer.Write("<tr><td>");
-      context.Text(fight.Name);
-      writer.Write("</td><td>");
-      context.Text(Stamp(fight.BeginTime));
-      writer.Write("</td><td>");
-      context.Text(Stamp(fight.LastTime));
-      writer.Write("</td></tr>\n");
-    }
-
-    writer.Write("</tbody>\n</table>\n</details>\n</section>\n");
   }
 
-  /*
-   * A raid night's selection can be twenty thousand fight lives across hundreds of encounters, and this line is a summary,
-   * not the appendix: past a handful of names it says how many there were and points at the list below, which carries every
-   * one. An operator scanning the top of the file wants "what did I export", not a paragraph that runs past the screen.
-   */
-  private const int NamedEncounters = 6;
+  // ---------------------------------------------------------------- one lane: board, its rows, their breakdowns, its charts
 
-  private static string EncounterWords(IReadOnlyList<RaidReportFight> fights)
-  {
-    var names = fights.Select(fight => fight.Name).Distinct().ToList();
-    if (names.Count == 0) return "(none)";
-    if (names.Count <= NamedEncounters) return string.Join(", ", names);
+  private const string SpellPaneId = "spells";
+  private const string FightPaneId = "fights";
+  private const string PlayerPaneId = "players";
 
-    return string.Join(", ", names.Take(NamedEncounters)) + " \u2026 ("
-           + Number(names.Count) + " different encounters, every one listed below)";
-  }
-
-  private static void Fact(RenderContext context, string label, string value)
+  private static void Lane(RaidSummarySection section, RenderContext context)
   {
     var writer = context.Writer;
-    writer.Write("<dt>");
-    context.Text(label);
-    writer.Write("</dt><dd>");
-    context.Text(value);
-    writer.Write("</dd>\n");
-  }
-
-  // ---------------------------------------------------------------- summaries
-
-  private static void Summary(RaidSummarySection section, RenderContext context)
-  {
-    var writer = context.Writer;
-    writer.Write("<section class=\"summary\" id=\"");
-    context.Attribute(SectionKey(section));
+    var anchor = SectionKey(section);
+    writer.Write("<section class=\"pane\" id=\"");
+    context.Attribute(anchor);
     writer.Write("\">\n<h2>");
     context.Text(section.Title);
     writer.Write("</h2>\n");
@@ -184,110 +181,212 @@ internal static class RaidReportHtmlWriter
       writer.Write("</p>\n");
     }
 
-    if (section.Chart is { } chart) Chart(chart, context);
+    var columns = LaneColumns(section.Lane, section);
+    if (section.Rows.Count == 0)
+    {
+      writer.Write("<p class=\"empty\">No names to list in this board inside these fights.</p>\n");
+      Charts(section, context);
+      writer.Write("</section>\n");
+      return;
+    }
 
-    writer.Write("<table class=\"board sortable\">\n<caption>");
-    context.Text(section.Title);
-    writer.Write(" — ranked by ");
+    writer.Write("<p class=\"note\" id=\"");
+    context.Attribute(anchor + "-note");
+    writer.Write("\">Ranked by ");
     context.Text(section.TotalWord);
     writer.Write(". Total ");
     writer.Write(Number(section.GrandTotal));
     writer.Write(". ");
     context.Text(RateExplanation(section.Lane));
-    writer.Write(" Percent is this row's share of that total.");
-    writer.Write("</caption>\n<thead><tr>");
+    writer.Write(" Percent is this row's share of that total. Select a row for the numbers behind it.</p>\n");
 
-    Header(context, "#", "rank");
-    Header(context, section.Lane == RaidReportLane.Tanking ? "Defender" : "Name");
-    Header(context, "Class");
-    Header(context, section.TotalWord, "num sort");
-    Header(context, section.RateWord, "num sort");
-    if (section.Lane != RaidReportLane.Tanking) Header(context, "In-raid/s", "num sort");
-    Header(context, "%", "num sort");
-    if (section.Lane == RaidReportLane.Tanking) Header(context, "Healed", "num sort");
-    if (section.Lane != RaidReportLane.Healing) Header(context, "Hits", "num sort");
-    if (section.Lane != RaidReportLane.Healing) Header(context, "Max", "num sort");
-    Header(context, "Active", "num sort");
+    Tools(context, classOptions: true);
+
+    writer.Write("<div class=\"scroll\">\n<table class=\"board sortable\" aria-describedby=\"");
+    context.Attribute(anchor + "-note");
+    writer.Write("\">\n<thead><tr>");
+    foreach (var (word, classes) in columns) Header(context, word, classes);
     writer.Write("</tr></thead>\n<tbody>\n");
 
     foreach (var row in section.Rows)
     {
       context.Stop.ThrowIfCancellationRequested();
-      writer.Write("<tr><td class=\"rank\">");
-      writer.Write(Number(row.Rank));
-      writer.Write("</td><td class=\"name\">");
-      context.PlayerLink(row.PlayerKey, row.Name, section.Lane switch
-      {
-        RaidReportLane.Damage => "-damage",
-        RaidReportLane.Healing => "-healing",
-        _ => "-tanking"
-      });
-      writer.Write("</td><td class=\"class\">");
-      context.Text(row.ClassName ?? string.Empty);
-      writer.Write("</td>");
-
-      Cell(context, row.Total, Number(row.Total));
-      Cell(context, row.Rate, Number(row.Rate));
-      if (section.Lane != RaidReportLane.Tanking) Cell(context, row.RaidRate, Number(row.RaidRate));
-      PercentCell(context, row.PercentOfRaid);
-      if (section.Lane == RaidReportLane.Tanking)
-      {
-        var healed = row.ReceivedHealing ?? 0;
-        writer.Write($"<td class=\"num\" data-sort=\"{healed.ToString(CultureInfo.InvariantCulture)}\">");
-        context.PlayerLink(row.PlayerKey, Number(healed), "-received");
-        writer.Write("</td>");
-      }
-      if (section.Lane != RaidReportLane.Healing) Cell(context, row.Hits, Number(row.Hits));
-      if (section.Lane != RaidReportLane.Healing) Cell(context, row.Max, Number(row.Max));
-      Cell(context, (long)Math.Round(row.Seconds), Duration(row.Seconds));
-
-      writer.Write("</tr>\n");
+      BoardRow(section.Lane, row, columns.Count, context);
     }
 
-    writer.Write("</tbody>\n</table>\n</section>\n");
+    writer.Write("</tbody>\n</table>\n</div>\n");
+    Charts(section, context);
+    writer.Write("</section>\n");
   }
 
-  private static void Header(RenderContext context, string text, string classes = "")
+  /*
+   * The board's columns, in the order BoardRow writes them. One list for the header and the colspan: a lane that grew a column
+   * without growing this list would give its detail bands a wrong span, and only the widest browser would notice.
+   */
+  private static List<(string Word, string Classes)> LaneColumns(RaidReportLane lane, RaidSummarySection section)
   {
-    var writer = context.Writer;
-    writer.Write("<th scope=\"col\"");
-    if (classes.Length > 0)
+    var columns = new List<(string Word, string Classes)>
     {
-      writer.Write(" class=\"");
-      writer.Write(classes);
-      writer.Write('"');
+      ("#", "rank sort"),
+      (lane == RaidReportLane.Tanking ? "Defender" : "Name", "name sort"),
+      ("Class", "class sort"),
+      (section.TotalWord, "num sort"),
+      (section.RateWord, "num sort")
+    };
+
+    if (lane != RaidReportLane.Tanking) columns.Add(("In-raid/s", "num sort"));
+    columns.Add(("%", "num sort"));
+    if (lane == RaidReportLane.Tanking) columns.Add(("Healed", "num sort"));
+    if (lane != RaidReportLane.Healing)
+    {
+      columns.Add(("Hits", "num sort"));
+      columns.Add(("Max", "num sort"));
     }
 
-    writer.Write('>');
-    context.Text(text);
-    writer.Write("</th>");
+    columns.Add(("Active", "num sort"));
+    return columns;
   }
 
-  private static void PercentCell(RenderContext context, float percent)
-  {
-    if (float.IsFinite(percent))
-      Cell(context, (long)Math.Round((double)percent * 100), percent.ToString("0.##", CultureInfo.InvariantCulture) + "%");
-    else
-      Cell(context, 0, string.Empty);
-  }
-
-  /// <summary>A numeric cell carries its exact value in `data-sort`: JavaScript's Number can round large totals.</summary>
-  private static void Cell(RenderContext context, long sortValue, string display)
+  private static void BoardRow(RaidReportLane lane, RaidReportRow row, int colspan, RenderContext context)
   {
     var writer = context.Writer;
-    writer.Write("<td class=\"num\" data-sort=\"");
-    context.Attribute(sortValue.ToString(CultureInfo.InvariantCulture));
+    var page = context.PageOf(row.PlayerKey);
+    var groups = page is null ? [] : LaneGroups(lane, page).Where(group => group.Rows.Count > 0).ToList();
+    var bandId = page is not null && groups.Count > 0 ? BandId(page.Key, lane) : null;
+    OpenRow(row.Name, row.ClassName, bandId, context);
+
+    // Plain invariant digits: a rank past 999 written with group separators would sort as text, not as a rank.
+    writer.Write("<td class=\"rank\" data-sort=\"");
+    context.Attribute(row.Rank.ToString(CultureInfo.InvariantCulture));
     writer.Write("\">");
-    context.Text(display);
+    writer.Write(Number(row.Rank));
+    writer.Write("</td><td class=\"name\">");
+
+    Expander(bandId, context);
+
+    /*
+     * The name links to the breakdown it belongs to even when that band sits under another pane's row (a healer whose received
+     * numbers live on their Tanking row). `PlayerLink` refuses an anchor this report does not contain, so an orphan row is plain
+     * text rather than a click that goes nowhere.
+     */
+    context.PlayerLink(row.PlayerKey, row.Name, groups.Count > 0 ? groups[0].AnchorSuffix : string.Empty);
+    writer.Write("</td><td class=\"class\">");
+    context.Text(row.ClassName ?? string.Empty);
     writer.Write("</td>");
+
+    Cell(context, row.Total, Number(row.Total));
+    Cell(context, row.Rate, Number(row.Rate));
+    if (lane != RaidReportLane.Tanking) Cell(context, row.RaidRate, Number(row.RaidRate));
+    PercentCell(context, row.PercentOfRaid, bar: true);
+
+    if (lane == RaidReportLane.Tanking)
+    {
+      var healed = row.ReceivedHealing ?? 0;
+      writer.Write("<td class=\"num\" data-sort=\"");
+      context.Attribute(healed.ToString(CultureInfo.InvariantCulture));
+      writer.Write("\">");
+      context.GroupLink(row.PlayerKey, Number(healed), "-received");
+      writer.Write("</td>");
+    }
+
+    if (lane != RaidReportLane.Healing) Cell(context, row.Hits, Number(row.Hits));
+    if (lane != RaidReportLane.Healing) Cell(context, row.Max, Number(row.Max));
+    Cell(context, (long)Math.Round(row.Seconds), Duration(row.Seconds));
+
+    writer.Write("</tr>\n");
+
+    if (bandId is not null && page is not null) DetailBand(page.Key, bandId, colspan, groups, context);
+  }
+
+  /*
+   * Which breakdowns each lane owns for a participant. Every group has exactly one owner, so a person's numbers appear once in
+   * the file: what they dealt lives under their Damage row, their healing under the Healing row, and everything that happened TO
+   * them (damage taken, who healed them, with which spells) under the Tanking row, beside its Healed column. The Players pane
+   * owns whatever no board row of theirs could host.
+   */
+  private static (string Heading, string AnchorSuffix, string Unit, IReadOnlyList<RaidBreakdownRow> Rows)[] LaneGroups(
+    RaidReportLane lane, RaidPlayerReport page) => lane switch
+  {
+    RaidReportLane.Damage => [("Damage dealt", "-damage", "Damage", page.DamageDealt)],
+    RaidReportLane.Healing =>
+    [
+      ("Healing done by spell", "-healing", "Healing", page.HealingDoneBreakdown),
+      ("Healing done by target", "-targets", "Healing", page.HealingDoneByTarget)
+    ],
+    _ =>
+    [
+      ("Damage taken", "-tanking", "Damage", page.DamageTakenBreakdown),
+      ("Healing received by healer", "-received", "Healing", page.Healers),
+      ("Healing received by spell", "-received-spells", "Healing", page.ReceivedSpells)
+    ]
+  };
+
+  private static string BandId(string playerKey, RaidReportLane lane) => playerKey + "-" + lane.ToString().ToLowerInvariant() + "-band";
+
+  /*
+   * The band is a table row, not a floating panel: it sits under the row it explains and moves with it when the board is sorted.
+   * It is NOT `hidden` in the markup — an unopened band is hidden by class, so with JavaScript off every breakdown is still in the
+   * page as a native disclosure. The `hidden` attribute is reserved for rows a filter removed, which even printing leaves removed:
+   * filtered out is the operator's own answer, not something the printer should quietly undo.
+   */
+  private static void DetailBand(string playerKey, string bandId, int colspan,
+    IReadOnlyList<(string Heading, string AnchorSuffix, string Unit, IReadOnlyList<RaidBreakdownRow> Rows)> groups, RenderContext context)
+  {
+    var writer = context.Writer;
+    writer.Write("<tr class=\"detail\" id=\"");
+    context.Attribute(bandId);
+    writer.Write("\"><td colspan=\"");
+    writer.Write(Number(colspan));
+    writer.Write("\">\n<details>\n<summary>");
+    context.Text(string.Join(" · ", groups.Select(group => group.Heading)));
+    writer.Write("</summary>\n");
+
+    foreach (var group in groups) BreakdownGroup(playerKey, group, context);
+
+    writer.Write("</details>\n</td></tr>\n");
+  }
+
+  private static void BreakdownGroup(string playerKey,
+    (string Heading, string AnchorSuffix, string Unit, IReadOnlyList<RaidBreakdownRow> Rows) group, RenderContext context)
+  {
+    var writer = context.Writer;
+    writer.Write("<h4>");
+    context.Text(group.Heading);
+    writer.Write(" (");
+    writer.Write(Number(group.Rows.Count));
+    writer.Write(")</h4>\n<div id=\"");
+    context.Attribute(playerKey + group.AnchorSuffix);
+    writer.Write("\">\n");
+    BreakdownTable(group.Rows, group.Unit, context);
+    writer.Write("</div>\n");
   }
 
   // ---------------------------------------------------------------- charts
 
   /*
-   * One inline SVG per lane: a shared time axis in log seconds, one path per ranked actor, and a legend that links to
-   * the same rows the table above it names. Lines BREAK rather than connect when this lane has no samples for a while —
-   * joining two pulls with a diagonal would invent a climb nobody fought through.
+   * Two figures per lane, both behind one disclosure so the table stays the first thing on screen: the top-ranked names, and
+   * the lane summed over every name. They share nothing but the axis rules — a raid total next to five individuals would flatten
+   * those individuals against the floor, which is why the totals get their own scale and their own figure.
+   */
+  private static void Charts(RaidSummarySection section, RenderContext context)
+  {
+    var charts = new List<RaidReportChart>();
+    if (section.Chart is { } top) charts.Add(top);
+    if (section.RaidChart is { } raid) charts.Add(raid);
+    if (charts.Count == 0) return;
+
+    var writer = context.Writer;
+    writer.Write("<details class=\"charts\">\n<summary>");
+    context.Text(section.Title);
+    writer.Write(" over time</summary>\n");
+    foreach (var chart in charts) Chart(chart, context);
+    writer.Write("</details>\n");
+  }
+
+  /*
+   * One inline SVG: a shared time axis in log seconds, one path per series, and a legend that links to the same rows the board
+   * names. Lines BREAK rather than connect when this lane has no samples for a while — joining two pulls with a diagonal would
+   * invent a climb nobody fought through.
    */
   private static void Chart(RaidReportChart chart, RenderContext context)
   {
@@ -311,14 +410,15 @@ internal static class RaidReportHtmlWriter
     context.Text(chart.UnitWord);
     writer.Write(", a rolling ");
     writer.Write(Number(chart.WindowSeconds));
-    writer.Write("-second window over log time. The table below has everyone; these are the top ");
-    writer.Write(Number(series.Count));
+    writer.Write("-second window over log time. ");
+    /* The lead carries its own period only when nothing follows it. */
     var note = ResolutionNote(series);
+    var lead = chart.Aggregate
+        ? "One line: this board's rows added together, so its peaks are the raid's, not one name's"
+        : "These are the top " + Number(series.Count) + " names; the board above lists everyone";
+    context.Text(note is null ? lead + "." : lead + ". ");
     if (note is not null)
-    {
-      writer.Write(". ");
       context.Text(note);
-    }
 
     writer.Write("</figcaption>\n");
 
@@ -366,7 +466,7 @@ internal static class RaidReportHtmlWriter
       writer.Write("\" y1=\"");
       writer.Write(Invariant(PlotTop + plotHeight));
       writer.Write("\" x2=\"");
-      writer.Write(Invariant(x));
+      writer.Write(Invariant(PlotLeft + plotWidth));
       writer.Write("\" y2=\"");
       writer.Write(Invariant(PlotTop + plotHeight + 4));
       writer.Write("\"/>\n");
@@ -389,12 +489,13 @@ internal static class RaidReportHtmlWriter
       writer.Write("<path class=\"series\" data-series=\"");
       context.Attribute(index.ToString(CultureInfo.InvariantCulture));
       writer.Write("\" fill=\"none\" stroke=\"");
-      var style = context.StyleOf(entry);
-      writer.Write(Palette[style % Palette.Length]);
+      writer.Write(chart.Aggregate ? AggregateColour : Palette[context.StyleOf(entry) % Palette.Length]);
       writer.Write('"');
-      if (style >= Palette.Length) writer.Write(style < Palette.Length * 2 ? " stroke-dasharray=\"5 2\"" : " stroke-dasharray=\"2 2\"");
-      writer.Write(" d=\"");
-      context.Attribute(Line(points, from, to, maxValue, plotWidth, plotHeight, points == entry.Points));
+      if (!chart.Aggregate && context.StyleOf(entry) >= Palette.Length)
+        writer.Write(context.StyleOf(entry) < Palette.Length * 2 ? " stroke-dasharray=\"5 2\"" : " stroke-dasharray=\"2 2\"");
+      if (chart.Aggregate) writer.Write(" stroke-width=\"2.6\"");
+      writer.Write(" stroke-linecap=\"round\" d=\"");
+      context.Attribute(Line(points, from, to, maxValue, plotWidth, plotHeight, ReferenceEquals(points, entry.Points)));
       writer.Write("\">\n<title>");
       context.Text(entry.Name + ": " + Number(entry.TotalAmount) + " total in this window");
       writer.Write("</title>\n</path>\n");
@@ -409,7 +510,7 @@ internal static class RaidReportHtmlWriter
       writer.Write("<li><button type=\"button\" class=\"swatch\" data-series=\"");
       context.Attribute(index.ToString(CultureInfo.InvariantCulture));
       writer.Write("\" aria-label=\"Toggle this line\"><span style=\"background:");
-      writer.Write(Palette[context.StyleOf(entry) % Palette.Length]);
+      writer.Write(chart.Aggregate ? AggregateColour : Palette[context.StyleOf(entry) % Palette.Length]);
       writer.Write("\"></span></button> ");
 
       context.PlayerLink(entry.PlayerKey, entry.Name);
@@ -426,132 +527,165 @@ internal static class RaidReportHtmlWriter
     double plotWidth, double plotHeight, bool detectSilence)
   {
     var builder = new StringBuilder(points.Count * 16);
-    var penUp = true;
     var previousTime = double.NaN;
+    var runLength = 0;
 
     foreach (var point in points)
     {
       if (point.Time < from || point.Time > to) continue;
 
-      if (point.StartsRun || (detectSilence && point.Time - previousTime > FightProjection.EngagementGapS)) penUp = true;
+      if (point.StartsRun || (detectSilence && point.Time - previousTime > FightProjection.EngagementGapS))
+      {
+        EndRun();
+        runLength = 0;
+      }
       previousTime = point.Time;
 
       var x = PlotLeft + plotWidth * ((point.Time - from) / (to - from));
       var y = PlotTop + plotHeight - plotHeight * Math.Clamp(point.PerSecond / (double)maxValue, 0d, 1d);
 
-      builder.Append(penUp ? "M" : "L");
+      builder.Append(runLength++ == 0 ? 'M' : 'L');
       builder.Append(Invariant(x));
       builder.Append(' ');
       builder.Append(Invariant(y));
-      penUp = false;
     }
 
+    EndRun();
     return builder.ToString();
+
+    // A move alone draws nothing; a zero-length segment with round caps draws a lone sample as a dot.
+    void EndRun()
+    {
+      if (runLength == 1) builder.Append("h0");
+    }
   }
 
-  // Aligned time buckets keep both extremes and both edges, but never fuse separate runs into one line.
+  // Label raw runs before keeping the bucket extremes and edges, so discarded points cannot bridge a gap.
   private static IReadOnlyList<RaidReportPoint> Reduce(IReadOnlyList<RaidReportPoint> points, double from, double to)
   {
     if (points.Count <= MaxPointsPerSeries) return points;
 
+    var width = Math.Max(1d, Math.Ceiling((to - from) / ChartBucketCount));
     var kept = new List<RaidReportPoint>(MaxPointsPerSeries);
-    var width = Math.Max(1d, Math.Ceiling((to - from) / (MaxPointsPerSeries / 4)));
-    for (var first = 0; first < points.Count;)
+    var run = 0;
+    var lastKeptRun = -1;
+    var lastKeptIndex = -1;
+    for (var index = 0; index < points.Count;)
     {
-      var bucket = Math.Floor((points[first].Time - from) / width);
-      var startsRun = first == 0 || BeginsRun(first);
-      var min = first;
-      var max = first;
-      var next = first + 1;
-      while (next < points.Count && !BeginsRun(next) && Math.Floor((points[next].Time - from) / width) == bucket)
+      var bucket = BucketOf(points[index].Time);
+      if (BeginsRun(index)) run++;
+      var first = (Index: index, Run: run);
+      var low = first;
+      var high = first;
+      var last = first;
+      for (index++; index < points.Count && BucketOf(points[index].Time) == bucket; index++)
       {
-        if (points[next].PerSecond < points[min].PerSecond) min = next;
-        if (points[next].PerSecond > points[max].PerSecond) max = next;
-        next++;
+        if (BeginsRun(index)) run++;
+        last = (index, run);
+        if (points[index].PerSecond < points[low.Index].PerSecond) low = last;
+        if (points[index].PerSecond > points[high.Index].PerSecond) high = last;
       }
 
-      var point = points[first];
-      kept.Add(new RaidReportPoint(point.Time, point.WindowTotal, point.PerSecond, startsRun));
-      AddInterior(Math.Min(min, max));
-      if (max != min) AddInterior(Math.Max(min, max));
-      if (next - 1 > first) kept.Add(points[next - 1]);
-      first = next;
-
-      void AddInterior(int index)
-      {
-        if (index > first && index < next - 1) kept.Add(points[index]);
-      }
+      Keep(first);
+      Keep(low.Index <= high.Index ? low : high);
+      Keep(low.Index <= high.Index ? high : low);
+      Keep(last);
     }
 
     return kept;
 
-    bool BeginsRun(int index) => points[index].StartsRun || points[index].Time - points[index - 1].Time > FightProjection.EngagementGapS;
+    // The endpoint belongs to the last bucket, not an extra bucket of its own.
+    int BucketOf(double time) => (int)Math.Clamp(Math.Floor((time - from) / width), 0, ChartBucketCount - 1);
+
+    bool BeginsRun(int index) => index > 0 && (points[index].StartsRun
+      || points[index].Time - points[index - 1].Time > FightProjection.EngagementGapS);
+
+    void Keep((int Index, int Run) sample)
+    {
+      if (sample.Index == lastKeptIndex) return;
+      var point = points[sample.Index];
+      kept.Add(new RaidReportPoint(point.Time, point.WindowTotal, point.PerSecond, sample.Run != lastKeptRun));
+      lastKeptRun = sample.Run;
+      lastKeptIndex = sample.Index;
+    }
   }
 
   private static string? ResolutionNote(IReadOnlyList<RaidReportSeries> series)
   {
     var longest = series.Max(entry => entry.Points.Count);
     if (longest <= MaxPointsPerSeries) return null;
-    return "Long session: chart points are reduced for display only; bucket extremes and line breaks are kept.";
+    return "Long session: charts keep bucket extremes and may omit short runs. Separate runs are never joined.";
   }
 
   // ---------------------------------------------------------------- spell counts
 
-  private static void SpellCounts(IReadOnlyList<RaidSpellClassGroup> groups, RenderContext context)
+  private static void Spells(RaidReportData data, RenderContext context)
   {
+    var groups = data.SpellClasses;
     var writer = context.Writer;
-    writer.Write("<section class=\"spells\" id=\"spell-counts\">\n<h2>Spell Counts by Class</h2>\n");
+    writer.Write("<section class=\"pane\" id=\"");
+    writer.Write(SpellPaneId);
+    writer.Write("\">\n<h2>Spell Counts by Class</h2>\n");
     writer.Write("<p class=\"muted\">Beneficial spells may qualify in the lead-in or tail of an included fight. "
       + "Blank cells mean no eligible event was observed here.</p>\n");
 
     if (groups.Count == 0)
     {
       writer.Write("<p class=\"empty\">No casts or landings fell inside these fights' spell windows. "
-        + "That means this export saw none, not that nobody cast anything.</p>\n");
-    }
-    else
-    {
-      writer.Write("<p class=\"muted\">A cast is counted against the class its caster was at when the spell happened, so a "
-        + "raider who wore two classes appears in both groups. Casts and landings stay separate: one buff landing on four "
-        + "people is one cast and four landings.</p>\n");
-
-      writer.Write("<ul class=\"toc\">\n");
-      foreach (var group in groups)
-      {
-        writer.Write("<li><a href=\"#");
-        context.Attribute(ClassAnchor(group));
-        writer.Write("\">");
-        context.Text(group.ClassName);
-        writer.Write("</a> <span class=\"muted\">");
-        writer.Write(Number(group.Players.Count));
-        writer.Write(" · ");
-        writer.Write(Number(group.CastTotal));
-        writer.Write(" casts");
-        if (group.InterruptedTotal > 0)
-        {
-          writer.Write(" / ");
-          writer.Write(Number(group.InterruptedTotal));
-          writer.Write(" interrupted");
-        }
-
-        writer.Write(" · ");
-        writer.Write(Number(group.ReceivedTotal));
-        writer.Write(" landings</span></li>\n");
-      }
-
-      writer.Write("</ul>\n");
+        + "That means this export saw none, not that nobody cast anything.</p>\n</section>\n");
+      return;
     }
 
+    writer.Write("<p class=\"muted\">A cast is counted against the class its caster was at when the spell happened, so a "
+      + "raider who wore two classes appears in both groups. Casts and landings stay separate: one buff landing on four "
+      + "people is one cast and four landings.</p>\n");
+
+    writer.Write("<ul class=\"toc\">\n");
     foreach (var group in groups)
     {
-      writer.Write("<section class=\"spellclass\" id=\"");
+      writer.Write("<li><a href=\"#");
       context.Attribute(ClassAnchor(group));
-      writer.Write("\">\n<h3>");
+      writer.Write("\">");
       context.Text(group.ClassName);
-      writer.Write("</h3>\n");
+      writer.Write("</a> <span class=\"count\">");
+      writer.Write(Number(group.Players.Count));
+      writer.Write(" · ");
+      writer.Write(Number(group.CastTotal));
+      writer.Write(" casts");
+      if (group.InterruptedTotal > 0)
+      {
+        writer.Write(" / ");
+        writer.Write(Number(group.InterruptedTotal));
+        writer.Write(" interrupted");
+      }
+
+      writer.Write(" · ");
+      writer.Write(Number(group.ReceivedTotal));
+      writer.Write(" landings</span></li>\n");
+    }
+
+    writer.Write("</ul>\n");
+
+    /*
+     * Each class is one closed band, so the pane opens as a list of classes rather than forty matrices stacked on top of each
+     * other. The table-of-contents links above carry these same anchors, and a link into a closed band opens it.
+     */
+    foreach (var group in groups)
+    {
+      context.Stop.ThrowIfCancellationRequested();
+      writer.Write("<details class=\"band\" id=\"");
+      context.Attribute(ClassAnchor(group));
+      writer.Write("\">\n<summary>");
+      context.Text(group.ClassName);
+      writer.Write(" — ");
+      writer.Write(Number(group.CastTotal));
+      writer.Write(" casts · ");
+      writer.Write(Number(group.ReceivedTotal));
+      writer.Write(" landings</summary>\n");
 
       SpellMatrix("Casts", group, group.Casts, context, showInterrupts: true);
       SpellMatrix("Landings", group, group.Received, context, showInterrupts: false);
+      writer.Write("</details>\n");
     }
 
     writer.Write("</section>\n");
@@ -569,26 +703,23 @@ internal static class RaidReportHtmlWriter
       return;
     }
 
-    writer.Write("<details open>\n<summary>");
+    writer.Write("<div class=\"matrix\">\n<h4>");
     context.Text(caption);
     writer.Write(" (");
     writer.Write(Number(rows.Count));
-    writer.Write(")</summary>\n");
+    writer.Write(")</h4>\n");
     if (group.Players.Count >= 10 || rows.Count >= 30)
     {
       writer.Write("<div class=\"matrix-search\" hidden><label>Find spells <input type=\"search\" class=\"spell-search\"></label> "
         + "<label>Find players <input type=\"search\" class=\"actor-search\"></label></div>\n");
     }
 
-    writer.Write("<div class=\"scroll\">\n<table class=\"matrix sortable\">\n<caption>");
-    context.Text(caption);
-    writer.Write(" — ");
-    context.Text(group.ClassName);
-    writer.Write("</caption>\n<thead><tr><th scope=\"col\">Spell</th><th scope=\"col\" class=\"num\">Total</th>");
-    if (showInterrupts) writer.Write("<th scope=\"col\" class=\"num\">Interrupted</th>");
+    writer.Write("<div class=\"scroll\">\n<table class=\"matrix sortable\">\n");
+    writer.Write("<thead><tr><th scope=\"col\">Spell</th><th scope=\"col\" class=\"num sort\">Total</th>");
+    if (showInterrupts) writer.Write("<th scope=\"col\" class=\"num sort\">Interrupted</th>");
     foreach (var column in group.Players)
     {
-      writer.Write("<th scope=\"col\" class=\"num actor\">");
+      writer.Write("<th scope=\"col\" class=\"num actor sort\">");
       context.PlayerLink(RaidReportId.PlayerKey(column.Name), column.Name);
       writer.Write("</th>");
     }
@@ -598,7 +729,7 @@ internal static class RaidReportHtmlWriter
     foreach (var row in rows)
     {
       context.Stop.ThrowIfCancellationRequested();
-      writer.Write("<tr><th scope=\"row\">");
+      writer.Write("<tr class=\"row\"><th scope=\"row\">");
       context.Text(row.Spell);
       writer.Write("</th>");
       Cell(context, row.Total, Number(row.Total));
@@ -626,114 +757,287 @@ internal static class RaidReportHtmlWriter
       writer.Write("</tr>\n");
     }
 
-    writer.Write("</tbody>\n</table>\n</div>\n</details>\n");
+    writer.Write("</tbody>\n</table>\n</div>\n</div>\n");
   }
 
-  // ---------------------------------------------------------------- player pages
+  // ---------------------------------------------------------------- fight lives
 
-  private static void Players(IReadOnlyList<RaidPlayerReport> players, RenderContext context)
+  /*
+   * The selection itself, as a table rather than a paragraph: an operator exporting twenty thousand fight lives is not served by a
+   * summary line at the top and nothing else. This table is also the one place a report writes tens of thousands of rows, so it
+   * carries no per-cell sort keys and no duplicated name: the clock text is ISO (`yyyy-MM-dd HH:mm:ss`), which sorts correctly as
+   * text, and the filter reads the first cell. Measured on eqlog_Ikkydruid_thj.txt at 25,017 lives, the keys this saves were 4.4 MB
+   * of an 8.2 MB file - about five times the size of every board in it. The Length column is therefore not sortable; a reader who
+   * wants it ordered by length has the two clock columns to sort by.
+   */
+  private static void Fights(RaidReportData data, RenderContext context)
   {
     var writer = context.Writer;
-    writer.Write("<section class=\"players\" id=\"players\">\n<h2>Players</h2>\n");
+    writer.Write("<section class=\"pane\" id=\"");
+    writer.Write(FightPaneId);
+    writer.Write("\">\n<h2>Fight Lives</h2>\n");
+    writer.Write("<dl class=\"facts\">\n");
+    Fact(context, "Selected", EncounterWords(data.Fights));
+    Fact(context, "Envelope", ClockRange(data));
+    Fact(context, "Combat duration", Duration(data.CombatSeconds) + " (union of accounting windows, including linked charm credit; "
+      + "the envelope above lists only the selected fights and includes time between them)");
+    writer.Write("</dl>\n");
 
-    if (players.Count == 0)
+    if (data.Fights.Count == 0)
     {
-      writer.Write("<p class=\"empty\">No participant had numbers inside this selection.</p>\n");
-      writer.Write("</section>\n");
+      writer.Write("<p class=\"empty\">No fight lives inside this export.</p>\n</section>\n");
       return;
     }
 
-    writer.Write("<table class=\"board sortable\">\n<caption>Everyone with numbers in this report, by damage dealt</caption>\n");
-    writer.Write("<thead><tr>");
-    Header(context, "Name");
-    Header(context, "Class");
+    Tools(context, classOptions: false);
+    writer.Write("<div class=\"scroll\">\n<table class=\"board sortable\">\n<thead><tr>");
+    Header(context, "Fight", "name sort");
+    Header(context, "Initial hit", "sort");
+    Header(context, "Last action", "sort");
+    Header(context, "Length");
+    writer.Write("</tr></thead>\n<tbody>\n");
+
+    foreach (var fight in data.Fights)
+    {
+      context.Stop.ThrowIfCancellationRequested();
+      writer.Write("<tr class=\"row\"><td>");
+      context.Text(fight.Name);
+      writer.Write("</td><td>");
+      context.Text(Stamp(fight.BeginTime));
+      writer.Write("</td><td>");
+      context.Text(Stamp(fight.LastTime));
+      writer.Write("</td><td>");
+      context.Text(Duration(Math.Max(1, Math.Round(fight.LastTime - fight.BeginTime + 1))));
+      writer.Write("</tr>\n");
+    }
+
+
+    writer.Write("</tbody>\n</table>\n</div>\n</section>\n");
+  }
+
+  // ---------------------------------------------------------------- participants
+
+  /*
+   * Everyone the report knows about, including names no board row would have shown — a player whose only numbers are healing
+   * received, a pet nobody claimed. Each row expands into whatever this pane owns for that name, which is exactly the groups no
+   * Damage/Healing/Tanking row of theirs could host; a participant with a full set of board rows has nothing left over here.
+   */
+  private static void People(RaidReportData data, RenderContext context)
+  {
+    var writer = context.Writer;
+    writer.Write("<section class=\"pane\" id=\"");
+    writer.Write(PlayerPaneId);
+    writer.Write("\">\n<h2>Players</h2>\n");
+
+    if (data.Players.Count == 0)
+    {
+      writer.Write("<p class=\"empty\">No participant had numbers inside this selection.</p>\n</section>\n");
+      return;
+    }
+
+    writer.Write("<p class=\"note\" id=\"" + PlayerPaneId + "-note\">Everyone with numbers in this report, by damage dealt. A row here opens the breakdowns no board of ours had a row for. "
+      + "The four number columns jump to the breakdown behind them.</p>\n");
+    Tools(context, classOptions: true);
+
+    writer.Write("<div class=\"scroll\">\n<table class=\"board sortable\" aria-describedby=\"" + PlayerPaneId + "-note\">\n<thead><tr>");
+    Header(context, "Name", "name sort");
+    Header(context, "Class", "class sort");
     Header(context, "Damage Dealt", "num sort");
     Header(context, "Damage Taken", "num sort");
     Header(context, "Healing Done", "num sort");
     Header(context, "Healing Received", "num sort");
     writer.Write("</tr></thead>\n<tbody>\n");
 
-    foreach (var player in players)
+    foreach (var player in data.Players)
     {
-      writer.Write("<tr><td class=\"name\">");
+      context.Stop.ThrowIfCancellationRequested();
+      var leftovers = LeftoverGroups(player, context);
+      var bandId = leftovers.Count > 0 ? player.Key + "-left-band" : null;
+      OpenRow(player.Name, player.ClassName, bandId, context);
+      writer.Write("<td class=\"name\">");
+      Expander(bandId, context);
       context.PlayerLink(player.Key, player.Name);
       writer.Write("</td><td class=\"class\">");
       context.Text(ClassWords(player));
       writer.Write("</td>");
-      Cell(context, player.DamageDone, Number(player.DamageDone));
-      Cell(context, player.DamageTaken, Number(player.DamageTaken));
-      Cell(context, player.HealingDone, Number(player.HealingDone));
-      Cell(context, player.HealingReceived, Number(player.HealingReceived));
+      PeopleCell(player.DamageDone, player, "-damage", context);
+      PeopleCell(player.DamageTaken, player, "-tanking", context);
+      PeopleCell(player.HealingDone, player, "-healing", context);
+      PeopleCell(player.HealingReceived, player, "-received", context);
       writer.Write("</tr>\n");
+
+      if (bandId is not null) DetailBand(player.Key, bandId, 6, leftovers, context);
     }
 
-    writer.Write("</tbody>\n</table>\n");
-
-    foreach (var player in players) PlayerPage(player, context);
-
-    writer.Write("</section>\n");
+    writer.Write("</tbody>\n</table>\n</div>\n</section>\n");
   }
 
-  private static void PlayerPage(RaidPlayerReport player, RenderContext context)
+  private static void PeopleCell(long value, RaidPlayerReport player, string anchorSuffix, RenderContext context)
   {
     var writer = context.Writer;
-    writer.Write("<article class=\"player\" id=\"");
-    context.Attribute(player.Key);
-    writer.Write("\">\n<h3>");
-    context.Text(player.Name);
-    if (!string.IsNullOrEmpty(player.ClassName))
-    {
-      writer.Write(" <span class=\"class\">");
-      context.Text(ClassWords(player));
-      writer.Write("</span>");
-    }
+    writer.Write("<td class=\"num\" data-sort=\"");
+    context.Attribute(value.ToString(CultureInfo.InvariantCulture));
+    writer.Write("\">");
 
-    writer.Write("</h3>\n<p><a class=\"top\" href=\"#players\">Back to the player list</a></p>\n");
-
-    if (player.Note is not null)
-    {
-      writer.Write("<p class=\"empty\">");
-      context.Text(player.Note);
-      writer.Write("</p>\n");
-    }
-
-    context.Stop.ThrowIfCancellationRequested();
-    BreakdownTable("Damage Dealt", player.DamageDealt, "damage", player.Key + "-damage", context);
-    BreakdownTable("Damage Taken", player.DamageTakenBreakdown, "damage taken", player.Key + "-tanking", context);
-    BreakdownTable("Healing Done — by spell", player.HealingDoneBreakdown, "healing", player.Key + "-healing", context);
-    BreakdownTable("Healing Done — by target", player.HealingDoneByTarget, "healing", player.Key + "-targets", context);
-    BreakdownTable("Healing Received — by healer", player.Healers, "healing", player.Key + "-received", context);
-    BreakdownTable("Healing Received — by spell", player.ReceivedSpells, "healing", player.Key + "-received-spells", context);
-    writer.Write("</article>\n");
+    // Each column links only to the band that holds it; an empty group stays a plain number.
+    context.GroupLink(player.Key, Number(value), anchorSuffix);
+    writer.Write("</td>");
   }
 
-  private static void BreakdownTable(string title, IReadOnlyList<RaidBreakdownRow> rows, string unit, string anchor, RenderContext context)
+  /// <summary>The breakdowns no board row of this participant's could host, because they had no row in that lane.</summary>
+  private static List<(string Heading, string AnchorSuffix, string Unit, IReadOnlyList<RaidBreakdownRow> Rows)> LeftoverGroups(
+    RaidPlayerReport player, RenderContext context)
+  {
+    var leftovers = new List<(string Heading, string AnchorSuffix, string Unit, IReadOnlyList<RaidBreakdownRow> Rows)>();
+    foreach (var lane in new[] { RaidReportLane.Damage, RaidReportLane.Healing, RaidReportLane.Tanking })
+    {
+      if (context.HasBoardRow(player.Key, lane)) continue;
+      leftovers.AddRange(LaneGroups(lane, player).Where(group => group.Rows.Count > 0));
+    }
+
+    return leftovers;
+  }
+
+  // ---------------------------------------------------------------- shared table furniture
+
+  private static void OpenRow(string name, string? className, string? bandId, RenderContext context)
   {
     var writer = context.Writer;
-    writer.Write("<details id=\"");
-    context.Attribute(anchor);
-    writer.Write("\">\n<summary>");
-    context.Text(title);
-    writer.Write(" (");
-    writer.Write(Number(rows.Count));
-    writer.Write(")</summary>\n");
-
-    if (rows.Count == 0)
+    writer.Write("<tr class=\"row\" data-name=\"");
+    context.Attribute(name.ToLowerInvariant());
+    writer.Write("\" data-class=\"");
+    context.Attribute((className ?? string.Empty).ToLowerInvariant());
+    writer.Write('"');
+    if (bandId is not null)
     {
-      writer.Write("<p class=\"empty\">Nothing in this selection.</p>\n</details>\n");
+      writer.Write(" data-band=\"");
+      context.Attribute(bandId);
+      writer.Write('"');
+    }
+    writer.Write('>');
+  }
+
+  private static void Expander(string? bandId, RenderContext context)
+  {
+    if (bandId is null) return;
+    var writer = context.Writer;
+    writer.Write("<button type=\"button\" class=\"expander\" aria-expanded=\"false\" aria-controls=\"");
+    context.Attribute(bandId);
+    writer.Write("\" title=\"Show the numbers behind this row\"></button>");
+  }
+
+  private static void Header(RenderContext context, string text, string classes = "")
+  {
+    var writer = context.Writer;
+    writer.Write("<th scope=\"col\"");
+    if (classes.Length > 0)
+    {
+      writer.Write(" class=\"");
+      writer.Write(classes);
+      writer.Write('"');
+    }
+
+    writer.Write('>');
+    context.Text(text);
+    writer.Write("</th>");
+  }
+
+  private static void Fact(RenderContext context, string label, string value)
+  {
+    var writer = context.Writer;
+    writer.Write("<dt>");
+    context.Text(label);
+    writer.Write("</dt><dd>");
+    context.Text(value);
+    writer.Write("</dd>\n");
+  }
+
+  /*
+   * Per-pane filter controls, written `hidden` because they do nothing without the script: a search box that cannot search is
+   * worse than no search box. The class options come from the rows on this board, so the list offers only answers the report has.
+   */
+  private static void Tools(RenderContext context, bool classOptions)
+  {
+    var writer = context.Writer;
+    writer.Write("<div class=\"tools\" hidden><label>Find name <input type=\"search\" data-filter=\"name\"></label>");
+    if (classOptions)
+    {
+      var classes = context.ClassOptions;
+      if (classes.Count > 1)
+      {
+        writer.Write("<label>Class <select data-filter=\"class\"><option value=\"\">All classes</option>");
+        foreach (var name in classes)
+        {
+          writer.Write("<option value=\"");
+          context.Attribute(name.ToLowerInvariant());
+          writer.Write("\">");
+          context.Text(name);
+          writer.Write("</option>");
+        }
+
+        writer.Write("</select></label>");
+      }
+    }
+
+    writer.Write("<span class=\"count\" data-role=\"filter-count\" aria-live=\"polite\"></span></div>\n");
+  }
+
+  private static void PercentCell(RenderContext context, float percent, bool bar = false)
+  {
+    if (!float.IsFinite(percent))
+    {
+      Cell(context, 0, string.Empty);
       return;
     }
 
+    var display = percent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+    if (!bar)
+    {
+      Cell(context, (long)Math.Round((double)percent * 100), display);
+      return;
+    }
+
+    // A share drawn behind the number. The style attribute carries a clamped number and nothing else — no name, no log text.
+    var writer = context.Writer;
+    writer.Write("<td class=\"num pct\" data-sort=\"");
+    context.Attribute(((long)Math.Round((double)percent * 100)).ToString(CultureInfo.InvariantCulture));
+    writer.Write("\"><span class=\"bar\" style=\"width:");
+    writer.Write(Invariant(Math.Clamp(percent, 0f, 100f)));
+    writer.Write("%\"></span>");
+    context.Text(display);
+    writer.Write("</td>");
+  }
+
+  /// <summary>A numeric cell carries its exact value in `data-sort`: JavaScript's Number can round large totals.</summary>
+  private static void Cell(RenderContext context, long sortValue, string display)
+  {
+    var writer = context.Writer;
+    writer.Write("<td class=\"num\" data-sort=\"");
+    context.Attribute(sortValue.ToString(CultureInfo.InvariantCulture));
+    writer.Write("\">");
+    context.Text(display);
+    writer.Write("</td>");
+  }
+
+  private static void BreakdownTable(IReadOnlyList<RaidBreakdownRow> rows, string unit, RenderContext context)
+  {
+    if (rows.Count == 0)
+    {
+      context.Write("<p class=\"empty\">Nothing in this selection.</p>\n");
+      return;
+    }
+
+    var writer = context.Writer;
     writer.Write("<table class=\"compact\">\n<thead><tr><th scope=\"col\">Source</th>");
-    Header(context, unit, "num sort");
-    Header(context, "%", "num sort");
-    Header(context, "Hits", "num sort");
-    Header(context, "Max", "num sort");
+    Header(context, unit, "num");
+    Header(context, "%", "num");
+    Header(context, "Hits", "num");
+    Header(context, "Max", "num");
     writer.Write("</tr></thead>\n<tbody>\n");
 
     foreach (var row in rows) BreakdownRow(row, context, 0);
 
-    writer.Write("</tbody>\n</table>\n</details>\n");
+    writer.Write("</tbody>\n</table>\n");
   }
 
   private static void BreakdownRow(RaidBreakdownRow row, RenderContext context, int depth)
@@ -774,8 +1078,8 @@ internal static class RaidReportHtmlWriter
 
   private static string ClassWords(RaidPlayerReport player)
   {
-    if (player.ClassContexts.Count > 1) return string.Join(" / ", player.ClassContexts);
-    return player.ClassName ?? string.Empty;
+    if (player.ClassContexts.Count <= 1) return player.ClassName ?? string.Empty;
+    return string.Join(" / ", player.ClassContexts);
   }
 
   private static string SectionKey(RaidSummarySection section) => section.Lane switch
@@ -787,9 +1091,25 @@ internal static class RaidReportHtmlWriter
 
   private static string ClassAnchor(RaidSpellClassGroup group) => "spell-" + RaidReportId.SectionKey(group.ClassName);
 
-  private static string ClockRange(RaidReportData data) =>
-    Stamp(data.FromTime) + " → " + Stamp(data.ToTime);
+  /*
+   * A raid night's selection can be twenty thousand fight lives across hundreds of encounters, and this line is a summary, not
+   * the appendix: past a handful of names it says how many there were and points at the Fight Lives pane, which carries every one.
+   * An operator scanning the top of the file wants "what did I export", not a paragraph running off the screen.
+   */
+  private static string EncounterWords(IReadOnlyList<RaidReportFight> fights)
+  {
+    var names = fights.Select(fight => fight.Name).Distinct().ToList();
+    if (names.Count == 0) return "(none)";
+    if (names.Count <= NamedEncounters) return string.Join(", ", names);
 
+    return string.Join(", ", names.Take(NamedEncounters)) + " \u2026 ("
+           + Number(names.Count) + " different encounters, every one listed under Fight Lives)";
+  }
+
+  private static string ClockRange(RaidReportData data) =>
+    $"{Stamp(data.FromTime)} \u2192 {Stamp(data.ToTime)}";
+
+  /// <summary>Log-clock text for a report, culture-free. The log's own wall clock is the truth the reader can check.</summary>
   private static string Stamp(double seconds)
   {
     if (double.IsNaN(seconds) || double.IsInfinity(seconds)) return string.Empty;
@@ -817,14 +1137,70 @@ internal static class RaidReportHtmlWriter
   // ---------------------------------------------------------------- the one writer that touches text
 
   /*
-   * `Text` is for element content and `Attribute` for attribute values; both encode. There is deliberately no way to
-   * write a raw string through here — a report is opened by other people, and every character in it came from a log file.
+   * `Text` is for element content and `Attribute` for attribute values; both encode. There is deliberately no way to write a
+   * raw string through here — a report is opened by other people, and every character in it came from a log file.
+   *
+   * The context also answers the two questions this layout asks constantly: does a name have a breakdown at all (a link may not
+   * promise one that is not in the file), and which class words are worth offering as filter options.
    */
-  private sealed class RenderContext(TextWriter writer, IReadOnlySet<string> pageKeys, CancellationToken stop)
+  private sealed class RenderContext
   {
+    private readonly Dictionary<string, List<string>> _anchors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, RaidPlayerReport> _pages = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Key, RaidReportLane Lane), bool> _boardRows = new();
+    private readonly SortedSet<string> _classes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _styles = new(StringComparer.OrdinalIgnoreCase);
-    internal TextWriter Writer { get; } = writer;
-    internal CancellationToken Stop { get; } = stop;
+
+    internal RenderContext(TextWriter writer, RaidReportData data, CancellationToken stop)
+    {
+      Writer = writer;
+      Stop = stop;
+
+      foreach (var lane in new[] { RaidReportLane.Damage, RaidReportLane.Healing, RaidReportLane.Tanking })
+      {
+        foreach (var row in (lane == RaidReportLane.Damage ? data.Damage : lane == RaidReportLane.Healing ? data.Healing : data.Tanking).Rows)
+        {
+          if (row.PlayerKey is null) continue;
+          _boardRows[(row.PlayerKey, lane)] = true;
+          if (row.ClassName is { Length: > 0 } className) _classes.Add(className);
+        }
+      }
+
+      foreach (var page in data.Players)
+      {
+        _pages[page.Key] = page;
+        foreach (var className in page.ClassContexts)
+        {
+          if (className.Length > 0) _classes.Add(className);
+        }
+
+        /*
+         * Every non-empty breakdown this name has, in the order the panes host them. A link may only point at a band that is
+         * actually in the file, and a bare link (a matrix header, the Players index) wants the first one rather than an empty
+         * group four panes away.
+         */
+        var suffixes = new List<string>();
+        foreach (var lane in new[] { RaidReportLane.Damage, RaidReportLane.Healing, RaidReportLane.Tanking })
+        {
+          foreach (var group in LaneGroups(lane, page))
+          {
+            if (group.Rows.Count > 0) suffixes.Add(group.AnchorSuffix);
+          }
+        }
+
+        if (suffixes.Count > 0) _anchors[page.Key] = suffixes;
+      }
+    }
+
+    internal TextWriter Writer { get; }
+    internal CancellationToken Stop { get; }
+
+    /// <summary>Class words actually present in this report, for a filter that cannot offer an empty answer.</summary>
+    internal IReadOnlyList<string> ClassOptions => [.. _classes];
+
+    internal RaidPlayerReport? PageOf(string? key) => key is not null && _pages.TryGetValue(key, out var page) ? page : null;
+
+    internal bool HasBoardRow(string key, RaidReportLane lane) => _boardRows.ContainsKey((key, lane));
 
     internal int StyleOf(RaidReportSeries entry)
     {
@@ -834,18 +1210,40 @@ internal static class RaidReportHtmlWriter
     }
 
     /*
-     * The one door that links to a player page, and it asks whether the page exists before promising it. A summary row whose
-     * key had no page would otherwise print a link that goes nowhere in the same file — which is exactly the kind of defect
-     * nobody finds until a reader clicks it. Rows keep their text either way: a name without a link still reads.
+     * The one door that links to a participant. With no suffix it goes to that name's first breakdown; a suffix is honoured only
+     * when that group exists here, and otherwise falls back to the first one. A key with no page in this report writes plain
+     * text: a link that goes nowhere inside the file someone else opens is exactly the defect nobody finds until they click it.
      */
     internal void PlayerLink(string? key, string display, string suffix = "")
     {
-      if (key is null || !pageKeys.Contains(key))
+      // No page, or a page whose every breakdown was empty: either way there is nothing in this file to link to.
+      if (key is null || !_anchors.TryGetValue(key, out var suffixes))
       {
         Text(display);
         return;
       }
 
+      Anchor(key, suffix.Length > 0 && suffixes.Contains(suffix) ? suffix : suffixes[0], display);
+    }
+
+    /*
+     * A link into ONE named breakdown, and plain text when this report has no such band. The Healed column and the Players index
+     * use this: pointing a healer's "Healed 4,000" at their healing-done table because it was the only one in the file would
+     * answer a different question than the one the reader clicked.
+     */
+    internal void GroupLink(string? key, string display, string suffix)
+    {
+      if (key is null || !_anchors.TryGetValue(key, out var suffixes) || !suffixes.Contains(suffix))
+      {
+        Text(display);
+        return;
+      }
+
+      Anchor(key, suffix, display);
+    }
+
+    private void Anchor(string key, string suffix, string display)
+    {
       Writer.Write("<a href=\"#");
       Attribute(key + suffix);
       Writer.Write("\">");
@@ -867,111 +1265,290 @@ internal static class RaidReportHtmlWriter
   }
 
   /*
-   * Fixed code only. Nothing below ever receives a name, a spell or a title: the data is read out of the DOM by
-   * selectors, so a log line cannot reach a script position. Table sorting compares `data-sort` as BigInt when it is a
-   * plain integer, because damage totals are wider than JavaScript's exact double range.
+   * Fixed code only. Nothing below ever receives a name, a spell or a title: the data is read out of the DOM by selectors, so a
+   * log line cannot reach a script position. Table sorting compares `data-sort` as BigInt when it is a plain integer, because
+   * damage totals are wider than JavaScript's exact double range.
+   *
+   * Four jobs, each an enhancement of markup that already reads without it:
+   *   - one pane on screen, chosen by the rail or by any link whose target sits inside a pane;
+   *   - a board row opens (or closes) the band of breakdowns underneath it;
+   *   - sortable tables that move a row AND its band, so a sorted board never separates a number from its detail;
+   *   - per-pane name/class filters and the matrix's spell/actor boxes, which hide rows with `hidden`.
+   * Printing opens every disclosure first (a closed <details> is invisible to print and to find-in-page) and restores the
+   * operator's own view afterwards.
    */
   private const string Script = """
-    document.querySelectorAll('table.sortable thead th').forEach(function (header) {
-      header.addEventListener('click', function () {
-        var table = header.closest('table');
-        var body = table.tBodies[0];
-        var rows = Array.prototype.slice.call(body.rows);
-        var asc = header.getAttribute('data-asc') !== 'true';
-        table.querySelectorAll('thead th').forEach(function (other) { other.removeAttribute('data-asc'); });
-        header.setAttribute('data-asc', asc ? 'true' : 'false');
+    (function () {
+      'use strict';
+      var body = document.body;
+      body.classList.add('js');
 
-        function key(row) {
-          var cell = row.cells[header.cellIndex];
-          if (!cell) return '';
-          return cell.getAttribute('data-sort') || cell.textContent.trim();
+      function each(list, action) { Array.prototype.forEach.call(list, action); }
+
+      var panes = document.querySelectorAll('main > .pane');
+      var rail = document.querySelectorAll('.rail a');
+      var resetFilters = new Map();
+
+      function show(pane) {
+        each(panes, function (other) { other.hidden = other !== pane; });
+        each(rail, function (link) {
+          var on = link.getAttribute('href') === '#' + pane.id;
+          if (on) { link.setAttribute('aria-current', 'true'); } else { link.removeAttribute('aria-current'); }
+        });
+      }
+
+      function bandOf(row) {
+        var id = row.getAttribute('data-band');
+        return id ? document.getElementById(id) : null;
+      }
+
+      function openBand(row, open) {
+        var band = bandOf(row);
+        if (!band || band.hidden) return;
+        row.classList.toggle('expanded', open);
+        band.classList.toggle('open', open);
+        each(band.querySelectorAll('details'), function (detail) { detail.open = open; });
+        var button = row.querySelector('.expander');
+        if (button) button.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+
+      function reveal(target) {
+        if (!target) { show(panes[0]); return; }
+        var pane = target.closest('.pane');
+        show(pane || panes[0]);
+
+        var band = target.closest('tr.detail');
+        var owner = band && band.previousElementSibling;
+        if (owner && bandOf(owner) === band) {
+          // Following a link to a hidden row clears only that destination pane's filters.
+          if (owner.hidden && resetFilters.has(pane)) resetFilters.get(pane)();
+          openBand(owner, true);
         }
+        var detail = target.closest('details');
+        if (detail) detail.open = true;
+        target.scrollIntoView({ block: 'start' });
+      }
 
-        function compare(a, b) {
-          var left = key(a), right = key(b);
-          var numeric = /^-?[0-9]+$/.test(left) && /^-?[0-9]+$/.test(right);
-          var result;
-          if (numeric) {
-            var bl = BigInt(left), br = BigInt(right);
-            result = bl < br ? -1 : (bl > br ? 1 : 0);
-          } else {
-            result = String(left).localeCompare(String(right));
+      function fromHash() {
+        reveal(document.getElementById(location.hash.slice(1)));
+      }
+
+      // A link to the current fragment will not raise hashchange, even if its band was closed since the last visit.
+      document.addEventListener('click', function (event) {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        var link = event.target.closest('a[href^="#"]');
+        if (!link || link.hash !== location.hash) return;
+        event.preventDefault();
+        fromHash();
+      });
+      window.addEventListener('hashchange', fromHash);
+
+      each(document.querySelectorAll('tr.row[data-band]'), function (row) {
+        row.addEventListener('click', function (event) {
+          if (event.target.closest('a') || event.target.closest('table table')) return;
+          openBand(row, !row.classList.contains('expanded'));
+        });
+      });
+
+      // Sorting moves a row together with the band that belongs to it.
+      function groupsOf(tableBody) {
+        var out = [];
+        each(tableBody.rows, function (row) {
+          if (row.classList.contains('row')) out.push([row]);
+          else if (row.classList.contains('detail') && out.length) out[out.length - 1].push(row);
+        });
+        return out;
+      }
+
+      function sortKey(header, row) {
+        var cell = row.cells[header.cellIndex];
+        if (!cell) return '';
+        return cell.getAttribute('data-sort') || cell.textContent.trim();
+      }
+
+      each(document.querySelectorAll('table.sortable'), function (table) {
+        var tableBody = table.tBodies[0];
+        if (!tableBody) return;
+        var headers = table.tHead ? table.tHead.querySelectorAll('th.sort') : [];
+
+        each(headers, function (header) {
+          header.tabIndex = 0;
+          header.addEventListener('click', function () { sort(header); });
+          header.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') { event.preventDefault(); sort(header); }
+          });
+        });
+
+        function sort(header) {
+          var up = header.getAttribute('aria-sort') !== 'ascending';
+          each(headers, function (other) { other.setAttribute('aria-sort', 'none'); });
+          header.setAttribute('aria-sort', up ? 'ascending' : 'descending');
+
+          var order = groupsOf(tableBody);
+          order.forEach(function (group, index) { group.index = index; });
+
+          function compare(a, b) {
+            var left = sortKey(header, a[0]), right = sortKey(header, b[0]);
+            var result;
+            if (/^-?[0-9]+$/.test(left) && /^-?[0-9]+$/.test(right)) {
+              var bl = BigInt(left), br = BigInt(right);
+              result = bl < br ? -1 : (bl > br ? 1 : 0);
+            } else {
+              result = String(left).localeCompare(String(right));
+            }
+            if (result === 0) result = a.index - b.index;
+            return up ? result : -result;
           }
-          return asc ? result : -result;
+
+          order.sort(compare);
+          order.forEach(function (group) { group.forEach(function (row) { tableBody.appendChild(row); }); });
+        }
+      });
+
+      // Filter only the board's own rows; a spell matrix has its own search and no pane-wide filter.
+      each(panes, function (pane) {
+        var tools = pane.querySelector('.tools');
+        var table = pane.querySelector('table.board');
+        if (!tools || !table) return;
+        var search = tools.querySelector('[data-filter="name"]');
+        var klass = tools.querySelector('[data-filter="class"]');
+        var count = tools.querySelector('[data-role="filter-count"]');
+        tools.hidden = false;
+
+        function apply() {
+          var query = search.value.trim().toLowerCase();
+          var want = klass ? klass.value : '';
+          var shown = 0, total = 0;
+          each(table.tBodies[0].rows, function (row) {
+            if (!row.classList.contains('row')) return;
+            total++;
+            var name = row.getAttribute('data-name') || row.cells[0].textContent.trim().toLowerCase();
+            var keep = name.includes(query) && (!want || row.getAttribute('data-class') === want);
+            var band = bandOf(row);
+            if (band) {
+              if (!keep && !band.hidden) openBand(row, false);
+              band.hidden = !keep;
+            }
+            row.hidden = !keep;
+            if (keep) shown++;
+          });
+          count.textContent = (query || want) ? 'showing ' + shown + ' of ' + total : '';
         }
 
-        rows.sort(compare);
-        rows.forEach(function (row) { body.appendChild(row); });
-      });
-    });
-
-    function revealTarget() {
-      var target = document.getElementById(location.hash.slice(1));
-      if (target && target.tagName === 'DETAILS') target.open = true;
-    }
-    window.addEventListener('hashchange', revealTarget);
-    revealTarget();
-
-    document.querySelectorAll('.matrix-search').forEach(function (search) {
-      var table = search.nextElementSibling.querySelector('table');
-      var spells = search.querySelector('.spell-search');
-      var players = search.querySelector('.actor-search');
-      var fixedColumns = table.tHead.rows[0].cells.length - table.querySelectorAll('th.actor').length;
-      search.hidden = false;
-      spells.addEventListener('input', function () {
-        var query = spells.value.trim().toLocaleLowerCase();
-        Array.from(table.tBodies[0].rows).forEach(function (row) {
-          row.hidden = !row.cells[0].textContent.toLocaleLowerCase().includes(query);
+        search.addEventListener('input', apply);
+        if (klass) klass.addEventListener('change', apply);
+        resetFilters.set(pane, function () {
+          search.value = '';
+          if (klass) klass.value = '';
+          apply();
         });
       });
-      players.addEventListener('input', function () {
-        var query = players.value.trim().toLocaleLowerCase();
-        var rows = Array.from(table.tBodies[0].rows);
-        Array.from(table.tHead.rows[0].cells).slice(fixedColumns).forEach(function (cell) {
-          var hide = !cell.textContent.toLocaleLowerCase().includes(query);
-          cell.hidden = hide;
-          rows.forEach(function (row) { row.cells[cell.cellIndex].hidden = hide; });
+      fromHash();
+
+      each(document.querySelectorAll('.matrix-search'), function (search) {
+        var table = search.parentNode.querySelector('table');
+        var spells = search.querySelector('.spell-search');
+        var players = search.querySelector('.actor-search');
+        if (!table || !spells || !players) return;
+        var fixedColumns = table.tHead.rows[0].cells.length - table.querySelectorAll('th.actor').length;
+        search.hidden = false;
+        spells.addEventListener('input', function () {
+          var query = spells.value.trim().toLowerCase();
+          each(table.tBodies[0].rows, function (row) { row.hidden = !row.cells[0].textContent.toLowerCase().includes(query); });
+        });
+        players.addEventListener('input', function () {
+          var query = players.value.trim().toLowerCase();
+          var rows = Array.prototype.slice.call(table.tBodies[0].rows);
+          each(Array.prototype.slice.call(table.tHead.rows[0].cells).slice(fixedColumns), function (cell) {
+            var hide = !cell.textContent.toLowerCase().includes(query);
+            cell.hidden = hide;
+            rows.forEach(function (row) { row.cells[cell.cellIndex].hidden = hide; });
+          });
         });
       });
-    });
 
-    document.querySelectorAll('button.swatch').forEach(function (button) {
-      button.addEventListener('click', function () {
-        var figure = button.closest('figure');
-        var id = button.getAttribute('data-series');
-        var path = figure.querySelector('path.series[data-series="' + id + '"]');
-        if (!path) return;
-        var hidden = path.getAttribute('visibility') === 'hidden';
-        path.setAttribute('visibility', hidden ? 'visible' : 'hidden');
-        button.classList.toggle('off', !hidden);
+      each(document.querySelectorAll('button.swatch'), function (button) {
+        button.addEventListener('click', function () {
+          var figure = button.closest('figure');
+          var path = figure.querySelector('path.series[data-series="' + button.getAttribute('data-series') + '"]');
+          if (!path) return;
+          var hidden = path.getAttribute('visibility') === 'hidden';
+          path.setAttribute('visibility', hidden ? 'visible' : 'hidden');
+          button.classList.toggle('off', !hidden);
+        });
       });
-    });
+
+      // Print gets everything: closed disclosures are invisible to both the printer and the browser's find-in-page.
+      var beforePrint = null;
+      window.addEventListener('beforeprint', function () {
+        beforePrint = [];
+        each(document.querySelectorAll('details'), function (detail) { beforePrint.push(detail.open); detail.open = true; });
+      });
+      window.addEventListener('afterprint', function () {
+        if (!beforePrint) return;
+        var details = document.querySelectorAll('details');
+        for (var i = 0; i < details.length && i < beforePrint.length; i++) details[i].open = beforePrint[i];
+        beforePrint = null;
+      });
+    })();
     """;
 
   /* The report's own stylesheet: dark-on-white for print, sticky labels for wide boards, no external font. */
   private const string Styles = """
-    :root { color-scheme: light dark; --line: rgba(128,128,128,.35); --muted: #6a737d; }
-    body { margin: 1rem auto 4rem; max-width: 1080px; padding: 0 1rem; font: 14px/1.45 system-ui, sans-serif; }
-    h1 { margin: .2rem 0 0; font-size: 1.6rem; }
-    h2 { margin-top: 2.2rem; border-bottom: 1px solid var(--line); padding-bottom: .2rem; }
-    h3 { margin: 1.4rem 0 .4rem; }
-    .sub, .muted, figcaption, caption, .empty { color: var(--muted); }
-    caption { text-align: left; padding-bottom: .3rem; }
-    nav.toc ul { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; padding: 0; margin: .6rem 0 1rem; }
+    :root { color-scheme: light dark; --line: rgba(128,128,128,.35); --muted: #6a737d; --band: rgba(128,128,128,.09); }
+    body { margin: 0 auto; max-width: 1200px; padding: 0 1rem 4rem; font: 14px/1.45 system-ui, sans-serif; }
+    h1 { margin: .8rem 0 0; font-size: 1.5rem; }
+    h2 { margin: 1.2rem 0 .3rem; border-bottom: 1px solid var(--line); padding-bottom: .2rem; }
+    h4 { margin: .8rem 0 .2rem; font-size: .95rem; }
+    .sub, .muted, figcaption, .note, .empty, .count { color: var(--muted); }
+    .note { margin: .3rem 0 .5rem; }
+    header.report { padding-bottom: .4rem; }
+
+    nav.rail { position: sticky; top: 0; z-index: 3; background: Canvas; border-block: 1px solid var(--line); margin: .6rem 0 0; }
+    nav.rail ul { list-style: none; display: flex; flex-wrap: wrap; gap: .2rem .4rem; padding: .35rem 0; margin: 0; }
+    nav.rail a { display: inline-block; padding: .25rem .6rem; border-radius: 5px; text-decoration: none; white-space: nowrap; }
+    nav.rail a:hover { background: var(--band); }
+    nav.rail a[aria-current="true"] { background: var(--band); font-weight: 600; }
+    main > .pane { padding-top: .2rem; }
+
+    .tools:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin: .4rem 0; }
+    .tools label { color: var(--muted); }
+    .tools input, .tools select { font: inherit; padding: .15rem .3rem; }
+
+    table { border-collapse: collapse; width: 100%; margin: .3rem 0 1rem; font-variant-numeric: tabular-nums; }
+    th, td { border-bottom: 1px solid var(--line); padding: .22rem .4rem; text-align: left; vertical-align: top; }
+    thead th { position: sticky; top: 0; background: Canvas; white-space: nowrap; z-index: 2; }
+    body.js thead th.sort { cursor: pointer; }
+    body.js thead th.sort:hover { background: var(--band); }
+    thead th[aria-sort="ascending"]::after { content: " \25B2"; font-size: .7em; }
+    thead th[aria-sort="descending"]::after { content: " \25BC"; font-size: .7em; }
+    td.num, th.num { text-align: right; }
+    td.rank { color: var(--muted); text-align: right; }
+    td.pct { position: relative; }
+    td.pct .bar { position: absolute; inset: 2px auto 2px 2px; background: var(--band); z-index: -1; }
+    tr.row { cursor: default; }
+    body.js tr.row[data-band] { cursor: pointer; }
+    body:not(.js) button.expander { display: none; }
+    button.expander { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 .3rem 0 0; }
+    button.expander::before { content: "\25B8"; }
+    tr.row.expanded button.expander::before { content: "\25BE"; }
+    tr.detail > td { background: var(--band); padding: .1rem .6rem .4rem; }
+    body.js tr.detail:not(.open) { display: none; }
+    tr.group > td.name { font-weight: 600; }
+    .depth1 { padding-left: 1rem; } .depth2 { padding-left: 2rem; } .depth3 { padding-left: 3rem; }
+    .scroll { overflow: auto; max-height: 70vh; }
+    /* the rail sticks, so a jumped-to heading has to land below it */
+    .pane, .pane h2, details.charts { scroll-margin-top: 3.4rem; }
+
+    ul.toc { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; padding: 0; margin: .6rem 0 1rem; }
     dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: .2rem .8rem; margin: .4rem 0 1rem; }
     dl.facts dt { color: var(--muted); }
     dl.facts dd { margin: 0; }
-    table { border-collapse: collapse; width: 100%; margin: .3rem 0 1rem; font-variant-numeric: tabular-nums; }
-    th, td { border-bottom: 1px solid var(--line); padding: .22rem .4rem; text-align: left; vertical-align: top; }
-    thead th { position: sticky; top: 0; background: Canvas; cursor: pointer; white-space: nowrap; z-index: 2; }
-    td.num, th.num { text-align: right; }
-    td.rank { color: var(--muted); text-align: right; }
-    tr.group > td.name { font-weight: 600; }
-    .depth1 { padding-left: 1rem; } .depth2 { padding-left: 2rem; } .depth3 { padding-left: 3rem; }
-    .scroll { overflow: auto; max-height: 65vh; }
+
     .matrix-search { margin: .45rem 0; }
     table.matrix th[scope="row"] { position: sticky; left: 0; background: Canvas; white-space: nowrap; }
     td.blank { color: transparent; }
+
     figure.chart { margin: .8rem 0 1.2rem; }
     svg { width: 100%; height: auto; display: block; border: 1px solid var(--line); }
     line.grid { stroke: var(--line); stroke-width: 1; }
@@ -981,12 +1558,22 @@ internal static class RaidReportHtmlWriter
     button.swatch { border: 0; background: none; padding: 0; cursor: pointer; vertical-align: middle; }
     button.swatch span { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
     button.swatch.off + a, button.swatch.off ~ .muted { opacity: .4; }
+
     details { margin: .5rem 0; }
     summary { cursor: pointer; font-weight: 600; }
-    article.player { border-top: 2px solid var(--line); margin-top: 1.6rem; padding-top: .4rem; }
-    a.top { font-size: .85rem; }
+    details.charts, details.band { border-left: 3px solid var(--line); padding-left: .5rem; }
     footer { margin-top: 3rem; border-top: 1px solid var(--line); padding-top: .6rem; color: var(--muted); font-size: .85rem; }
-    @media print { thead th { position: static; } .scroll { max-height: none; overflow: visible; }
-      .matrix-search { display: none; } svg { break-inside: avoid; } }
+
+    @media print {
+      nav.rail, .tools, .matrix-search, button.expander, button.swatch { display: none !important; }
+      thead th { position: static; }
+      .scroll { max-height: none; overflow: visible; }
+      svg { break-inside: avoid; }
+      main > .pane[hidden] { display: block !important; }
+      body.js tr.detail:not(.open) { display: table-row !important; }
+      /* Last on purpose: a filtered-out row is the operator's answer, and printing does not undo it. */
+      tr[hidden], main > .pane tr.row[hidden] + tr.detail { display: none !important; }
+      table, tr { break-inside: auto; }
+    }
     """;
 }
