@@ -155,6 +155,31 @@ public sealed class RaidReportBuilderTest
     }
 
     /*
+     * The report's `%` column is the grid's `% Total`: this row's share of the lane total. `PlayerStats.Percent` is
+     * parent-relative and reads 100 for a top-level row, so using it made every name on the board look like the whole.
+     * Pinned against the board rather than a golden number, because the report may not re-implement the arithmetic.
+     */
+    [TestMethod]
+    public void Report_PercentIsTheShareOfTheLaneTotal()
+    {
+        var input = Scope(secondFightOnly: false);
+        var report = Report(input);
+        var board = Board(input, RaidReportLane.Damage) ?? throw new AssertFailedException("board produced nothing");
+
+        Assert.IsTrue(report.Damage.Rows.Count >= 2, "the fixture needs two names to disagree about their share");
+
+        foreach (var row in report.Damage.Rows)
+        {
+            var expected = board.StatsList.First(item => item.Name == row.Name);
+            Assert.AreEqual(expected.PercentOfRaid, row.PercentOfRaid, $"{row.Name} share of the lane total");
+        }
+
+        Assert.AreNotEqual(100f, report.Damage.Rows[1].PercentOfRaid, "a second name with less damage may not also hold everything");
+        Assert.IsTrue(Math.Abs(report.Damage.Rows.Sum(row => row.PercentOfRaid) - 100f) < 2f,
+            "the shares of a total add up to that total, within two-decimal rounding");
+    }
+
+    /*
      * The scope claim the whole feature rests on: exporting ONE fight life must not quote the other one. The fixture's
      * first pull is a training dummy and its second is a stone sentinel, so a leak is visible by name.
      */

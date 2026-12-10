@@ -150,10 +150,11 @@ internal sealed class RaidReportRow
   /// <summary>The same total over the raid's span (SDPS): a late joiner reads lower here than in <see cref="Rate"/>.</summary>
   internal long RaidRate { get; init; }
 
-  /// <summary>Share of this board's total — the grid's own % column.</summary>
-  internal float Percent { get; init; }
-
-  /// <summary>Share measured over the raid's own active span, which is a different denominator than <see cref="Percent"/>.</summary>
+  /*
+   * The board's own `% Total` column, and the only share a summary row may show. `PlayerStats.Percent` means "share of the
+   * row above me" and is still 100 for a top-level row that nobody re-parented, so two names with different totals both
+   * printed 100%. A summary row has nothing above it: its denominator is this lane's grand total.
+   */
   internal float PercentOfRaid { get; init; }
 
   internal uint Hits { get; init; }

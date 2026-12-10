@@ -206,7 +206,6 @@ internal static class RaidReportBuilder
           Seconds = player.TotalSeconds,
           Rate = player.Dps,
           RaidRate = player.Sdps,
-          Percent = player.Percent,
           PercentOfRaid = player.PercentOfRaid,
           Hits = player.Hits,
           Max = player.Max,

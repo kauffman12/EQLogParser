@@ -58,10 +58,10 @@ public sealed class RaidReportHtmlWriterTest
                 {
                     Rank = 1, Name = HostileName, ClassName = "Wizard", IsPlayer = true,
                     PlayerKey = RaidReportId.PlayerKey(HostileName), Total = 1234567890123L,
-                    Seconds = 60, Rate = 20576131502, RaidRate = 3429355250, Percent = 100f,
+                    Seconds = 60, Rate = 20576131502, RaidRate = 3429355250, PercentOfRaid = 100f,
                     Hits = 42, Max = 98765
                 },
-                new RaidReportRow { Rank = 2, Name = "A stone sentinel", Total = 10, Seconds = 5, Rate = 2, RaidRate = 1, Percent = 0f }
+                new RaidReportRow { Rank = 2, Name = "A stone sentinel", Total = 10, Seconds = 5, Rate = 2, RaidRate = 1, PercentOfRaid = 0f }
             ],
             Chart = withChart ? new RaidReportChart
             {
@@ -103,7 +103,7 @@ public sealed class RaidReportHtmlWriterTest
                 {
                     Rank = 1, Name = QuotedName, ClassName = "Cleric", IsPlayer = true,
                     PlayerKey = RaidReportId.PlayerKey(QuotedName), Total = 4000, Seconds = 30,
-                    Rate = 133, RaidRate = 11, Percent = 100f, Hits = 8, Max = 1500
+                    Rate = 133, RaidRate = 11, PercentOfRaid = 100f, Hits = 8, Max = 1500
                 }
             ],
             Chart = null,
@@ -122,7 +122,7 @@ public sealed class RaidReportHtmlWriterTest
                 {
                     Rank = 1, Name = QuotedName, ClassName = "Cleric", IsPlayer = true,
                     PlayerKey = RaidReportId.PlayerKey(QuotedName), Total = 900, Seconds = 30,
-                    Rate = 30, RaidRate = 2, Percent = 100f, Hits = 9, Max = 300,
+                    Rate = 30, RaidRate = 2, PercentOfRaid = 100f, Hits = 9, Max = 300,
                     ReceivedHealing = 4000
                 }
             ]
@@ -299,6 +299,21 @@ public sealed class RaidReportHtmlWriterTest
         Assert.IsTrue(html.Contains("class=\"num blank\" data-sort=\"0\"", StringComparison.Ordinal));
     }
 
+    /*
+     * A summary row has nothing above it, so its share is of the lane's grand total. `PlayerStats.Percent` is the
+     * parent-relative number the breakdown rows use and stays 100 on a top-level row that nobody re-parented, which put
+     * "100%" beside every name - including one holding 10 damage next to one holding 1.2 trillion.
+     */
+    [TestMethod]
+    public void Write_PercentColumnIsTheShareOfTheBoardTotal()
+    {
+        var html = Render(Sample());
+        var damage = html[html.IndexOf("id=\"damage\"", StringComparison.Ordinal)..html.IndexOf("id=\"healing\"", StringComparison.Ordinal)];
+
+        Assert.AreEqual(1, CountOccurrences(damage, ">100%<"), "only the name holding the whole total may claim it");
+        StringAssert.Contains(damage, ">0%<", "the 10-damage row prints its share of the board, not a parent-relative 100");
+    }
+
     [TestMethod]
     public void Write_EmptyLanesSaySoInsteadOfVanishing()
     {
@@ -364,7 +379,7 @@ public sealed class RaidReportHtmlWriterTest
             Damage = new RaidSummarySection
             {
                 Lane = RaidReportLane.Damage, Title = "Damage", TotalWord = "Damage", RateWord = "DPS", GrandTotal = 7,
-                Rows = [new RaidReportRow { Rank = 1, Name = "Nobody Here", PlayerKey = orphanKey, Total = 7, Seconds = 2, Rate = 3, RaidRate = 1, Percent = 100f }]
+                Rows = [new RaidReportRow { Rank = 1, Name = "Nobody Here", PlayerKey = orphanKey, Total = 7, Seconds = 2, Rate = 3, RaidRate = 1, PercentOfRaid = 100f }]
             },
             Healing = new RaidSummarySection
             {

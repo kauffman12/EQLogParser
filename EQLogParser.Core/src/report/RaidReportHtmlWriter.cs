@@ -194,6 +194,7 @@ internal static class RaidReportHtmlWriter
     writer.Write(Number(section.GrandTotal));
     writer.Write(". ");
     context.Text(RateExplanation(section.Lane));
+    writer.Write(" Percent is this row's share of that total.");
     writer.Write("</caption>\n<thead><tr>");
 
     Header(context, "#", "rank");
@@ -228,7 +229,7 @@ internal static class RaidReportHtmlWriter
       Cell(context, row.Total, Number(row.Total));
       Cell(context, row.Rate, Number(row.Rate));
       if (section.Lane != RaidReportLane.Tanking) Cell(context, row.RaidRate, Number(row.RaidRate));
-      PercentCell(context, row.Percent);
+      PercentCell(context, row.PercentOfRaid);
       if (section.Lane == RaidReportLane.Tanking)
       {
         var healed = row.ReceivedHealing ?? 0;
