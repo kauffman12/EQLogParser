@@ -46,15 +46,7 @@ internal static class RaidReportHtmlWriter
   private const double PlotTop = 14;
   private const double PlotBottom = 34;
 
-  /// <summary>Line colours, repeated if a lane ever has more series than swatches.</summary>
-  private static readonly string[] Palette =
-  [
-    "#4ea3ff", "#ffb454", "#7fd88f", "#f47b9c", "#b48cff",
-    "#5fdcd2", "#ffd166", "#ff8a5c", "#9ecbff", "#c2e59c"
-  ];
-
-  /// <summary>The lane total is not a person, so it gets its own colour and weight rather than a palette slot.</summary>
-  private const string AggregateColour = "#9aa5b5";
+  private const int ChartSwatches = 10;
 
   /*
    * Points per drawn series. A whole raid night is thousands of seconds; past this the browser is handed path coordinates
@@ -70,8 +62,7 @@ internal static class RaidReportHtmlWriter
     stop.ThrowIfCancellationRequested();
 
     var context = new RenderContext(writer, data, stop);
-
-    context.Write("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n");
+    context.Write("<!DOCTYPE html>\n<html lang=\"en\" data-theme=\"light\">\n<head>\n");
     context.Write("<meta charset=\"utf-8\">\n");
     context.Write("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
     context.Write("<meta name=\"generator\" content=\"EQLogParser raid report\">\n");
@@ -79,7 +70,7 @@ internal static class RaidReportHtmlWriter
     context.Text(data.Title);
     context.Write(" — EQLogParser Raid Report</title>\n");
     context.Write("<style>\n");
-    context.Write(Styles);
+    context.Write(RaidReportStyle.Css);
     context.Write("\n</style>\n</head>\n<body>\n");
 
     ReportHeader(data, context);
@@ -106,17 +97,21 @@ internal static class RaidReportHtmlWriter
   private static void ReportHeader(RaidReportData data, RenderContext context)
   {
     var writer = context.Writer;
-    writer.Write("<header class=\"report\">\n<h1>");
+    writer.Write("<header class=\"report\">\n<div class=\"report-top\">\n<p class=\"brand\">EQLogParser <span>Raid Report</span></p>\n"
+      + "<div class=\"theme-picker\" role=\"group\" aria-label=\"Report theme\" hidden>\n"
+      + "<button type=\"button\" data-set-theme=\"light\" aria-pressed=\"true\">Light</button>\n"
+      + "<button type=\"button\" data-set-theme=\"dark\" aria-pressed=\"false\">Dark</button>\n"
+      + "</div>\n</div>\n<h1>");
     context.Text(data.Title);
-    writer.Write("</h1>\n<p class=\"sub\">");
+    writer.Write("</h1>\n<ul class=\"report-meta\">\n<li>");
 
     writer.Write(Number(data.FightCount));
     writer.Write(data.FightCount == 1 ? " fight life" : " fight lives");
-    writer.Write(" · ");
+    writer.Write("</li>\n<li>");
     context.Text(ClockRange(data));
-    writer.Write(" · fought ");
+    writer.Write("</li>\n<li class=\"combat-time\">");
     writer.Write(Duration(data.CombatSeconds));
-    writer.Write("</p>\n");
+    writer.Write(" in combat</li>\n</ul>\n");
 
     /*
      * The filter words are the accounting decisions behind every number in the file, so they sit where a reader cannot miss
@@ -486,14 +481,14 @@ internal static class RaidReportHtmlWriter
       context.Stop.ThrowIfCancellationRequested();
       var points = Reduce(entry.Points, from, to);
 
-      writer.Write("<path class=\"series\" data-series=\"");
+      writer.Write(chart.Aggregate ? "<path class=\"series aggregate\" data-series=\"" : "<path class=\"series\" data-series=\"");
       context.Attribute(index.ToString(CultureInfo.InvariantCulture));
       writer.Write("\" fill=\"none\" stroke=\"");
-      writer.Write(chart.Aggregate ? AggregateColour : Palette[context.StyleOf(entry) % Palette.Length]);
+      var style = chart.Aggregate ? 0 : context.StyleOf(entry);
+      writer.Write(ChartColour(chart.Aggregate, style));
       writer.Write('"');
-      if (!chart.Aggregate && context.StyleOf(entry) >= Palette.Length)
-        writer.Write(context.StyleOf(entry) < Palette.Length * 2 ? " stroke-dasharray=\"5 2\"" : " stroke-dasharray=\"2 2\"");
-      if (chart.Aggregate) writer.Write(" stroke-width=\"2.6\"");
+      if (!chart.Aggregate && style >= ChartSwatches)
+        writer.Write(style < ChartSwatches * 2 ? " stroke-dasharray=\"5 2\"" : " stroke-dasharray=\"2 2\"");
       writer.Write(" stroke-linecap=\"round\" d=\"");
       context.Attribute(Line(points, from, to, maxValue, plotWidth, plotHeight, ReferenceEquals(points, entry.Points)));
       writer.Write("\">\n<title>");
@@ -510,7 +505,7 @@ internal static class RaidReportHtmlWriter
       writer.Write("<li><button type=\"button\" class=\"swatch\" data-series=\"");
       context.Attribute(index.ToString(CultureInfo.InvariantCulture));
       writer.Write("\" aria-label=\"Toggle this line\"><span style=\"background:");
-      writer.Write(chart.Aggregate ? AggregateColour : Palette[context.StyleOf(entry) % Palette.Length]);
+      writer.Write(ChartColour(chart.Aggregate, chart.Aggregate ? 0 : context.StyleOf(entry)));
       writer.Write("\"></span></button> ");
 
       context.PlayerLink(entry.PlayerKey, entry.Name);
@@ -521,6 +516,9 @@ internal static class RaidReportHtmlWriter
 
     writer.Write("</ul>\n</figure>\n");
   }
+
+  private static string ChartColour(bool aggregate, int style) => aggregate ? "var(--chart-raid)"
+    : $"var(--chart-{(style % ChartSwatches + 1).ToString(CultureInfo.InvariantCulture)})";
 
   /// <summary>One `d` attribute: a subpath per continuous run, broken where this lane has no samples for a while.</summary>
   private static string Line(IReadOnlyList<RaidReportPoint> points, double from, double to, long maxValue,
@@ -1289,6 +1287,16 @@ internal static class RaidReportHtmlWriter
       var rail = document.querySelectorAll('.rail a');
       var resetFilters = new Map();
 
+      var themePicker = document.querySelector('.theme-picker');
+      var themeButtons = themePicker.querySelectorAll('button[data-set-theme]');
+      each(themeButtons, function (button) {
+        button.addEventListener('click', function () {
+          document.documentElement.dataset.theme = button.dataset.setTheme;
+          each(themeButtons, function (option) { option.setAttribute('aria-pressed', String(option === button)); });
+        });
+      });
+      themePicker.hidden = false;
+
       function show(pane) {
         each(panes, function (other) { other.hidden = other !== pane; });
         each(rail, function (link) {
@@ -1491,89 +1499,5 @@ internal static class RaidReportHtmlWriter
         beforePrint = null;
       });
     })();
-    """;
-
-  /* The report's own stylesheet: dark-on-white for print, sticky labels for wide boards, no external font. */
-  private const string Styles = """
-    :root { color-scheme: light dark; --line: rgba(128,128,128,.35); --muted: #6a737d; --band: rgba(128,128,128,.09); }
-    body { margin: 0 auto; max-width: 1200px; padding: 0 1rem 4rem; font: 14px/1.45 system-ui, sans-serif; }
-    h1 { margin: .8rem 0 0; font-size: 1.5rem; }
-    h2 { margin: 1.2rem 0 .3rem; border-bottom: 1px solid var(--line); padding-bottom: .2rem; }
-    h4 { margin: .8rem 0 .2rem; font-size: .95rem; }
-    .sub, .muted, figcaption, .note, .empty, .count { color: var(--muted); }
-    .note { margin: .3rem 0 .5rem; }
-    header.report { padding-bottom: .4rem; }
-
-    nav.rail { position: sticky; top: 0; z-index: 3; background: Canvas; border-block: 1px solid var(--line); margin: .6rem 0 0; }
-    nav.rail ul { list-style: none; display: flex; flex-wrap: wrap; gap: .2rem .4rem; padding: .35rem 0; margin: 0; }
-    nav.rail a { display: inline-block; padding: .25rem .6rem; border-radius: 5px; text-decoration: none; white-space: nowrap; }
-    nav.rail a:hover { background: var(--band); }
-    nav.rail a[aria-current="true"] { background: var(--band); font-weight: 600; }
-    main > .pane { padding-top: .2rem; }
-
-    .tools:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin: .4rem 0; }
-    .tools label { color: var(--muted); }
-    .tools input, .tools select { font: inherit; padding: .15rem .3rem; }
-
-    table { border-collapse: collapse; width: 100%; margin: .3rem 0 1rem; font-variant-numeric: tabular-nums; }
-    th, td { border-bottom: 1px solid var(--line); padding: .22rem .4rem; text-align: left; vertical-align: top; }
-    thead th { position: sticky; top: 0; background: Canvas; white-space: nowrap; z-index: 2; }
-    body.js thead th.sort { cursor: pointer; }
-    body.js thead th.sort:hover { background: var(--band); }
-    thead th[aria-sort="ascending"]::after { content: " \25B2"; font-size: .7em; }
-    thead th[aria-sort="descending"]::after { content: " \25BC"; font-size: .7em; }
-    td.num, th.num { text-align: right; }
-    td.rank { color: var(--muted); text-align: right; }
-    td.pct { position: relative; }
-    td.pct .bar { position: absolute; inset: 2px auto 2px 2px; background: var(--band); z-index: -1; }
-    tr.row { cursor: default; }
-    body.js tr.row[data-band] { cursor: pointer; }
-    body:not(.js) button.expander { display: none; }
-    button.expander { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 .3rem 0 0; }
-    button.expander::before { content: "\25B8"; }
-    tr.row.expanded button.expander::before { content: "\25BE"; }
-    tr.detail > td { background: var(--band); padding: .1rem .6rem .4rem; }
-    body.js tr.detail:not(.open) { display: none; }
-    tr.group > td.name { font-weight: 600; }
-    .depth1 { padding-left: 1rem; } .depth2 { padding-left: 2rem; } .depth3 { padding-left: 3rem; }
-    .scroll { overflow: auto; max-height: 70vh; }
-    /* the rail sticks, so a jumped-to heading has to land below it */
-    .pane, .pane h2, details.charts { scroll-margin-top: 3.4rem; }
-
-    ul.toc { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; padding: 0; margin: .6rem 0 1rem; }
-    dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: .2rem .8rem; margin: .4rem 0 1rem; }
-    dl.facts dt { color: var(--muted); }
-    dl.facts dd { margin: 0; }
-
-    .matrix-search { margin: .45rem 0; }
-    table.matrix th[scope="row"] { position: sticky; left: 0; background: Canvas; white-space: nowrap; }
-    td.blank { color: transparent; }
-
-    figure.chart { margin: .8rem 0 1.2rem; }
-    svg { width: 100%; height: auto; display: block; border: 1px solid var(--line); }
-    line.grid { stroke: var(--line); stroke-width: 1; }
-    text.axis { font-size: 9px; fill: var(--muted); }
-    path.series { stroke-width: 1.4; }
-    ul.legend { list-style: none; display: flex; flex-wrap: wrap; gap: .2rem 1rem; padding: 0; margin: .4rem 0 0; }
-    button.swatch { border: 0; background: none; padding: 0; cursor: pointer; vertical-align: middle; }
-    button.swatch span { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
-    button.swatch.off + a, button.swatch.off ~ .muted { opacity: .4; }
-
-    details { margin: .5rem 0; }
-    summary { cursor: pointer; font-weight: 600; }
-    details.charts, details.band { border-left: 3px solid var(--line); padding-left: .5rem; }
-    footer { margin-top: 3rem; border-top: 1px solid var(--line); padding-top: .6rem; color: var(--muted); font-size: .85rem; }
-
-    @media print {
-      nav.rail, .tools, .matrix-search, button.expander, button.swatch { display: none !important; }
-      thead th { position: static; }
-      .scroll { max-height: none; overflow: visible; }
-      svg { break-inside: avoid; }
-      main > .pane[hidden] { display: block !important; }
-      body.js tr.detail:not(.open) { display: table-row !important; }
-      /* Last on purpose: a filtered-out row is the operator's answer, and printing does not undo it. */
-      tr[hidden], main > .pane tr.row[hidden] + tr.detail { display: none !important; }
-      table, tr { break-inside: auto; }
-    }
     """;
 }

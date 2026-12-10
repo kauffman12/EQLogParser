@@ -20009,6 +20009,10 @@ column, charts under it — and a row's numbers sit in a band directly beneath i
 user text, and ships inline CSS, SVG and fixed script. No panes, dependencies or network are needed; nothing reaches for a
 font, a CDN or analytics. The existing Summary Tables as HTML and the Excel raw-row contract are unchanged.
 
+**Reports open in Light**, regardless of the app theme and without needing script. The reader can switch to Dark for the
+open page without changing the file or the app setting. Both palettes use the app's accents and share the same stylesheet;
+chart paths and swatches use the same colour roles. Dark applies only on screen, so print always uses the light palette.
+
 **The board is the workspace and its band is the drill-in.** A lane owns one band per row (`LaneGroups`), holding exactly the
 breakdowns that lane can explain — Damage dealt for Damage; by-spell and by-target for Healing; damage taken plus healing
 received by healer and by spell for Tanking — so a name's numbers appear once, under the number that raised the question.

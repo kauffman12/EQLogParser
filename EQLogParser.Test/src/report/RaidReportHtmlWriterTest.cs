@@ -243,6 +243,16 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     [TestMethod]
+    public void Write_DefaultsToLightBeforeAnyScriptRuns()
+    {
+        var html = Render(Sample());
+        StringAssert.Contains(html, "<html lang=\"en\" data-theme=\"light\">");
+        StringAssert.Contains(html, "data-set-theme=\"light\" aria-pressed=\"true\"");
+        StringAssert.Contains(html, "data-set-theme=\"dark\" aria-pressed=\"false\"");
+        StringAssert.Contains(html, "aria-label=\"Report theme\" hidden");
+    }
+
+    [TestMethod]
     public void Write_EveryLinkLandsSomewhereInTheFile()
     {
         var html = Render(Sample());
@@ -277,6 +287,9 @@ public sealed class RaidReportHtmlWriterTest
         var svg = XDocument.Parse(charts[0]);
         var paths = svg.Descendants().Where(node => node.Name.LocalName == "path").ToList();
         Assert.AreEqual(1, paths.Count);
+        var stroke = paths[0].Attribute("stroke")?.Value;
+        Assert.AreEqual("var(--chart-1)", stroke);
+        StringAssert.Contains(html, $"<span style=\"background:{stroke}\"");
 
         // Two clusters three minutes apart: two subpaths, not one diagonal invented across the quiet.
         var d = paths[0].Attribute("d")!.Value;
