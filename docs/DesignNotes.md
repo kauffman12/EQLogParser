@@ -20018,10 +20018,33 @@ breakdowns that lane can explain — Damage dealt for Damage; by-spell and by-ta
 received by healer and by spell for Tanking — so a name's numbers appear once, under the number that raised the question.
 The band is a `tr.detail` **inside the board's own tbody**, immediately after its owning row so the two move together
 through a sort. The Players pane uses the same owner and expander for groups no board row can host. Breakdown tables are
-not themselves sortable: their row order puts spells under their groups and contributors. A link opens its band even if the
-fragment did not change; if the target is filtered out, only the destination pane's filters are cleared. A board filter walks
-only its own table body; a spell matrix searches only the table in its own container. Collapsed bands hide by class, while
-`hidden` belongs to filtered rows. Print opens all disclosures, then restores their state, without undoing any filter.
+not themselves sortable: their row order puts spells under their groups and contributors. A labelled Details button opens the
+band in place; the adjacent name is plain text. Charts open below the lane's headline total and above the filters, so the
+first thing read is the number and the first thing offered is the action; labelled legend toggles say whether a series is shown.
+Without a fragment, Damage is the active pane (including when Back returns to the opening URL). A rail link selects its pane
+without opening a disclosure. A breakdown link opens its exact band even if the fragment did not change, whether the reader
+clicks its word or arrow. If the target is filtered out, only the destination pane's filters are cleared. In a spell matrix, the
+`Numbers` link never activates its header's sort, and the actor filter reads the actor's name, not the link label. Name/class
+filters walk only the board; matrix searches stay in their matrix. The markup tests do not execute the browser controls.
+Collapsed bands hide by class; `hidden` belongs to filtered rows. Sorting takes the row body **out of the
+document**, re-orders it and re-attaches once: appended to an attached `tbody` a 12,807-row Fight List cost 2.8 s, detached 6 ms.
+Print opens every disclosure — a closed one prints only its summary line, so paper must not depend on what the reader left
+collapsed — and afterprint restores their state without undoing a filter.
+
+**Words carry meaning; marks only decorate.** An action's label is text inside the link (`Breakdown`, `Healers`, `Numbers`), never
+a lone icon whose words hide in `title` and `aria-label` — a reader scanning a column cannot see an attribute, and a bare mark beside
+a number reads as part of the measurement. **An empty answer gets no action**: a control on a zero teaches people to distrust the
+controls. Cross-pane actions name the board they land on in their accessible name and appear only when that exact table is in the
+file, so a mob standing in a landings column silently offers nothing and a forwarded file carries no dead link. A column definition
+rides as a native tooltip on a dotted header word: an inline `<details>` in a `<th>` costs a second line box (measured 52 px against
+32 px plain), which drops the sort arrow under the word and lets any number of them open on top of each other. Inline `<symbol>`
+marks echo the app's meteor, heart and shield for breakdowns and calculator for Spell Counts. They use `currentColor` in both
+palettes; state markers are CSS content written as escapes.
+**No icon font, no CDN, no emoji**: an emoji ignores every colour in the stylesheet and turns a data page into a sticker sheet.
+Every mark is `aria-hidden` with its word beside it, print hides marks and keeps words, and `Write_NothingDrawsAnEmoji` refuses the
+emoji ranges in both stylesheet and markup. A rail counts its own kind and says so in the right number — `1 life`, `2 rows`,
+`1 class group`.
+
 Summary headers use the desktop vocabulary: **DPS/HPS** over the row's **Sec** (including pauses), **SDPS/SHPS** over raid
 seconds, and **% Total** from `PercentOfRaid`. The builder's `Percent` is parent-relative and reads 100 on an unreparented
 top-level row. `RaidReportHtmlWriterTest` pins the exported headers and their values; `RaidReportBuilderTest` checks the
@@ -20056,7 +20079,9 @@ its row aborts the report. Alongside it the lane draws one **aggregate line over
 the same groups (a `RecordGroupCollection` carries its own cursor) and its own agreement check: that line must equal the lane's
 headline, and it has no person to link. Display reduction keeps at most 600 samples per series: bucket edges and extrema
 carry their original run, so dropping a run's first point never joins it to another pull or invents a gap within a continuous
-run. Short runs may be omitted, and a single retained sample is drawn as a dot. None of this changes a table value.
+run. Short runs may be omitted, and a single retained sample is drawn as a dot. The clock axis prints four full timestamps.
+The first and last anchor **inward** to avoid clipping, and the middle labels leave room for both ends. None of this changes
+a table value.
 Empty lanes still have a section, but no chart. `RaidReportBuilderTest` pins timed-pet credit and the tied cutoff;
 `RaidReportHtmlWriterTest` pins SVG run breaks and the point budget, safe text, local links and exact numeric sort keys.
 

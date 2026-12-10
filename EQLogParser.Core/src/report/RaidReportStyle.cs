@@ -39,6 +39,10 @@ internal static class RaidReportStyle
     h4 { margin: .75rem 0 .35rem; font-size: .95rem; }
     .muted, figcaption, .note, .empty, .count { color: var(--muted); }
     .note { max-width: 100ch; margin: .3rem 0 .65rem; }
+    .total { color: var(--ink); font-weight: 650; margin: .35rem 0; }
+    .help-block { color: var(--muted); }
+    .help-block > summary { color: var(--link); display: inline-block; }
+    .help-block p { margin: .4rem 0; }
     header.report, nav.rail, main > .pane { background: var(--surface); border: 1px solid var(--line); border-radius: .65rem; }
     header.report { margin-top: 1rem; border-top: 3px solid var(--accent); padding: .9rem clamp(.75rem, 2vw, 1.4rem); }
     header.report > .muted { margin: .65rem 0 0; }
@@ -82,7 +86,16 @@ internal static class RaidReportStyle
     tbody > tr.row:where(:nth-child(even of tr.row)) { background: var(--alt-row); }
     tbody > tr.row.expanded { background: var(--selected); }
     body.js thead th.sort { cursor: pointer; }
-    body.js thead th.sort:hover, body.js tr.row[data-band]:hover { background: var(--selected); }
+    body.js thead th.sort:hover { background: var(--selected); }
+    body.js thead th.sort:not([aria-sort])::after, body.js thead th.sort[aria-sort="none"]::after {
+      content: " \2195"; color: var(--muted); font-size: .8em;
+    }
+    /*
+     * A dotted header word means the browser holds its definition in a tooltip. Marking the cell (not a nested element) keeps the
+     * header's text plain, and the sort arrow is reset so it does not wear the underline too.
+     */
+    thead th.has-help { text-decoration: underline dotted var(--muted); text-decoration-skip-ink: none; text-underline-offset: .22em; }
+    thead th.has-help::after { text-decoration: none; }
     thead th.sort:focus-visible { outline-offset: -2px; }
     thead th[aria-sort="ascending"]::after { content: " \25B2"; font-size: .7em; color: var(--link); }
     thead th[aria-sort="descending"]::after { content: " \25BC"; font-size: .7em; color: var(--link); }
@@ -91,13 +104,18 @@ internal static class RaidReportStyle
     td.pct { position: relative; isolation: isolate; }
     td.pct .bar { position: absolute; inset: 3px auto 3px 2px; max-width: calc(100% - 4px);
       border-radius: .22rem; background: var(--share); z-index: -1; }
-    body.js tr.row[data-band] { cursor: pointer; }
     body:not(.js) button.expander { display: none; }
-    button.expander { border: 0; background: none; color: var(--link); cursor: pointer; padding: 0 .3rem 0 0; }
-    button.expander::before { content: "\25B8"; }
-    tr.row.expanded button.expander::before { content: "\25BE"; }
+    button.expander, .group-action { border: 1px solid var(--line); border-radius: .3rem; background: var(--surface);
+      color: var(--link); cursor: pointer; padding: .14rem .38rem; font: inherit; text-decoration: none; }
+    button.expander:hover, .group-action:hover { background: var(--selected); }
+    .expander-icon::before { content: "\25B8"; }
+    tr.row.expanded .expander-icon::before { content: "\25BE"; }
+    .group-action { display: inline-block; line-height: 1; }
+    .to-band::after { content: "\2197"; margin-inline-start: .22rem; }
+    table.matrix th .group-action { font-size: .78em; padding: .04rem .24rem; margin-inline-start: .3rem; }
     tr.detail > td { background: var(--alt-row); box-shadow: inset 3px 0 var(--accent); padding: .1rem .75rem .55rem; }
     body.js tr.detail:not(.open) { display: none; }
+    body.js tr.detail > td > details > summary { display: none; }
     table.compact thead th { position: static; }
     tr.group > td.name { font-weight: 600; }
     .depth1 { padding-left: 1rem; } .depth2 { padding-left: 2rem; } .depth3 { padding-left: 3rem; }
@@ -110,26 +128,41 @@ internal static class RaidReportStyle
 
     details { margin: .5rem 0; }
     summary { cursor: pointer; font-weight: 650; }
-    details.charts, details.band { margin-top: .75rem; border: 1px solid var(--line); border-radius: .4rem; padding: .5rem .65rem; }
+    /* A band's summary is the handle, so it is drawn like one: a full-width bar with room to hit and an answer to hovering it. */
+    details.band { margin-top: .75rem; border: 1px solid var(--line); border-radius: .4rem; padding: .35rem .5rem .55rem; }
+    details.band > summary { padding: .28rem .4rem; border-radius: .3rem; }
+    details.band > summary:hover { background: var(--selected); }
+    details.charts { margin-top: .6rem; border: 0; padding: 0; }
+    details.charts[open] { border: 1px solid var(--line); border-radius: .4rem; padding: .5rem .65rem; }
     details.charts > summary, details.band > summary { color: var(--link); }
     figure.chart { margin: .65rem 0 1rem; }
     figcaption { margin-bottom: .35rem; }
-    svg { width: 100%; height: auto; display: block; background: var(--surface); outline: 1px solid var(--line); border-radius: .35rem; }
+    figure.chart svg { width: 100%; height: auto; display: block; background: var(--surface); outline: 1px solid var(--line); border-radius: .35rem; }
+    /* Both palettes recolour the inline SVG marks through currentColor. */
+    .icon-defs { display: none; }
+    .icon { width: .85em; height: .85em; fill: currentColor; vertical-align: -.02em; margin-inline-end: .3rem; }
     line.grid { stroke: var(--line); stroke-width: 1; }
     text.axis { font-size: 9px; fill: var(--muted); }
     path.series { stroke-width: 1.4; }
     path.series.aggregate { stroke-width: 2.2; }
     ul.legend { list-style: none; display: flex; flex-wrap: wrap; gap: .2rem 1rem; padding: 0; margin: .45rem 0 0; }
-    button.swatch { border: 0; background: none; padding: 0; cursor: pointer; vertical-align: middle; }
+    button.swatch { border: 1px solid var(--line); border-radius: .3rem; color: var(--ink); background: var(--surface);
+      padding: .2rem .4rem; cursor: pointer; font: inherit; vertical-align: middle; }
     button.swatch span { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
-    button.swatch.off + a, button.swatch.off ~ .muted { opacity: .5; }
+    button.swatch.off { opacity: .55; text-decoration: line-through; }
+    body:not(.js) button.swatch { pointer-events: none; }
+    .charts > summary { display: inline-block; border: 1px solid var(--control-line); border-radius: .3rem; padding: .3rem .6rem; }
+    .charts > summary::after { content: " \25BE"; }
+    .charts[open] > summary::after { content: " \25B4"; }
     footer { margin: 1rem 0 0; padding: .65rem .15rem; color: var(--muted); font-size: .85rem; }
 
     @media print {
       html { background: #fff; }
       body { padding: 0; }
       header.report, main > .pane { border: 0; margin: 0; padding: .45rem 0; }
-      .theme-picker, nav.rail, .tools, .matrix-search, button.expander, button.swatch { display: none !important; }
+      /* Ink carries words, not pictures: every icon here has the same word printed beside it. */
+      .theme-picker, nav.rail, .tools, .matrix-search, button.expander, .group-action, .icon { display: none !important; }
+      button.swatch { border: 0; padding: 0; }
       thead th, table.matrix th[scope="row"] { position: static; }
       .scroll { max-height: none; overflow: visible; }
       svg { break-inside: avoid; }

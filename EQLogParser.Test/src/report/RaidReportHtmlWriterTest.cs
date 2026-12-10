@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 #nullable enable annotations
@@ -283,7 +284,7 @@ public sealed class RaidReportHtmlWriterTest
         Assert.AreEqual(1, paths.Count);
         var stroke = paths[0].Attribute("stroke")?.Value;
         Assert.AreEqual("var(--chart-1)", stroke);
-        StringAssert.Contains(html, $"<span style=\"background:{stroke}\"");
+        StringAssert.Contains(html, $"style=\"background:{stroke}\"");
 
         // Two clusters three minutes apart: two subpaths, not one diagonal invented across the quiet.
         var d = paths[0].Attribute("d")!.Value;
@@ -323,6 +324,26 @@ public sealed class RaidReportHtmlWriterTest
         var commands = svg.Descendants().Single(node => node.Name.LocalName == "path").Attribute("d")!.Value;
         Assert.AreEqual(600, commands.Count(c => c is 'M' or 'L'));
         StringAssert.Contains(commands, "L628 ", "the exact axis endpoint must survive thinning");
+    }
+
+    [TestMethod]
+    public void Write_ClockLabelsLeaveRoomForTheFullEndpoints()
+    {
+        var svg = SvgElements(Render(Sample())).Single();
+
+        // A clock label carries a colon between the hours and minutes; the rate scale never does.
+        var ticks = Regex.Matches(svg,
+                "<text class=\"axis\" x=\"(?<x>[\\d.]+)\" y=\"[\\d.]+\" text-anchor=\"(?<anchor>[a-z]+)\">(?<label>[^<]*)</text>")
+            .Where(match => match.Groups["label"].Value.Contains(':', StringComparison.Ordinal))
+            .ToList();
+
+        Assert.AreEqual(4, ticks.Count, "more full timestamps would overlap the inward-facing endpoints");
+        Assert.AreEqual("start", ticks[0].Groups["anchor"].Value, "the opening label must grow rightward");
+        Assert.AreEqual("end", ticks[^1].Groups["anchor"].Value, "the closing label must grow leftward");
+        foreach (var middle in ticks.Skip(1).SkipLast(1))
+        {
+            Assert.AreEqual("middle", middle.Groups["anchor"].Value);
+        }
     }
 
     [TestMethod]
@@ -389,7 +410,8 @@ public sealed class RaidReportHtmlWriterTest
     {
         var pane = Pane(Render(Sample()), paneId);
         var head = System.Text.RegularExpressions.Regex.Match(pane, "<thead>[^\\n]+</thead>");
-        var columns = XElement.Parse(head.Value).Descendants("th").Select(cell => cell.Value).ToList();
+        var columns = XElement.Parse(head.Value).Descendants("th")
+            .Select(cell => string.Concat(cell.Nodes().OfType<XText>().Select(text => text.Value)).Trim()).ToList();
         Assert.AreEqual(expectedColumns, string.Join('|', columns));
 
         var firstRow = System.Text.RegularExpressions.Regex.Match(pane, "<tr class=\"row\"[^\\n]+</tr>");
@@ -442,6 +464,13 @@ public sealed class RaidReportHtmlWriterTest
 
         Assert.IsFalse(Pane(html, "healing").Contains("id=\"" + hostile + "-damage\"", StringComparison.Ordinal),
             "the same breakdown printed in two panes");
+
+        // A direct band link looks up its owner as the immediately preceding row.
+        var bands = Regex.Matches(html, "<tr class=\"detail\" id=\"");
+        var owned = Regex.Matches(html,
+            "<tr class=\"row\"[^>]*data-band=\"(?<id>[^\"]+)\"[^>]*>[^\n]*</tr>\\s*<tr class=\"detail\" id=\"\\k<id>\"");
+        Assert.IsTrue(bands.Count > 0, "the fixture writes no drill-in band to resolve");
+        Assert.AreEqual(bands.Count, owned.Count, "a band is separated from the row that carries its id");
     }
 
     /*
@@ -466,6 +495,182 @@ public sealed class RaidReportHtmlWriterTest
         Assert.IsFalse(Pane(html, "tanking").Contains(received, StringComparison.Ordinal), "the tanking pane has no row of theirs to expand");
         Assert.IsFalse(players.Contains("id=\"" + hostile + "-damage\"", StringComparison.Ordinal),
             "the Players pane repeated a breakdown a board row already hosts");
+    }
+
+    [TestMethod]
+    public void Write_DetailsAndChartsHaveExplicitControls()
+    {
+        var html = Render(Sample());
+        var damage = Pane(html, "damage");
+        var band = RaidReportId.PlayerKey(HostileName) + "-damage-band";
+        StringAssert.Contains(damage, "aria-controls=\"" + band + "\"");
+        StringAssert.Contains(damage, "Show damage details for &lt;img src=x onerror=alert(1)&gt;");
+        StringAssert.Contains(damage, "> Details</button>");
+        Assert.IsTrue(damage.IndexOf("class=\"charts\"", StringComparison.Ordinal)
+            < damage.IndexOf("class=\"board sortable\"", StringComparison.Ordinal));
+        StringAssert.Contains(damage, "class=\"swatch\" data-series=\"0\" aria-pressed=\"true\" disabled");
+
+        /*
+         * A column definition is a tooltip on the header cell, not a control inside it: an inline disclosure in a <th> costs the
+         * header a second line box, which drops the sort arrow under the word and lets any number of popups stack on each other.
+         */
+        StringAssert.Contains(damage, "title=\"SDPS: damage divided by the raid&#x27;s time.\"");
+        Assert.IsFalse(damage.Contains("column-help", StringComparison.Ordinal),
+            "a header help control would make the sortable header cell two lines tall");
+
+        // An action says what it opens, in words a reader can see - not only in an attribute a mouse user never looks at.
+        StringAssert.Contains(Pane(html, "players"), ">Breakdown<span class=\"to-band\" aria-hidden=\"true\"></span></a>");
+        StringAssert.Contains(Pane(html, "players"), "aria-label=\"Breakdown in Healing\"");
+    }
+
+    /*
+     * The report's pictures are a closed set, and none of them carries meaning alone: every mark is aria-hidden with the desktop
+     * word beside it, so assistive tech, a browser that cannot draw the shape and a printed page all read the same thing. This also
+     * catches a <use> pointing at a symbol the sprite never declared, which draws nothing at all.
+     */
+    [TestMethod]
+    public void Write_IconsDecorateAndNeverCarryMeaning()
+    {
+        var html = Render(Sample());
+
+        var declared = Regex.Matches(html, "<symbol id=\"([^\"]+)\"")
+            .Select(match => match.Groups[1].Value).ToList();
+        CollectionAssert.AreEquivalent(new[] { "i-damage", "i-healing", "i-taken", "i-calculator" }, declared,
+            "the icon set is closed");
+        StringAssert.Contains(Rail(html), "<use href=\"#i-calculator\"/></svg>Spell Counts");
+
+        foreach (Match reference in Regex.Matches(html, "<use href=\"#([^\"]+)\""))
+        {
+            Assert.IsTrue(declared.Contains(reference.Groups[1].Value, StringComparer.Ordinal),
+                $"a mark references {reference.Groups[1].Value}, which the sprite does not declare");
+        }
+
+        foreach (Match mark in Regex.Matches(html, "<svg class=\"icon\"[^>]*>"))
+        {
+            StringAssert.Contains(mark.Value, "aria-hidden=\"true\"", "a picture may not speak for itself");
+        }
+
+        /*
+         * Every breakdown heading wears its mark and its word together. The only headings without one are a spell matrix's own
+         * captions, which count casts rather than describe a kind of number.
+         */
+        foreach (Match heading in Regex.Matches(html, "<h4>(?<body>[^<]*)"))
+        {
+            var word = heading.Groups["body"].Value;
+            Assert.IsTrue(word.Length == 0 || word.StartsWith("Casts", StringComparison.Ordinal)
+              || word.StartsWith("Landings", StringComparison.Ordinal),
+                $"a breakdown heading printed its word without its mark: {word}");
+        }
+
+        StringAssert.Contains(html, "<use href=\"#i-healing\"/></svg>Healing done by spell");
+
+        // A disclosure's word is the only thing print and assistive tech get, so no summary may be just a dingbat.
+        foreach (Match summary in Regex.Matches(html, "<summary[^>]*>([^<]*)</summary>"))
+        {
+            Assert.IsTrue(summary.Groups[1].Value.All(c => c < 0x2500 || c > 0x27BF),
+                $"a disclosure summary carries a dingbat: {summary.Groups[1].Value}");
+        }
+    }
+
+    /*
+     * A spell matrix holds counts and nothing behind them, so it must offer a way to the numbers - but only for an actor whose
+     * breakdown is actually in this file. A mob standing in a landings column gets no dead link.
+     */
+    [TestMethod]
+    public void Write_ASpellMatrixNamesItsActorsWayToTheirNumbers()
+    {
+        var html = Render(Sample());
+        var spells = Pane(html, "spells");
+
+        StringAssert.Contains(spells, ">Numbers<span class=\"to-band\"");
+        StringAssert.Contains(spells, "<span class=\"actor-name\">Bob &quot;The&quot; Smith</span> <a class=\"group-action\"",
+            "the name filter must not read the text of the adjacent Numbers link");
+        /*
+         * A spell class block is the only place these counts live, so it carries an anchor of its own and one route to real numbers -
+         * the block's heading, not just the pane behind it.
+         */
+        var heading = System.Text.RegularExpressions.Regex.Match(spells,
+            "<h3 id=\"spell-head-([^\"]+)\">([^<]+) <a class=\"group-action\"");
+        Assert.IsTrue(heading.Success, "no spell class block offers a route to the numbers behind its counts");
+        StringAssert.Contains(spells, "id=\"spell-" + heading.Groups[1].Value + "\"",
+            "the block's anchor and its heading are keyed apart, so a forwarded link cannot find it");
+        Assert.IsTrue(Regex.Matches(html, "href=\"#[^\"]*\"><span aria-hidden=\"true\">[^<]{1,3}</a>").Count == 0,
+            "an action whose only words live in an attribute is invisible to the eye");
+    }
+
+    /*
+     * The rail counts things, so it has to say so in the right number: `1 rows` reads as a bug in the tool rather than a short raid.
+     */
+    [TestMethod]
+    public void Write_RailCountsSpeakInTheRightNumber()
+    {
+        var many = Rail(Render(Sample()));
+        StringAssert.Contains(many, "2 rows", "the fixture's damage board holds two names");
+        StringAssert.Contains(many, "2 lives", "the fixture spans two fight lives");
+
+        var one = Rail(Render(new RaidReportData
+        {
+            Title = "One of everything",
+            FightCount = 1,
+            Fights = [new RaidReportFight("a door", 1, 1, 5)],
+            FromTime = 1,
+            ToTime = 5,
+            CombatSeconds = 4,
+            Filters = [],
+            Damage = new RaidSummarySection
+            {
+                Lane = RaidReportLane.Damage, Title = "Damage", GrandTotal = 7,
+                Rows = [new RaidReportRow { Rank = 1, Name = "Solo", Total = 7, Seconds = 2, Rate = 3, RaidRate = 1, PercentOfRaid = 100f }]
+            },
+            Healing = new RaidSummarySection { Lane = RaidReportLane.Healing, Title = "Healing", Rows = [] },
+            Tanking = new RaidSummarySection { Lane = RaidReportLane.Tanking, Title = "Tanking", Rows = [] },
+            SpellClasses = [],
+            Players = []
+        }));
+
+        Assert.IsFalse(one.Contains("1 rows", StringComparison.Ordinal), $"a count of one speaks in the plural: {one}");
+        Assert.IsFalse(one.Contains("1 lives", StringComparison.Ordinal), $"a count of one speaks in the plural: {one}");
+        StringAssert.Contains(one, "1 row");
+        StringAssert.Contains(one, "1 life");
+    }
+
+    /*
+     * A zero is an answer, not a door: it stays a plain number. An action attached to an empty result teaches a reader that the
+     * actions in this file cannot be trusted - which is worse than having no action at all.
+     */
+    [TestMethod]
+    public void Write_AnEmptyAnswerOffersNoAction()
+    {
+        var players = Pane(Render(Sample()), "players");
+        var zeros = 0;
+
+        foreach (Match cell in Regex.Matches(players, "<td class=\"num\" data-sort=\"(?<sort>[^\"]*)\">(?<body>.*?)</td>"))
+        {
+            if (cell.Groups["sort"].Value != "0") continue;
+            zeros++;
+            Assert.IsFalse(cell.Groups["body"].Value.Contains("group-action", StringComparison.Ordinal),
+                "a zero cell offered to open something");
+        }
+
+        Assert.IsTrue(zeros > 0, "the fixture has no zero cell to check");
+    }
+
+    /*
+     * The report's marks are CSS content and inline symbols, never a colour emoji: U+2764 and friends ignore every colour in
+     * the stylesheet, differ per platform, and turn a data page into a sticker sheet. Geometric shapes and arrows stay monochrome.
+     */
+    [TestMethod]
+    public void Write_NothingDrawsAnEmoji()
+    {
+        foreach (var text in new[] { RaidReportStyle.Css, Render(Sample()) })
+        {
+            foreach (var c in text)
+            {
+                var emoji = c is >= '\u2600' and <= '\u27BF' or >= '\u2B00' and <= '\u2BFF' or >= '\uD83C' and <= '\uDBFF'
+                  or '\uFE0F' or '\u200D';
+                Assert.IsFalse(emoji, $"an emoji-presentation code point reached the file: U+{(int)c:X4}");
+            }
+        }
     }
 
     [TestMethod]
@@ -592,6 +797,16 @@ public sealed class RaidReportHtmlWriterTest
         Assert.AreEqual(300, System.Text.RegularExpressions.Regex.Matches(html, "<td>Encounter \\d+</td>").Count);
     }
 
+    /// <summary>The rail's own markup, where every board is counted.</summary>
+    private static string Rail(string html)
+    {
+        var start = html.IndexOf("<nav class=\"rail\"", StringComparison.Ordinal);
+        Assert.IsTrue(start >= 0, "the report has no rail");
+        var end = html.IndexOf("</nav>", start, StringComparison.Ordinal);
+        Assert.IsTrue(end > start, "the rail never closes");
+        return html[start..end];
+    }
+
     /// <summary>One pane's slice of the document, from its section id to the next pane's.</summary>
     private static string Pane(string html, string paneId)
     {
@@ -607,6 +822,7 @@ public sealed class RaidReportHtmlWriterTest
         return html[start..end];
     }
 
+    /// <summary>Chart SVGs only. The icon sprite at the top of the body is decoration markup, not a chart.</summary>
     private static IEnumerable<string> SvgElements(string html)
     {
         var cursor = 0;
@@ -614,6 +830,13 @@ public sealed class RaidReportHtmlWriterTest
         {
             var start = html.IndexOf("<svg", cursor, StringComparison.Ordinal);
             if (start < 0) yield break;
+            var opening = html.Substring(start, Math.Min(30, html.Length - start));
+            if (opening.StartsWith("<svg class=\"icon", StringComparison.Ordinal))
+            {
+                cursor = start + 4;
+                continue;
+            }
+
             var end = html.IndexOf("</svg>", start, StringComparison.Ordinal);
             Assert.IsTrue(end > 0, "an <svg> without a closing tag is not a report");
             yield return html[start..(end + "</svg>".Length)];
