@@ -52,8 +52,6 @@ public sealed class RaidReportHtmlWriterTest
         {
             Lane = RaidReportLane.Damage,
             Title = "Damage",
-            TotalWord = "Damage",
-            RateWord = "DPS",
             GrandTotal = 1234567890123L,
             Rows =
             [
@@ -97,8 +95,6 @@ public sealed class RaidReportHtmlWriterTest
         {
             Lane = RaidReportLane.Healing,
             Title = "Healing",
-            TotalWord = "Healing Done",
-            RateWord = "HPS",
             GrandTotal = 4000,
             Rows =
             [
@@ -116,8 +112,6 @@ public sealed class RaidReportHtmlWriterTest
         {
             Lane = RaidReportLane.Tanking,
             Title = "Tanking",
-            TotalWord = "Damage Taken",
-            RateWord = "DPS",
             GrandTotal = 900,
             Rows =
             [
@@ -386,6 +380,25 @@ public sealed class RaidReportHtmlWriterTest
             "the search script looks for the table inside the controls' own matrix container");
     }
 
+    [TestMethod]
+    [DataRow("damage", "#|Name|Class|% Total|Damage|DPS|SDPS|Sec|# Hits|Max Hit", "3429355250", "60")]
+    [DataRow("healing", "#|Name|Class|% Total|Healing|HPS|SHPS|Sec", "11", "30")]
+    [DataRow("tanking", "#|Name|Class|% Total|Damaged|Healed|DPS|SDPS|Sec|# Hits|Max Hit", "2", "30")]
+    public void Write_SummaryUsesDesktopColumnNamesAndValues(string paneId, string expectedColumns,
+        string scaledRate, string seconds)
+    {
+        var pane = Pane(Render(Sample()), paneId);
+        var head = System.Text.RegularExpressions.Regex.Match(pane, "<thead>[^\\n]+</thead>");
+        var columns = XElement.Parse(head.Value).Descendants("th").Select(cell => cell.Value).ToList();
+        Assert.AreEqual(expectedColumns, string.Join('|', columns));
+
+        var firstRow = System.Text.RegularExpressions.Regex.Match(pane, "<tr class=\"row\"[^\\n]+</tr>");
+        var cells = XElement.Parse(firstRow.Value).Elements("td").ToList();
+        Assert.AreEqual(columns.Count, cells.Count);
+        Assert.AreEqual(scaledRate, cells[columns.FindIndex(word => word is "SDPS" or "SHPS")].Attribute("data-sort")?.Value);
+        Assert.AreEqual(seconds, cells[columns.IndexOf("Sec")].Value);
+    }
+
     /*
      * A summary row has nothing above it, so its share is of the lane's grand total. `PlayerStats.Percent` is the
      * parent-relative number the breakdown rows use and stays 100 on a top-level row that nobody re-parented, which put
@@ -481,18 +494,15 @@ public sealed class RaidReportHtmlWriterTest
             Filters = [],
             Damage = new RaidSummarySection
             {
-                Lane = RaidReportLane.Damage, Title = "Damage", TotalWord = "Damage", RateWord = "DPS",
-                Rows = [], Chart = null
+                Lane = RaidReportLane.Damage, Title = "Damage", Rows = [], Chart = null
             },
             Healing = new RaidSummarySection
             {
-                Lane = RaidReportLane.Healing, Title = "Healing", TotalWord = "Healing Done", RateWord = "HPS",
-                Rows = [], Chart = null, Note = "Nothing healed inside this window."
+                Lane = RaidReportLane.Healing, Title = "Healing", Rows = [], Chart = null, Note = "Nothing healed inside this window."
             },
             Tanking = new RaidSummarySection
             {
-                Lane = RaidReportLane.Tanking, Title = "Tanking", TotalWord = "Damage Taken", RateWord = "DPS",
-                Rows = []
+                Lane = RaidReportLane.Tanking, Title = "Tanking", Rows = []
             },
             SpellClasses = [],
             Players = []
@@ -531,16 +541,16 @@ public sealed class RaidReportHtmlWriterTest
             Filters = [],
             Damage = new RaidSummarySection
             {
-                Lane = RaidReportLane.Damage, Title = "Damage", TotalWord = "Damage", RateWord = "DPS", GrandTotal = 7,
+                Lane = RaidReportLane.Damage, Title = "Damage", GrandTotal = 7,
                 Rows = [new RaidReportRow { Rank = 1, Name = "Nobody Here", PlayerKey = orphanKey, Total = 7, Seconds = 2, Rate = 3, RaidRate = 1, PercentOfRaid = 100f }]
             },
             Healing = new RaidSummarySection
             {
-                Lane = RaidReportLane.Healing, Title = "Healing", TotalWord = "Healing Done", RateWord = "HPS", Rows = []
+                Lane = RaidReportLane.Healing, Title = "Healing", Rows = []
             },
             Tanking = new RaidSummarySection
             {
-                Lane = RaidReportLane.Tanking, Title = "Tanking", TotalWord = "Damage Taken", RateWord = "DPS", Rows = []
+                Lane = RaidReportLane.Tanking, Title = "Tanking", Rows = []
             },
             SpellClasses = [],
             Players = []
@@ -570,9 +580,9 @@ public sealed class RaidReportHtmlWriterTest
             ToTime = 6200,
             CombatSeconds = 3000,
             Filters = [],
-            Damage = new RaidSummarySection { Lane = RaidReportLane.Damage, Title = "Damage", TotalWord = "Damage", RateWord = "DPS", Rows = [] },
-            Healing = new RaidSummarySection { Lane = RaidReportLane.Healing, Title = "Healing", TotalWord = "Healing Done", RateWord = "HPS", Rows = [] },
-            Tanking = new RaidSummarySection { Lane = RaidReportLane.Tanking, Title = "Tanking", TotalWord = "Damage Taken", RateWord = "DPS", Rows = [] },
+            Damage = new RaidSummarySection { Lane = RaidReportLane.Damage, Title = "Damage", Rows = [] },
+            Healing = new RaidSummarySection { Lane = RaidReportLane.Healing, Title = "Healing", Rows = [] },
+            Tanking = new RaidSummarySection { Lane = RaidReportLane.Tanking, Title = "Tanking", Rows = [] },
             SpellClasses = [],
             Players = []
         });

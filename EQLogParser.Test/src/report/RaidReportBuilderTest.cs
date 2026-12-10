@@ -133,7 +133,7 @@ public sealed class RaidReportBuilderTest
             Assert.AreEqual(i + 1, actual.Rank, "rank follows the board's own ordering");
             Assert.AreEqual(expected.Total, actual.Total, $"{expected.Name} total");
             Assert.AreEqual(expected.Dps, actual.Rate, $"{expected.Name} rate");
-            Assert.AreEqual(expected.Sdps, actual.RaidRate, $"{expected.Name} in-raid rate");
+            Assert.AreEqual(expected.Sdps, actual.RaidRate, $"{expected.Name} SDPS");
         }
     }
 
@@ -145,17 +145,19 @@ public sealed class RaidReportBuilderTest
 
         var healing = Board(input, RaidReportLane.Healing) ?? throw new AssertFailedException("healing board produced nothing");
         Assert.AreEqual(healing.RaidStats.Total, report.Healing.GrandTotal, "healing grand total");
-        CollectionAssert.AreEqual(healing.StatsList.Select(row => row.Total).ToList(),
-            report.Healing.Rows.Select(row => row.Total).ToList(), "healing rows in board order");
+        CollectionAssert.AreEqual(healing.StatsList.Select(row => (row.Total, row.Dps, row.Sdps, row.TotalSeconds)).ToList(),
+            report.Healing.Rows.Select(row => (row.Total, row.Rate, row.RaidRate, row.Seconds)).ToList(),
+            "Healing, HPS, SHPS and Sec in board order");
 
         var tanking = Board(input, RaidReportLane.Tanking) ?? throw new AssertFailedException("tanking board produced nothing");
         Assert.AreEqual(tanking.RaidStats.Total, report.Tanking.GrandTotal, "tanking grand total");
-        CollectionAssert.AreEqual(tanking.StatsList.Select(row => row.Total).ToList(),
-            report.Tanking.Rows.Select(row => row.Total).ToList(), "tanking rows in board order");
+        CollectionAssert.AreEqual(tanking.StatsList.Select(row => (row.Total, row.Dps, row.Sdps, row.TotalSeconds)).ToList(),
+            report.Tanking.Rows.Select(row => (row.Total, row.Rate, row.RaidRate, row.Seconds)).ToList(),
+            "Damaged, DPS, SDPS and Sec in board order");
     }
 
     /*
-     * The report's `%` column is the grid's `% Total`: this row's share of the lane total. `PlayerStats.Percent` is
+     * The report's `% Total` column is this row's share of the lane total. `PlayerStats.Percent` is
      * parent-relative and reads 100 for a top-level row, so using it made every name on the board look like the whole.
      * Pinned against the board rather than a golden number, because the report may not re-implement the arithmetic.
      */

@@ -20003,7 +20003,7 @@ clearing and All Fights isolation (Windows-only). It does not exercise nonempty 
 ## The HTML raid report is one file, and its numbers are the boards' own
 
 **Selected Fights → As HTML Raid Report** writes one offline `.html` that reads like the app's own boards rather than a
-document: a rail (Damage · Healing · Tanking · Spell Counts · Fight Lives · Players, each with its row count) and **one pane
+document: a rail (Damage · Healing · Tanking · Spell Counts · Fight List · Players, each with its row count) and **one pane
 visible at a time**, opened by ordinary links so it works with scripting off. Each pane is a board — ranked rows, the share
 column, charts under it — and a row's numbers sit in a band directly beneath it. The writer consumes typed results, encodes
 user text, and ships inline CSS, SVG and fixed script. No panes, dependencies or network are needed; nothing reaches for a
@@ -20022,8 +20022,10 @@ not themselves sortable: their row order puts spells under their groups and cont
 fragment did not change; if the target is filtered out, only the destination pane's filters are cleared. A board filter walks
 only its own table body; a spell matrix searches only the table in its own container. Collapsed bands hide by class, while
 `hidden` belongs to filtered rows. Print opens all disclosures, then restores their state, without undoing any filter.
-The **`%` column is `PercentOfRaid`**, this row's share of the lane's headline; the builder's `Percent` is parent-relative
-and reads 100 on an unreparented top-level row.
+Summary headers use the desktop vocabulary: **DPS/HPS** over the row's **Sec** (including pauses), **SDPS/SHPS** over raid
+seconds, and **% Total** from `PercentOfRaid`. The builder's `Percent` is parent-relative and reads 100 on an unreparented
+top-level row. `RaidReportHtmlWriterTest` pins the exported headers and their values; `RaidReportBuilderTest` checks the
+rates against the desktop builders, including Tanking's SDPS.
 
 **Freeze first, compute outside the gate.** The UI captures the dials and selection; `DeriveEngine.PrepareReport` accepts
 only member rows of the still-current published projection. Continued passes can grow old row and index references, so

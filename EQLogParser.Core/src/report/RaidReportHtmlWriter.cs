@@ -19,7 +19,7 @@ namespace EQLogParser;
  *     to print a total, re-ranks, or filters a row out of a number.
  *
  * 3. THE FILE IS AN APPLICATION SHELL, NOT A SCROLL. One board on screen at a time behind a rail (Boards · Spell Counts ·
- *    Fight Lives · Players), and every board row expands into the numbers that made it, in a band directly under the row.
+ *    Fight List · Players), and every board row expands into the numbers that made it, in a band directly under the row.
  *    A breakdown therefore appears exactly once per participant: the Damage row hosts what this name dealt, the Healing row
  *    hosts its healing by spell and by target, the Tanking row hosts what landed on it and who healed it, and the Players pane
  *    hosts whatever no board row of theirs could host. That partition is why there is no second copy of a person to keep in step.
@@ -135,7 +135,7 @@ internal static class RaidReportHtmlWriter
       ("Healing", SectionKey(data.Healing), data.Healing.Rows.Count, "rows"),
       ("Tanking", SectionKey(data.Tanking), data.Tanking.Rows.Count, "rows"),
       ("Spell Counts", SpellPaneId, data.SpellClasses.Count, "class groups"),
-      ("Fight Lives", FightPaneId, data.Fights.Count, "lives"),
+      ("Fight List", FightPaneId, data.Fights.Count, "lives"),
       ("Players", PlayerPaneId, data.Players.Count, "participants")
     })
     {
@@ -176,7 +176,7 @@ internal static class RaidReportHtmlWriter
       writer.Write("</p>\n");
     }
 
-    var columns = LaneColumns(section.Lane, section);
+    var columns = LaneColumns(section.Lane);
     if (section.Rows.Count == 0)
     {
       writer.Write("<p class=\"empty\">No names to list in this board inside these fights.</p>\n");
@@ -187,13 +187,18 @@ internal static class RaidReportHtmlWriter
 
     writer.Write("<p class=\"note\" id=\"");
     context.Attribute(anchor + "-note");
-    writer.Write("\">Ranked by ");
-    context.Text(section.TotalWord);
-    writer.Write(". Total ");
+    writer.Write("\">Total ");
+    context.Text(section.Lane switch
+    {
+      RaidReportLane.Healing => "healing",
+      RaidReportLane.Tanking => "damage taken",
+      _ => "damage"
+    });
+    writer.Write(": ");
     writer.Write(Number(section.GrandTotal));
-    writer.Write(". ");
-    context.Text(RateExplanation(section.Lane));
-    writer.Write(" Percent is this row's share of that total. Select a row for the numbers behind it.</p>\n");
+    var (_, rate, scaled) = LaneWords(section.Lane);
+    context.Text($". {rate} uses the row's Sec (recorded combat duration, including pauses); {scaled} uses raid time. ");
+    writer.Write("% Total is the row's share of the total above. Select a row for its breakdown.</p>\n");
 
     Tools(context, classOptions: true);
 
@@ -218,27 +223,27 @@ internal static class RaidReportHtmlWriter
    * The board's columns, in the order BoardRow writes them. One list for the header and the colspan: a lane that grew a column
    * without growing this list would give its detail bands a wrong span, and only the widest browser would notice.
    */
-  private static List<(string Word, string Classes)> LaneColumns(RaidReportLane lane, RaidSummarySection section)
+  private static List<(string Word, string Classes)> LaneColumns(RaidReportLane lane)
   {
+    var (total, rate, scaled) = LaneWords(lane);
     var columns = new List<(string Word, string Classes)>
     {
       ("#", "rank sort"),
-      (lane == RaidReportLane.Tanking ? "Defender" : "Name", "name sort"),
+      ("Name", "name sort"),
       ("Class", "class sort"),
-      (section.TotalWord, "num sort"),
-      (section.RateWord, "num sort")
+      ("% Total", "num sort"),
+      (total, "num sort")
     };
 
-    if (lane != RaidReportLane.Tanking) columns.Add(("In-raid/s", "num sort"));
-    columns.Add(("%", "num sort"));
     if (lane == RaidReportLane.Tanking) columns.Add(("Healed", "num sort"));
+    columns.Add((rate, "num sort"));
+    columns.Add((scaled, "num sort"));
+    columns.Add(("Sec", "num sort"));
     if (lane != RaidReportLane.Healing)
     {
-      columns.Add(("Hits", "num sort"));
-      columns.Add(("Max", "num sort"));
+      columns.Add(("# Hits", "num sort"));
+      columns.Add(("Max Hit", "num sort"));
     }
-
-    columns.Add(("Active", "num sort"));
     return columns;
   }
 
@@ -269,10 +274,8 @@ internal static class RaidReportHtmlWriter
     context.Text(row.ClassName ?? string.Empty);
     writer.Write("</td>");
 
-    Cell(context, row.Total, Number(row.Total));
-    Cell(context, row.Rate, Number(row.Rate));
-    if (lane != RaidReportLane.Tanking) Cell(context, row.RaidRate, Number(row.RaidRate));
     PercentCell(context, row.PercentOfRaid, bar: true);
+    Cell(context, row.Total, Number(row.Total));
 
     if (lane == RaidReportLane.Tanking)
     {
@@ -284,9 +287,15 @@ internal static class RaidReportHtmlWriter
       writer.Write("</td>");
     }
 
-    if (lane != RaidReportLane.Healing) Cell(context, row.Hits, Number(row.Hits));
-    if (lane != RaidReportLane.Healing) Cell(context, row.Max, Number(row.Max));
-    Cell(context, (long)Math.Round(row.Seconds), Duration(row.Seconds));
+    Cell(context, row.Rate, Number(row.Rate));
+    Cell(context, row.RaidRate, Number(row.RaidRate));
+    var seconds = (long)Math.Round(row.Seconds);
+    Cell(context, seconds, Number(seconds));
+    if (lane != RaidReportLane.Healing)
+    {
+      Cell(context, row.Hits, Number(row.Hits));
+      Cell(context, row.Max, Number(row.Max));
+    }
 
     writer.Write("</tr>\n");
 
@@ -305,14 +314,14 @@ internal static class RaidReportHtmlWriter
     RaidReportLane.Damage => [("Damage dealt", "-damage", "Damage", page.DamageDealt)],
     RaidReportLane.Healing =>
     [
-      ("Healing done by spell", "-healing", "Healing", page.HealingDoneBreakdown),
-      ("Healing done by target", "-targets", "Healing", page.HealingDoneByTarget)
+      ("Healing done by spell", "-healing", "Heal", page.HealingDoneBreakdown),
+      ("Healing done by target", "-targets", "Heal", page.HealingDoneByTarget)
     ],
     _ =>
     [
-      ("Damage taken", "-tanking", "Damage", page.DamageTakenBreakdown),
-      ("Healing received by healer", "-received", "Healing", page.Healers),
-      ("Healing received by spell", "-received-spells", "Healing", page.ReceivedSpells)
+      ("Damage taken", "-tanking", "Damaged", page.DamageTakenBreakdown),
+      ("Healing received by healer", "-received", "Heal", page.Healers),
+      ("Healing received by spell", "-received-spells", "Heal", page.ReceivedSpells)
     ]
   };
 
@@ -773,7 +782,7 @@ internal static class RaidReportHtmlWriter
     var writer = context.Writer;
     writer.Write("<section class=\"pane\" id=\"");
     writer.Write(FightPaneId);
-    writer.Write("\">\n<h2>Fight Lives</h2>\n");
+    writer.Write("\">\n<h2>Fight List</h2>\n");
     writer.Write("<dl class=\"facts\">\n");
     Fact(context, "Selected", EncounterWords(data.Fights));
     Fact(context, "Envelope", ClockRange(data));
@@ -789,9 +798,9 @@ internal static class RaidReportHtmlWriter
 
     Tools(context, classOptions: false);
     writer.Write("<div class=\"scroll\">\n<table class=\"board sortable\">\n<thead><tr>");
-    Header(context, "Fight", "name sort");
-    Header(context, "Initial hit", "sort");
-    Header(context, "Last action", "sort");
+    Header(context, "Name", "name sort");
+    Header(context, "Initial Hit Time", "sort");
+    Header(context, "Last Action Time", "sort");
     Header(context, "Length");
     writer.Write("</tr></thead>\n<tbody>\n");
 
@@ -1026,11 +1035,11 @@ internal static class RaidReportHtmlWriter
     }
 
     var writer = context.Writer;
-    writer.Write("<table class=\"compact\">\n<thead><tr><th scope=\"col\">Source</th>");
+    writer.Write("<table class=\"compact\">\n<thead><tr><th scope=\"col\">Name</th>");
     Header(context, unit, "num");
     Header(context, "%", "num");
-    Header(context, "Hits", "num");
-    Header(context, "Max", "num");
+    Header(context, unit == "Heal" ? "# Heals" : "# Hits", "num");
+    Header(context, unit == "Heal" ? "Max Heal" : "Max Hit", "num");
     writer.Write("</tr></thead>\n<tbody>\n");
 
     foreach (var row in rows) BreakdownRow(row, context, 0);
@@ -1067,11 +1076,12 @@ internal static class RaidReportHtmlWriter
 
   // ---------------------------------------------------------------- words and numbers
 
-  private static string RateExplanation(RaidReportLane lane) => lane switch
+  private static (string Total, string Rate, string ScaledRate) LaneWords(RaidReportLane lane) => lane switch
   {
-    RaidReportLane.Tanking => "Rate divides by this defender's own active seconds.",
-    RaidReportLane.Healing => "Rate divides by this healer's own active seconds; In-raid/s divides by the raid's span.",
-    _ => "Rate divides by this name's own active seconds, so it is not the same number as In-raid/s."
+    RaidReportLane.Damage => ("Damage", "DPS", "SDPS"),
+    RaidReportLane.Healing => ("Healing", "HPS", "SHPS"),
+    RaidReportLane.Tanking => ("Damaged", "DPS", "SDPS"),
+    _ => throw new ArgumentOutOfRangeException(nameof(lane), lane, null)
   };
 
   private static string ClassWords(RaidPlayerReport player)
@@ -1091,7 +1101,7 @@ internal static class RaidReportHtmlWriter
 
   /*
    * A raid night's selection can be twenty thousand fight lives across hundreds of encounters, and this line is a summary, not
-   * the appendix: past a handful of names it says how many there were and points at the Fight Lives pane, which carries every one.
+   * the appendix: past a handful of names it says how many there were and points at the Fight List, which carries every life.
    * An operator scanning the top of the file wants "what did I export", not a paragraph running off the screen.
    */
   private static string EncounterWords(IReadOnlyList<RaidReportFight> fights)
@@ -1101,7 +1111,7 @@ internal static class RaidReportHtmlWriter
     if (names.Count <= NamedEncounters) return string.Join(", ", names);
 
     return string.Join(", ", names.Take(NamedEncounters)) + " \u2026 ("
-           + Number(names.Count) + " different encounters, every one listed under Fight Lives)";
+           + Number(names.Count) + " different encounters, every one listed under Fight List)";
   }
 
   private static string ClockRange(RaidReportData data) =>

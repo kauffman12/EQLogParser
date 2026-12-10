@@ -117,10 +117,9 @@ internal static class RaidReportBuilder
     var received = healing.Combined is { } heals ? healingBuilder.CollectReceived(heals.RaidStats, stop: request.Stop)
       : new HealingStatsBuilder.ReceivedHealIndex();
 
-    var damageSection = Section(RaidReportLane.Damage, "Damage", "Damage", "DPS", damage.Combined, CanHavePage);
-    var healingSection = Section(RaidReportLane.Healing, "Healing", "Healing Done", "HPS", healing.Combined, CanHavePage);
-    var tankingSection = Section(RaidReportLane.Tanking, "Tanking", "Damage Taken", "DPS", tanking.Combined, CanHavePage,
-      received.Totals);
+    var damageSection = Section(RaidReportLane.Damage, "Damage", damage.Combined, CanHavePage);
+    var healingSection = Section(RaidReportLane.Healing, "Healing", healing.Combined, CanHavePage);
+    var tankingSection = Section(RaidReportLane.Tanking, "Tanking", tanking.Combined, CanHavePage, received.Totals);
 
     /*
      * Each lane walks its own accepted records twice: once for the five ranked names, once for the raid total. A walk keeps
@@ -207,8 +206,8 @@ internal static class RaidReportBuilder
 
   // ---------------------------------------------------------------- sections
 
-  private static RaidSummarySection Section(RaidReportLane lane, string title, string totalWord, string rateWord,
-    CombinedStats? stats, Func<string, bool> canHavePage, IReadOnlyDictionary<string, long>? received = null)
+  private static RaidSummarySection Section(RaidReportLane lane, string title, CombinedStats? stats,
+    Func<string, bool> canHavePage, IReadOnlyDictionary<string, long>? received = null)
   {
     var rows = new List<RaidReportRow>();
     if (stats?.StatsList is { Count: > 0 } list)
@@ -243,8 +242,6 @@ internal static class RaidReportBuilder
     {
       Lane = lane,
       Title = title,
-      TotalWord = totalWord,
-      RateWord = rateWord,
       GrandTotal = stats?.RaidStats?.Total ?? 0,
       Rows = rows,
       Note = rows.Count == 0 ? "Nothing in this selection produced a row on this board." : null
@@ -255,8 +252,6 @@ internal static class RaidReportBuilder
   {
     Lane = section.Lane,
     Title = section.Title,
-    TotalWord = section.TotalWord,
-    RateWord = section.RateWord,
     GrandTotal = section.GrandTotal,
     Rows = section.Rows,
     Chart = chart,

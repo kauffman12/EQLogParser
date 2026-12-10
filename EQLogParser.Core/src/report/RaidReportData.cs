@@ -97,19 +97,13 @@ internal sealed class RaidReportData
 
 internal sealed record RaidReportFight(string Name, int Id, double BeginTime, double LastTime);
 
-/// <summary>A summary table plus the one chart that belongs to it.</summary>
+/// <summary>A summary table and its charts.</summary>
 internal sealed class RaidSummarySection
 {
   internal required RaidReportLane Lane { get; init; }
 
   /// <summary>"Damage", "Healing", "Tanking" — the section heading.</summary>
   internal required string Title { get; init; }
-
-  /// <summary>What the Total column counts: "Damage", "Healing Done", "Damage Taken".</summary>
-  internal required string TotalWord { get; init; }
-
-  /// <summary>What the rate column divides by, spelled out because the three rates have three denominators.</summary>
-  internal required string RateWord { get; init; }
 
   internal long GrandTotal { get; init; }
 
@@ -147,13 +141,13 @@ internal sealed class RaidReportRow
 
   internal long Total { get; init; }
 
-  /// <summary>Seconds this row was active — the denominator of <see cref="Rate"/>.</summary>
+  /// <summary>The board's recorded combat seconds — the denominator of <see cref="Rate"/>.</summary>
   internal double Seconds { get; init; }
 
   /// <summary>This row's own per-second rate (DPS/HPS), by its own seconds.</summary>
   internal long Rate { get; init; }
 
-  /// <summary>The same total over the raid's span (SDPS): a late joiner reads lower here than in <see cref="Rate"/>.</summary>
+  /// <summary>The board's scaled rate over raid time (SDPS/SHPS), not the row's own duration.</summary>
   internal long RaidRate { get; init; }
 
   /*
