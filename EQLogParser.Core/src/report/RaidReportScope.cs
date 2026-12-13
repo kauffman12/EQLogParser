@@ -10,7 +10,7 @@ internal sealed record RaidReportOptions(int TankDamageType, MeterDamageFilter D
   internal DamageValidator DamageValidator() => new(Damage.Assassinate, Damage.Bane, Damage.DamageShield,
     Damage.FinishingBlow, Damage.Headshot, Damage.SlayUndead);
 
-  internal IReadOnlyList<string> FilterWords()
+  internal IReadOnlyList<string> FilterWords(out bool hasExclusions)
   {
     var words = new List<string>
     {
@@ -31,6 +31,7 @@ internal sealed record RaidReportOptions(int TankDamageType, MeterDamageFilter D
     if (!Damage.FinishingBlow) excluded.Add("finishing blow");
     if (!Damage.Headshot) excluded.Add("headshot");
     if (!Damage.SlayUndead) excluded.Add("slay undead");
+    hasExclusions = TankDamageType is 1 or 2 || !AoEHealing || !SwarmHealing || excluded.Count > 0;
     words.Add(excluded.Count == 0 ? "All outgoing damage kinds included" : "Excluded outgoing damage kinds: " + string.Join(", ", excluded));
     return words;
   }

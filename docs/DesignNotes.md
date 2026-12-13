@@ -20002,12 +20002,19 @@ clearing and All Fights isolation (Windows-only). It does not exercise nonempty 
 
 ## The HTML raid report is one file, and its numbers are the boards' own
 
-**Selected Fights → As HTML Raid Report** writes one offline `.html` that reads like the app's own boards rather than a
-document: a rail (Damage · Healing · Tanking · Spell Counts · Fight List · Players, each with its row count) and **one pane
-visible at a time**, opened by ordinary links so it works with scripting off. Each pane is a board — ranked rows, the share
-column, charts under it — and a row's numbers sit in a band directly beneath it. The writer consumes typed results, encodes
-user text, and ships inline CSS, SVG and fixed script. No panes, dependencies or network are needed; nothing reaches for a
-font, a CDN or analytics. The existing Summary Tables as HTML and the Excel raw-row contract are unchanged.
+**Selected Fights → As HTML Raid Report** writes one offline `.html`. The table is the first thing to read: compact raid
+context, **DPS Summary · Healing · Tanking**, then the supporting views (Spell Counts · Fight List · Players, under **More**
+on narrow screens). One pane is visible at a time; without script the ordinary links reach all panes in document order.
+Exact timestamps and accounting options live in **Raid details**, with a visible cue when exclusions affect the numbers.
+The writer encodes user text and ships inline CSS, SVG and fixed script; nothing reaches for the network. Summary Tables as
+HTML and the Excel raw-row contract are unchanged.
+
+**DPS Summary opens first and ranks by DPS**, not damage. Ties use damage then stable name. Its comparison bars are relative
+to the highest DPS in the export, not a percent of damage or a scale that changes when the reader searches. Damage and Sec
+remain available to put a short burst in context; **#** keeps the opening rank even when a different column is sorted. The
+other two summaries still rank by total. Rank, name, rate and total are always visible in a summary; optional columns start
+collapsed on narrow screens, with a per-pane **Columns** picker. Hiding a column does not change cell indices or sort keys;
+the breakdown span follows the visible columns. No Class column or filter is offered on a board with no classes.
 
 **Reports open in Light**, regardless of the app theme and without needing script. The reader can switch to Dark for the
 open page without changing the file or the app setting. Both palettes use the app's accents and share the same stylesheet;
@@ -20018,18 +20025,16 @@ breakdowns that lane can explain — Damage dealt for Damage; by-spell and by-ta
 received by healer and by spell for Tanking — so a name's numbers appear once, under the number that raised the question.
 The band is a `tr.detail` **inside the board's own tbody**, immediately after its owning row so the two move together
 through a sort. The Players pane uses the same owner and expander for groups no board row can host. Breakdown tables are
-not themselves sortable: their row order puts spells under their groups and contributors. A labelled Details button opens the
-band in place; the adjacent name is plain text. Charts open below the lane's headline total and above the filters, so the
-first thing read is the number and the first thing offered is the action; labelled legend toggles say whether a series is shown.
-Without a fragment, Damage is the active pane (including when Back returns to the opening URL). A rail link selects its pane
-without opening a disclosure. A breakdown link opens its exact band even if the fragment did not change, whether the reader
+not themselves sortable: their row order puts spells under their groups and contributors. The player's name is the disclosure
+button; rows with no band are plain text. Charts are closed by default and open from the table toolbar; labelled legend toggles
+say whether a series is shown. The ordinary summary tables use page scrolling and sticky headers. Back to a URL with no fragment
+returns to DPS Summary. A rail link selects its pane without opening a disclosure, and does not reset its sort or filters. A breakdown link opens its exact band even if the fragment did not change, whether the reader
 clicks its word or arrow. If the target is filtered out, only the destination pane's filters are cleared. In a spell matrix, the
 `Numbers` link never activates its header's sort, and the actor filter reads the actor's name, not the link label. Name/class
 filters walk only the board; matrix searches stay in their matrix. The markup tests do not execute the browser controls.
-Collapsed bands hide by class; `hidden` belongs to filtered rows. Sorting takes the row body **out of the
+Collapsed bands hide by class; `hidden` marks filtered rows and hidden columns. Sorting takes the row body **out of the
 document**, re-orders it and re-attaches once: appended to an attached `tbody` a 12,807-row Fight List cost 2.8 s, detached 6 ms.
-Print opens every disclosure — a closed one prints only its summary line, so paper must not depend on what the reader left
-collapsed — and afterprint restores their state without undoing a filter.
+Print opens disclosures and restores all columns, then puts the reader's view back without undoing a filter.
 
 **Words carry meaning; marks only decorate.** An action's label is text inside the link (`Breakdown`, `Healers`, `Numbers`), never
 a lone icon whose words hide in `title` and `aria-label` — a reader scanning a column cannot see an attribute, and a bare mark beside
@@ -20041,9 +20046,8 @@ rides as a native tooltip on a dotted header word: an inline `<details>` in a `<
 marks echo the app's meteor, heart and shield for breakdowns and calculator for Spell Counts. They use `currentColor` in both
 palettes; state markers are CSS content written as escapes.
 **No icon font, no CDN, no emoji**: an emoji ignores every colour in the stylesheet and turns a data page into a sticker sheet.
-Every mark is `aria-hidden` with its word beside it, print hides marks and keeps words, and `Write_NothingDrawsAnEmoji` refuses the
-emoji ranges in both stylesheet and markup. A rail counts its own kind and says so in the right number — `1 life`, `2 rows`,
-`1 class group`.
+Every icon is `aria-hidden` with its word beside it, print keeps the words, and `Write_NothingDrawsAnEmoji` refuses the
+emoji ranges in both stylesheet and markup.
 
 Summary headers use the desktop vocabulary: **DPS/HPS** over the row's **Sec** (including pauses), **SDPS/SHPS** over raid
 seconds, and **% Total** from `PercentOfRaid`. The builder's `Percent` is parent-relative and reads 100 on an unreparented
@@ -20072,7 +20076,7 @@ answer at the event's own second, with columns per (class, actor), including Mer
 interrupts and landings stay separate, including interrupt-only rows; wear-offs stay out. `RaidReportBuilderTest` pins
 these rules, including an overlap and a two-persona actor.
 
-**One clock, exact credit.** Rank each lane by total then stable name, pick five, and use the builders' accepted records
+**One clock, exact credit.** Take each lane's first five in opening rank order, and use the builders' accepted records
 with `ChartSeriesBuilder` and `ChartRollingSeries` on a shared log-time axis. The damage walk must ask the private damage
 builder for the exact credited row: a later pet owner may not override a timed record. A series total that disagrees with
 its row aborts the report. Alongside it the lane draws one **aggregate line over every name**, which means a second walk over

@@ -125,16 +125,41 @@ public sealed class RaidReportBuilderTest
         Assert.AreEqual(board.RaidStats.Total, report.Damage.GrandTotal, "the section's grand total is the board's raid total");
         Assert.AreEqual(board.StatsList.Count, report.Damage.Rows.Count, "every top-level board row reaches the report table");
 
-        for (var i = 0; i < board.StatsList.Count; i++)
+        var ranked = board.StatsList.OrderByDescending(row => row.Dps).ThenByDescending(row => row.Total)
+            .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        for (var i = 0; i < ranked.Count; i++)
         {
-            var expected = board.StatsList[i];
+            var expected = ranked[i];
             var actual = report.Damage.Rows[i];
             Assert.AreEqual(expected.Name, actual.Name, $"row {i + 1} name");
-            Assert.AreEqual(i + 1, actual.Rank, "rank follows the board's own ordering");
+            Assert.AreEqual(i + 1, actual.Rank, "the report ranks by DPS, not total damage");
             Assert.AreEqual(expected.Total, actual.Total, $"{expected.Name} total");
             Assert.AreEqual(expected.Dps, actual.Rate, $"{expected.Name} rate");
             Assert.AreEqual(expected.Sdps, actual.RaidRate, $"{expected.Name} SDPS");
         }
+    }
+
+    [TestMethod]
+    public void Report_AHigherDpsRanksFirstDespiteLowerDamage()
+    {
+        var timeline = new EntityTimeline();
+        const long start = 63912825600;
+        var facts = new DamageFactTable();
+        var boss = facts.InternName("Raid Target");
+        timeline.SetIdentity("Raid Target", IdentityKind.Npc, RuleStrength.Certain, "test");
+        timeline.SetIdentity("Sustained", IdentityKind.Player, RuleStrength.Certain, "test");
+        timeline.SetIdentity("Burst", IdentityKind.Player, RuleStrength.Certain, "test");
+        var sustained = facts.InternName("Sustained");
+        facts.AddFact(new DamageFact(0, start, sustained, boss, 500, LabelTypes.Melee, 0, 0, DamageFactTable.NoSubtype));
+        facts.AddFact(new DamageFact(1, start + 4, facts.InternName("Burst"), boss, 600, LabelTypes.Melee, 0, 0, DamageFactTable.NoSubtype));
+        facts.AddFact(new DamageFact(2, start + 9, sustained, boss, 500, LabelTypes.Melee, 0, 0, DamageFactTable.NoSubtype));
+
+        var index = new FightFactIndex(timeline);
+        var fights = FightProjection.Build(facts, timeline, index.OnFact);
+        var damage = Report(FightSummarySource.Build(fights, index, facts)).Damage;
+        Assert.AreEqual(1600L, damage.GrandTotal);
+        CollectionAssert.AreEqual(new[] { (1, "Burst", 600L), (2, "Sustained", 1000L) },
+            damage.Rows.Select(row => (row.Rank, row.Name, row.Total)).ToArray());
     }
 
     [TestMethod]
@@ -526,6 +551,7 @@ public sealed class RaidReportBuilderTest
             var report = RaidReportBuilder.Build(new RaidReportRequest(scope));
             Assert.IsNotNull(report);
             CollectionAssert.Contains(report.Filters.ToList(), "Healing on swarm pets excluded");
+            Assert.IsTrue(report.HasExclusions, "the report header should flag an accounting exclusion");
             Assert.IsFalse(report.Players.Any(page => page.Name == "Akira`s pet"));
             var tolzol = report.Players.Single(page => page.Name == "Tolzol");
             Assert.IsFalse(tolzol.HealingDoneByTarget.Any(row => row.Name == "Akira`s pet"));
@@ -537,7 +563,7 @@ public sealed class RaidReportBuilderTest
     }
 
     /*
-     * Eleven tied names, one more than a chart takes: the cutoff must fall on the same name in the table and the line set
+     * Eleven tied names cross the chart cutoff: the cutoff must fall on the same name in the table and the line set
      * (rank ties settle on name, so "the fifth" is determined, not arbitrary). The raid line is the other half of the chart
      * pair and must sum to what the eleven-row table says, not to the five names it can show.
      */

@@ -131,7 +131,7 @@ internal static class RaidReportBuilder
     Func<RecordGroupCollection> tankingWalk = () => new TankGroupCollection(tanking.Groups, scope.Options.TankDamageType);
 
     damageSection = WithCharts(damageSection,
-      Chart("Top five damage dealt", "Damage dealt per second", damageSection, damageWalk(), chartWindows, request.Stop),
+      Chart("Top five by DPS", "Damage dealt per second", damageSection, damageWalk(), chartWindows, request.Stop),
       Chart(AggregateWord(RaidReportLane.Damage), "Damage dealt per second by every name", damageSection, damageWalk(), chartWindows, request.Stop, aggregate: true));
     healingSection = WithCharts(healingSection,
       Chart("Top five healing done", "Effective healing per second", healingSection, healingWalk(), chartWindows, request.Stop),
@@ -160,7 +160,8 @@ internal static class RaidReportBuilder
       FromTime = fromTime,
       ToTime = toTime,
       CombatSeconds = input.AllRanges.GetTotal(),
-      Filters = scope.Options.FilterWords(),
+      Filters = scope.Options.FilterWords(out var hasExclusions),
+      HasExclusions = hasExclusions,
       Damage = damageSection,
       Healing = healingSection,
       Tanking = tankingSection,
@@ -213,8 +214,11 @@ internal static class RaidReportBuilder
     if (stats?.StatsList is { Count: > 0 } list)
     {
       var rank = 0;
-      foreach (var player in list.OrderByDescending(row => row.Total)
-        .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ThenBy(row => row.Name, StringComparer.Ordinal))
+      var ordered = lane == RaidReportLane.Damage
+        ? list.OrderByDescending(row => row.Dps).ThenByDescending(row => row.Total)
+        : list.OrderByDescending(row => row.Total);
+      foreach (var player in ordered.ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
+        .ThenBy(row => row.Name, StringComparer.Ordinal))
       {
         rank++;
         var person = canHavePage(BaseOf(player.Name));

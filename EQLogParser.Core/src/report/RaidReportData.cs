@@ -82,6 +82,8 @@ internal sealed class RaidReportData
   /// <summary>Accounting filters this report was built under, in words a reader can check the log against.</summary>
   internal required IReadOnlyList<string> Filters { get; init; }
 
+  internal bool HasExclusions { get; init; }
+
   internal required RaidSummarySection Damage { get; init; }
 
   internal required RaidSummarySection Healing { get; init; }
@@ -107,7 +109,7 @@ internal sealed class RaidSummarySection
 
   internal long GrandTotal { get; init; }
 
-  /// <summary>Ranked rows: every name this lane saw, rank 1 first.</summary>
+  /// <summary>Every name this lane saw, ranked by DPS for Damage and by total for the other lanes.</summary>
   internal required IReadOnlyList<RaidReportRow> Rows { get; init; }
 
   /// <summary>This lane's top-ranked chart (up to <see cref="RaidReportBuilder.ChartSeriesLimit"/> names). Null when the lane has nothing to plot.</summary>

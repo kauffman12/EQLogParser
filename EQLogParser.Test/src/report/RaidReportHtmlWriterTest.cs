@@ -242,9 +242,7 @@ public sealed class RaidReportHtmlWriterTest
     {
         var html = Render(Sample());
         StringAssert.Contains(html, "<html lang=\"en\" data-theme=\"light\">");
-        StringAssert.Contains(html, "data-set-theme=\"light\" aria-pressed=\"true\"");
-        StringAssert.Contains(html, "data-set-theme=\"dark\" aria-pressed=\"false\"");
-        StringAssert.Contains(html, "aria-label=\"Report theme\" hidden");
+        StringAssert.Contains(html, "class=\"theme-toggle desktop-theme\" aria-pressed=\"false\" hidden>Dark mode");
     }
 
     [TestMethod]
@@ -402,17 +400,22 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     [TestMethod]
-    [DataRow("damage", "#|Name|Class|% Total|Damage|DPS|SDPS|Sec|# Hits|Max Hit", "3429355250", "60")]
-    [DataRow("healing", "#|Name|Class|% Total|Healing|HPS|SHPS|Sec", "11", "30")]
-    [DataRow("tanking", "#|Name|Class|% Total|Damaged|Healed|DPS|SDPS|Sec|# Hits|Max Hit", "2", "30")]
-    public void Write_SummaryUsesDesktopColumnNamesAndValues(string paneId, string expectedColumns,
-        string scaledRate, string seconds)
+    [DataRow("damage", "#|Name|DPS|Damage|Sec|Class|% Total|SDPS|# Hits|Max Hit", "DPS", "3429355250", "60")]
+    [DataRow("healing", "#|Name|HPS|Healing|Sec|Class|% Total|SHPS", "Healing", "11", "30")]
+    [DataRow("tanking", "#|Name|DPS|Damaged|Sec|Class|% Total|SDPS|Healed|# Hits|Max Hit", "Damaged", "2", "30")]
+    public void Write_SummaryUsesDesktopValuesWithRateFirst(string paneId, string expectedColumns,
+        string sortedBy, string scaledRate, string seconds)
     {
         var pane = Pane(Render(Sample()), paneId);
         var head = System.Text.RegularExpressions.Regex.Match(pane, "<thead>[^\\n]+</thead>");
-        var columns = XElement.Parse(head.Value).Descendants("th")
-            .Select(cell => string.Concat(cell.Nodes().OfType<XText>().Select(text => text.Value)).Trim()).ToList();
+        var headers = XElement.Parse(head.Value).Descendants("th").ToList();
+        var columns = headers.Select(cell => cell.Value).ToList();
         Assert.AreEqual(expectedColumns, string.Join('|', columns));
+        Assert.AreEqual(sortedBy, headers.Single(header => header.Attribute("aria-sort")?.Value == "descending").Value);
+
+        var optional = Regex.Matches(pane, "data-column=\"(\\d+)\">").Select(match => int.Parse(match.Groups[1].Value)).ToList();
+        CollectionAssert.AreEqual(Enumerable.Range(4, columns.Count - 4).ToList(), optional,
+            "the narrow view and picker must leave rank, name, rate and amount intact");
 
         var firstRow = System.Text.RegularExpressions.Regex.Match(pane, "<tr class=\"row\"[^\\n]+</tr>");
         var cells = XElement.Parse(firstRow.Value).Elements("td").ToList();
@@ -436,8 +439,8 @@ public sealed class RaidReportHtmlWriterTest
          * Only the board's own share cells. A breakdown row's percent is parent-relative and legitimately reads 100% for the one
          * source inside a group, so this asserts on the column that carried the wrong denominator - not on every percent nearby.
          */
-        var shares = System.Text.RegularExpressions.Regex.Matches(damage, "<td class=\"num pct\"[^>]*>(?:<span[^>]*></span>)?([^<]*)</td>")
-            .Select(match => match.Groups[1].Value).ToList();
+        var shares = Regex.Matches(damage, "<tr class=\"row\"[^\\n]+</tr>")
+            .Select(match => XElement.Parse(match.Value).Elements("td").Single(cell => cell.Value.EndsWith('%')).Value).ToList();
 
         CollectionAssert.AreEqual(new[] { "100%", "0%" }, shares,
             "each row's share of the lane total, and no second name claiming the whole");
@@ -504,10 +507,11 @@ public sealed class RaidReportHtmlWriterTest
         var damage = Pane(html, "damage");
         var band = RaidReportId.PlayerKey(HostileName) + "-damage-band";
         StringAssert.Contains(damage, "aria-controls=\"" + band + "\"");
-        StringAssert.Contains(damage, "Show damage details for &lt;img src=x onerror=alert(1)&gt;");
-        StringAssert.Contains(damage, "> Details</button>");
-        Assert.IsTrue(damage.IndexOf("class=\"charts\"", StringComparison.Ordinal)
-            < damage.IndexOf("class=\"board sortable\"", StringComparison.Ordinal));
+        var firstRow = XElement.Parse(Regex.Match(damage, "<tr class=\"row\"[^\\n]+</tr>").Value);
+        var button = firstRow.Descendants("button").Single();
+        Assert.AreEqual(HostileName, button.Value, "the name itself is the only disclosure control");
+        StringAssert.Contains(damage, "aria-controls=\"damage-charts\">Charts</button>");
+        StringAssert.Contains(damage, "<details class=\"charts\" id=\"damage-charts\">");
         StringAssert.Contains(damage, "class=\"swatch\" data-series=\"0\" aria-pressed=\"true\" disabled");
 
         /*
@@ -598,17 +602,10 @@ public sealed class RaidReportHtmlWriterTest
             "an action whose only words live in an attribute is invisible to the eye");
     }
 
-    /*
-     * The rail counts things, so it has to say so in the right number: `1 rows` reads as a bug in the tool rather than a short raid.
-     */
     [TestMethod]
-    public void Write_RailCountsSpeakInTheRightNumber()
+    public void Write_NoClassColumnOrFilterWhenThisBoardHasNoClasses()
     {
-        var many = Rail(Render(Sample()));
-        StringAssert.Contains(many, "2 rows", "the fixture's damage board holds two names");
-        StringAssert.Contains(many, "2 lives", "the fixture spans two fight lives");
-
-        var one = Rail(Render(new RaidReportData
+        var html = Render(new RaidReportData
         {
             Title = "One of everything",
             FightCount = 1,
@@ -626,12 +623,11 @@ public sealed class RaidReportHtmlWriterTest
             Tanking = new RaidSummarySection { Lane = RaidReportLane.Tanking, Title = "Tanking", Rows = [] },
             SpellClasses = [],
             Players = []
-        }));
+        });
 
-        Assert.IsFalse(one.Contains("1 rows", StringComparison.Ordinal), $"a count of one speaks in the plural: {one}");
-        Assert.IsFalse(one.Contains("1 lives", StringComparison.Ordinal), $"a count of one speaks in the plural: {one}");
-        StringAssert.Contains(one, "1 row");
-        StringAssert.Contains(one, "1 life");
+        var damage = Pane(html, "damage");
+        Assert.DoesNotContain(">Class<", damage);
+        Assert.DoesNotContain("data-filter=\"class\"", damage);
     }
 
     /*
@@ -719,7 +715,7 @@ public sealed class RaidReportHtmlWriterTest
         StringAssert.Contains(html, "No participant had numbers inside this selection.");
 
         // Sections and headings still exist: an absent heading reads as a broken export, an empty one reads as an answer.
-        foreach (var heading in new[] { ">Damage<", ">Healing<", ">Tanking<", ">Spell Counts by Class<", ">Players<" })
+        foreach (var heading in new[] { ">DPS Summary<", ">Healing<", ">Tanking<", ">Spell Counts by Class<", ">Players<" })
         {
             StringAssert.Contains(html, heading);
         }
@@ -797,7 +793,7 @@ public sealed class RaidReportHtmlWriterTest
         Assert.AreEqual(300, System.Text.RegularExpressions.Regex.Matches(html, "<td>Encounter \\d+</td>").Count);
     }
 
-    /// <summary>The rail's own markup, where every board is counted.</summary>
+    /// <summary>The rail's own links, in primary and supporting groups.</summary>
     private static string Rail(string html)
     {
         var start = html.IndexOf("<nav class=\"rail\"", StringComparison.Ordinal);
