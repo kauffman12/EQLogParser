@@ -144,19 +144,28 @@ internal static class RaidReportStyle
     .summary-board :is(tr.detail, tr.detail [id]) { scroll-margin-top: 3.5rem; }
     .summary-board :is(th,td).rank { width: 40px; box-sizing: border-box; }
     .summary-board > thead th.name { width: 21%; }
-    .summary-board > thead th.rate { width: 17%; }
+    :is(#damage, #tanking) .summary-board > thead th.amount, #healing .summary-board > thead th.rate { width: 17%; }
     .summary-board td.name { overflow-wrap: anywhere; }
-    .summary-board td.rate { position: relative; isolation: isolate; font-weight: 700; }
-    td.rate .bar { position: absolute; inset: 4px auto 4px 2px; max-width: calc(100% - 4px); background: var(--share); z-index: -1; }
+    :is(#damage, #tanking) .summary-board td.amount, #healing .summary-board td.rate { position: relative; isolation: isolate; font-weight: 700; }
+    td.amount .bar { position: absolute; inset: 4px auto 4px 2px; max-width: calc(100% - 4px); background: var(--share); z-index: -1; }
     .pet-tag { font-size: .85em; font-weight: 400; }
-    button.expander { width: 100%; text-align: left; padding: .3rem 0; color: var(--link); font: inherit; font-weight: 650;
-      background: transparent; border: 0; cursor: pointer; overflow-wrap: anywhere; }
-    button.expander:hover:not(:disabled) { text-decoration: underline; }
-    button.expander:disabled { color: inherit; font-weight: inherit; cursor: inherit; }
+    :is(button.expander, button.contributors-toggle) { width: 100%; text-align: left; padding: .3rem 0; color: var(--link);
+      font: inherit; font-weight: 650; background: transparent; border: 0; cursor: pointer; overflow-wrap: anywhere; }
+    :is(button.expander, button.contributors-toggle):hover:not(:disabled) { text-decoration: underline; }
+    :is(button.expander, button.contributors-toggle):disabled { color: inherit; font-weight: inherit; cursor: inherit; }
     .expander-icon { display: inline-block; width: .4em; height: .4em; margin: 0 .7em .1em .08em;
       border: solid var(--accent); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
-    tr.row.expanded .expander-icon { transform: rotate(45deg); }
-    button.expander:disabled .expander-icon { display: none; }
+    .expander[aria-expanded="true"] .expander-icon, .contributors-toggle[aria-expanded="true"] .expander-icon { transform: rotate(45deg); }
+    button:disabled .expander-icon { display: none; }
+    .name-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .55rem; }
+    .name-actions button { width: auto; max-width: 100%; }
+    .name-actions .summary-details, .name-actions .group-action { padding: .16rem .34rem; font-size: .82em; font-weight: 500; }
+    .name-actions .summary-details { border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
+    .summary-details[aria-expanded="true"] { background: var(--selected); }
+    tr.contributor { background: var(--alt-row); }
+    tr.contributor > td.rank { box-shadow: inset 2px 0 var(--line); }
+    body.js tr.contributor:not(.open) { display: none; }
+    .summary-board > tbody > tr.contributor > td.name { padding-inline-start: 1.35rem; }
     .group-action { border: 1px solid var(--line); border-radius: .3rem; background: var(--surface);
       color: var(--link); cursor: pointer; padding: .14rem .38rem; font: inherit; text-decoration: none; }
     .group-action:hover { background: var(--selected); }
@@ -233,7 +242,10 @@ internal static class RaidReportStyle
       .summary-board > :is(thead, tbody) > tr > :is(th, td) { height: 37px; padding-inline: 4px; font-size: 13px; }
       .summary-board :is(th,td).rank { width: 24px; }
       .summary-board > thead th.name { width: 37%; }
-      .summary-board > thead th.rate { width: 24%; }
+      #damage .compact-columns .summary-board > thead th.name { width: 42%; }
+      :is(#damage, #tanking) .summary-board > thead th.amount, #healing .summary-board > thead th.rate { width: 28%; }
+      .name-actions { gap: 0 .25rem; }
+      .summary-board > tbody > tr.contributor > td.name { padding-inline-start: .75rem; }
       .compact-columns .summary-board > tbody > tr > td.num { overflow-wrap: anywhere; }
       .summary-board > tbody > tr.detail details { overflow-x: auto; }
       .summary-board .compact { min-width: 420px; }
@@ -258,13 +270,13 @@ internal static class RaidReportStyle
       .raid-setting-group { break-inside: avoid; }
       .raid-details::details-content { content-visibility: visible; }
       body.js .board-heading { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
-      .theme-toggle, nav.rail, .tools, .matrix-search, .group-action, .icon, .expander-icon { display: none !important; }
+      .theme-toggle, nav.rail, .tools, .matrix-search, .group-action, .summary-details, .icon, .expander-icon { display: none !important; }
       button.expander, button.swatch { border: 0; padding: 0; color: inherit; }
       thead th, table.matrix th[scope="row"] { position: static; }
       .scroll, .summary-scroll, .summary-scroll.wide-table, .death-log tr.detail details { max-height: none; overflow: visible; }
       svg { break-inside: avoid; }
       main > .pane[hidden] { display: block !important; }
-      body.js tr.detail:not(.open) { display: table-row !important; }
+      body.js tr.detail:not(.open), body.js tr.contributor:not([hidden]) { display: table-row !important; }
       /* A filtered-out row stays out of print, even when all its disclosures have been opened. */
       tr[hidden], main > .pane tr.row[hidden] + tr.detail { display: none !important; }
       table, tr { break-inside: auto; }

@@ -125,14 +125,14 @@ public sealed class RaidReportBuilderTest
         Assert.AreEqual(board.RaidStats.Total, report.Damage.GrandTotal, "the section's grand total is the board's raid total");
         Assert.AreEqual(board.StatsList.Count, report.Damage.Rows.Count, "every top-level board row reaches the report table");
 
-        var ranked = board.StatsList.OrderByDescending(row => row.Dps).ThenByDescending(row => row.Total)
+        var ranked = board.StatsList.OrderByDescending(row => row.Total)
             .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToList();
         for (var i = 0; i < ranked.Count; i++)
         {
             var expected = ranked[i];
             var actual = report.Damage.Rows[i];
             Assert.AreEqual(expected.Name, actual.Name, $"row {i + 1} name");
-            Assert.AreEqual(i + 1, actual.Rank, "the report ranks by DPS, not total damage");
+            Assert.AreEqual(i + 1, actual.Rank, "the report ranks by total damage, not DPS");
             Assert.AreEqual(expected.Total, actual.Total, $"{expected.Name} total");
             Assert.AreEqual(expected.Dps, actual.Rate, $"{expected.Name} rate");
             Assert.AreEqual(expected.Sdps, actual.RaidRate, $"{expected.Name} SDPS");
@@ -143,7 +143,7 @@ public sealed class RaidReportBuilderTest
     }
 
     [TestMethod]
-    public void Report_AHigherDpsRanksFirstDespiteLowerDamage()
+    public void Report_HigherTotalRanksFirstDespiteLowerDps()
     {
         var timeline = new EntityTimeline();
         const long start = 63912825600;
@@ -161,7 +161,7 @@ public sealed class RaidReportBuilderTest
         var fights = FightProjection.Build(facts, timeline, index.OnFact);
         var damage = Report(FightSummarySource.Build(fights, index, facts)).Damage;
         Assert.AreEqual(1600L, damage.GrandTotal);
-        CollectionAssert.AreEqual(new[] { (1, "Burst", 600L), (2, "Sustained", 1000L) },
+        CollectionAssert.AreEqual(new[] { (1, "Sustained", 1000L), (2, "Burst", 600L) },
             damage.Rows.Select(row => (row.Rank, row.Name, row.Total)).ToArray());
     }
 
@@ -243,7 +243,8 @@ public sealed class RaidReportBuilderTest
     [TestMethod]
     public void Report_PlayerPages_CoverHealersTanksAndRecipients()
     {
-        var report = Report(Scope(secondFightOnly: false));
+        var input = Scope(secondFightOnly: false);
+        var report = Report(input);
 
         var akira = report.Players.FirstOrDefault(page => page.Name == "Akira");
         Assert.IsNotNull(akira, "the top damage dealer gets a page");
@@ -257,6 +258,14 @@ public sealed class RaidReportBuilderTest
         Assert.IsTrue(akira.DamageDealt.Count > 0, "and the breakdown behind it");
         Assert.AreEqual(akira.DamageDone, akira.DamageDealt.Sum(row => row.Total),
             "the breakdown's contributors sum to the board row, so nothing is counted twice");
+
+        var pair = report.Damage.Rows.Single(row => row.Name == "Akira +Pets");
+        var desktop = Board(input, RaidReportLane.Damage)
+            ?? throw new AssertFailedException("damage board produced nothing");
+        CollectionAssert.AreEqual(desktop.Children[pair.Name].Select(row => (row.Name, row.Total, row.Dps, row.Sdps)).ToList(),
+            pair.Contributors.Select(row => (row.Name, row.Total, row.Rate, row.RaidRate)).ToList());
+        CollectionAssert.AreEqual(akira.DamageDealt.Select(row => row.Name).ToList(), pair.Contributors.Select(row => row.Name).ToList(),
+            "the same contributors in the same order let each child link to its own breakdown");
 
         var ysolde = report.Players.FirstOrDefault(page => page.Name == "Ysolde");
         Assert.IsNotNull(ysolde, "a healer gets a page even where she is not the top hitter");

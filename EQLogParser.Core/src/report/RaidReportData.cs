@@ -1,4 +1,4 @@
-// The data behind "Selected Fights → As HTML Raid Report": one frozen answer, three summaries, three
+// The data behind "Export Selected Fights → As HTML Raid Report": one frozen answer, three summaries, three
 // charts, spell counts by class, and a page per participant.
 //
 // Every number here was produced by the same builder the desktop boards use (see RaidReportBuilder); this file
@@ -103,7 +103,11 @@ internal sealed record RaidReportFilterGroup(string Name, IReadOnlyList<RaidRepo
 
 internal readonly record struct RaidReportFilter(string Name, bool Included);
 
-internal sealed record RaidReportFight(string Name, int Id, double BeginTime, double LastTime);
+internal sealed record RaidReportFight(string Name, int Id, double BeginTime, double LastTime, long Hp = 0)
+{
+  internal static RaidReportFight From(DerivedFight fight) =>
+    new(fight.Name, fight.Id, fight.BeginTime, fight.LastTime, fight.DamageToOwner);
+}
 
 /// <summary>A summary table and its charts.</summary>
 internal sealed class RaidSummarySection
@@ -115,7 +119,7 @@ internal sealed class RaidSummarySection
 
   internal long GrandTotal { get; init; }
 
-  /// <summary>Every name this lane saw, ranked by DPS for Damage and by total for the other lanes.</summary>
+  /// <summary>Every name this lane saw, ranked by its total.</summary>
   internal required IReadOnlyList<RaidReportRow> Rows { get; init; }
 
   /// <summary>This lane's top-ranked chart (up to <see cref="RaidReportBuilder.ChartSeriesLimit"/> names). Null when the lane has nothing to plot.</summary>
@@ -184,6 +188,9 @@ internal sealed class RaidReportRow
   internal long? ReceivedHealing { get; init; }
 
   internal string? Specials { get; init; }
+
+  /// <summary>The damage board's player and pet rows, in its own child order. Never counted as ranked rows.</summary>
+  internal IReadOnlyList<RaidReportRow> Contributors { get; init; } = [];
 }
 
 /// <summary>A chart of the lane's top ranked actors over log time.</summary>

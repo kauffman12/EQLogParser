@@ -40,7 +40,7 @@ public sealed class RaidReportRealCaptureTest
         var input = FightSummarySource.Build(hidden, index, run.Facts);
         input = input with { Heals = HealSummarySource.Materialize(run.HealFacts, input.AllRanges) };
 
-        var visible = selected.Select(fight => new RaidReportFight(fight.Name, fight.Id, fight.BeginTime, fight.LastTime)).ToArray();
+        var visible = selected.Select(RaidReportFight.From).ToArray();
         var scope = RaidReportScope.Freeze(input, visible, RaidReportOptions.Capture(0), run.Timeline, run.HealFacts);
 
         var prepare = Stopwatch.GetTimestamp();

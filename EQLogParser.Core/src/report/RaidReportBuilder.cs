@@ -132,7 +132,7 @@ internal static class RaidReportBuilder
     Func<RecordGroupCollection> tankingWalk = () => new TankGroupCollection(tanking.Groups, scope.Options.TankDamageType);
 
     damageSection = WithCharts(damageSection,
-      Chart("Top five by DPS", "Damage dealt per second", damageSection, damageWalk(), chartWindows, request.Stop),
+      Chart("Top five damage dealt", "Damage dealt per second", damageSection, damageWalk(), chartWindows, request.Stop),
       Chart(AggregateWord(RaidReportLane.Damage), "Damage dealt per second by every name", damageSection, damageWalk(), chartWindows, request.Stop, aggregate: true));
     healingSection = WithCharts(healingSection,
       Chart("Top five healing done", "Effective healing per second", healingSection, healingWalk(), chartWindows, request.Stop),
@@ -215,36 +215,12 @@ internal static class RaidReportBuilder
     if (stats?.StatsList is { Count: > 0 } list)
     {
       var rank = 0;
-      var ordered = lane == RaidReportLane.Damage
-        ? list.OrderByDescending(row => row.Dps).ThenByDescending(row => row.Total)
-        : list.OrderByDescending(row => row.Total);
-      foreach (var player in ordered.ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
-        .ThenBy(row => row.Name, StringComparer.Ordinal))
+      foreach (var player in list.OrderByDescending(row => row.Total)
+        .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ThenBy(row => row.Name, StringComparer.Ordinal))
       {
-        rank++;
-        var person = canHavePage(BaseOf(player.Name));
-        rows.Add(new RaidReportRow
-        {
-          Rank = rank,
-          Name = player.Name,
-          ClassName = string.IsNullOrEmpty(player.ClassName) ? null : player.ClassName,
-          IsPlayer = person,
-          PlayerKey = person ? RaidReportId.PlayerKey(BaseOf(player.Name)) : null,
-          Total = player.Total,
-          Seconds = player.TotalSeconds,
-          Rate = player.Dps,
-          RaidRate = player.Sdps,
-          PercentOfRaid = player.PercentOfRaid,
-          Hits = player.Hits,
-          Max = player.Max,
-          Average = player.Avg,
-          CritRate = player.CritRate,
-          PotentialHealing = lane == RaidReportLane.Healing ? player.Potential : 0,
-          Overhealing = lane == RaidReportLane.Healing ? player.Extra : 0,
-          OverhealingRate = lane == RaidReportLane.Healing ? player.ExtraRate : 0,
-          ReceivedHealing = received?.GetValueOrDefault(player.Name),
-          Specials = specials.GetValueOrDefault(player.OrigName ?? BaseOf(player.Name))
-        });
+        RaidReportRow[] contributors = lane == RaidReportLane.Damage && stats.Children.TryGetValue(player.Name, out var children)
+          ? [.. children.Select(child => ToRow(child, 0, []))] : [];
+        rows.Add(ToRow(player, ++rank, contributors));
       }
     }
 
@@ -256,6 +232,35 @@ internal static class RaidReportBuilder
       Rows = rows,
       Note = rows.Count == 0 ? "Nothing in this selection produced a row on this board." : null
     };
+
+    RaidReportRow ToRow(PlayerStats player, int rank, RaidReportRow[] contributors)
+    {
+      var name = BaseOf(player.Name);
+      var person = canHavePage(name);
+      return new RaidReportRow
+      {
+        Rank = rank,
+        Name = player.Name,
+        ClassName = string.IsNullOrEmpty(player.ClassName) ? null : player.ClassName,
+        IsPlayer = person,
+        PlayerKey = person ? RaidReportId.PlayerKey(name) : null,
+        Total = player.Total,
+        Seconds = player.TotalSeconds,
+        Rate = player.Dps,
+        RaidRate = player.Sdps,
+        PercentOfRaid = player.PercentOfRaid,
+        Hits = player.Hits,
+        Max = player.Max,
+        Average = player.Avg,
+        CritRate = player.CritRate,
+        PotentialHealing = lane == RaidReportLane.Healing ? player.Potential : 0,
+        Overhealing = lane == RaidReportLane.Healing ? player.Extra : 0,
+        OverhealingRate = lane == RaidReportLane.Healing ? player.ExtraRate : 0,
+        ReceivedHealing = received?.GetValueOrDefault(player.Name),
+        Specials = specials.GetValueOrDefault(player.OrigName ?? name),
+        Contributors = contributors
+      };
+    }
   }
 
   private static RaidSummarySection WithCharts(RaidSummarySection section, RaidReportChart? chart, RaidReportChart? raidChart) => new()

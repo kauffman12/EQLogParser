@@ -50,39 +50,31 @@
           <Separator/>
           <MenuItem x:Name="closeLogFile" Header="_Close" Click="CloseLogClick" IsEnabled="False" />
           <Separator/>
-          <MenuItem x:Name="saveLogFile" Header="_Export" IsEnabled="False">
+          <MenuItem x:Name="saveLogFile" Header="_Export Selected Fights" IsEnabled="False">
             <MenuItem.Icon>
               <fa:ImageAwesome Style="{StaticResource EQIconStyle}" Icon="Solid_FileExport" />
             </MenuItem.Icon>
-            <MenuItem Header="_Summary Tables as HTML" Click="MenuItemExportHtmlClick" ToolTip="The open summary tables, as HTML">
+            <MenuItem Header="As _Excel Workbook" Click="MenuItemExportExcelClick" ToolTip="Every damage, cast and heal row of the selected fights">
               <MenuItem.Icon>
-                <fa:ImageAwesome Style="{StaticResource EQIconStyle}" Icon="Solid_Table" />
+                <fa:ImageAwesome Style="{StaticResource EQIconStyle}" Icon="Solid_FileCode" />
               </MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="Selected Fights">
-              <MenuItem Header="As _Excel Workbook" Click="MenuItemExportExcelClick" ToolTip="Every damage, cast and heal row of the selected fights">
-                <MenuItem.Icon>
-                  <fa:ImageAwesome Style="{StaticResource EQIconStyle}" Icon="Solid_FileCode" />
-                </MenuItem.Icon>
-              </MenuItem>
-              <MenuItem Header="As HTML Raid _Report" Click="MenuItemExportRaidReportClick" ToolTip="One self-contained page: three summaries, a top-ten chart each, spell counts by class and a page per player">
-                <MenuItem.Icon>
-                  <fa:ImageAwesome Style="{StaticResource EQIconStyle}" Icon="Solid_Newspaper" />
-                </MenuItem.Icon>
-              </MenuItem>
-              <MenuItem Header="As Log _File" Click="MenuItemExportFightsClick" ToolTip="Original lines from the log file during the selected fights, without known chats">
-                <MenuItem.Icon>
-                  <fa:ImageAwesome Style="{StaticResource EQIconStyle}" Icon="Solid_File" />
-                </MenuItem.Icon>
-              </MenuItem>
+            <MenuItem Header="As HTML Raid _Report" Click="MenuItemExportRaidReportClick" ToolTip="An offline report with summary tables, charts, spell counts and player breakdowns">
+              <MenuItem.Icon>
+                <fa:ImageAwesome Style="{StaticResource EQIconStyle}" Icon="Solid_Newspaper" />
+              </MenuItem.Icon>
             </MenuItem>
-            <!--
-            <MenuItem Header="Npc Names" Click="MenuItemExportNpcNamesClick" ToolTip="Save Npc Names">
+            <MenuItem Header="As Log _File" Click="MenuItemExportFightsClick" ToolTip="Original lines from the log file during the selected fights, without known chats">
               <MenuItem.Icon>
                 <fa:ImageAwesome Style="{StaticResource EQIconStyle}" Icon="Solid_File" />
               </MenuItem.Icon>
             </MenuItem>
-           -->
+          </MenuItem>
+          <MenuItem x:Name="exportSummaryTables" Header="Export _Summary Tables as HTML" Click="MenuItemExportHtmlClick" IsEnabled="False"
+                    ToolTip="The open summary tables, as HTML">
+            <MenuItem.Icon>
+              <fa:ImageAwesome Style="{StaticResource EQIconStyle}" Icon="Solid_Table" />
+            </MenuItem.Icon>
           </MenuItem>
           <Separator/>
           <MenuItem Header="E_xit" Click="WindowClose" InputGestureText="Alt+F4" />

@@ -36,13 +36,17 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     private static RaidReportData Sample(IReadOnlyList<RaidReportPoint>? chartPoints = null,
-        IReadOnlyList<RaidSpellClassGroup>? spellClasses = null, RaidReportOptions? options = null) => new()
+        IReadOnlyList<RaidSpellClassGroup>? spellClasses = null, RaidReportOptions? options = null, bool folded = false) => new()
     {
         Title = HostileTitle,
         FightCount = 2,
         Fights =
         [
-            new RaidReportFight(HostileName, 1, 100, 160),
+            RaidReportFight.From(new DerivedFight
+            {
+                Name = HostileName, Id = 1, BeginTime = 100, LastTime = 160,
+                DamageToOwner = 23456, DamageByOwner = 8000, DamageTotal = 31456
+            }),
             new RaidReportFight(QuotedName, 2, 300, 360)
         ],
         FromTime = 100,
@@ -58,10 +62,15 @@ public sealed class RaidReportHtmlWriterTest
             [
                 new RaidReportRow
                 {
-                    Rank = 1, Name = HostileName, ClassName = "Wizard", IsPlayer = true,
+                    Rank = 1, Name = folded ? HostileName + " +Pets" : HostileName, ClassName = "Wizard", IsPlayer = true,
                     PlayerKey = RaidReportId.PlayerKey(HostileName), Total = 1234567890123L,
                     Seconds = 60, Rate = 20576131502, RaidRate = 3429355250, PercentOfRaid = 100f,
-                    Hits = 42, Max = 98765, Average = 29394473574, CritRate = 23.81f, Specials = "DX"
+                    Hits = 42, Max = 98765, Average = 29394473574, CritRate = 23.81f, Specials = "DX",
+                    Contributors = folded ?
+                    [
+                        new RaidReportRow { Name = "DD", Total = 1234567890113L, Rate = 120 },
+                        new RaidReportRow { Name = "Warder", Total = 10, Rate = 2 }
+                    ] : []
                 },
                 new RaidReportRow { Rank = 2, Name = "A stone sentinel", Total = 10, Seconds = 5, Rate = 2, RaidRate = 1, PercentOfRaid = 0f }
             ],
@@ -442,13 +451,13 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     [TestMethod]
-    [DataRow("damage", "#|Name|DPS|Damage|Sec|Class|% Total|SDPS|# Hits|Av Hit|Max Hit|% Crit|Specials", "DPS",
-        "1|20576131502|1234567890123|60|10000|3429355250|42|29394473574|98765|2381")]
+    [DataRow("damage", "#|Name|Damage|% Total|Class|Sec|DPS|SDPS|# Hits|Av Hit|Max Hit|% Crit|Specials", "Damage",
+        "1|1234567890123|10000|60|20576131502|3429355250|42|29394473574|98765|2381")]
     [DataRow("healing", "#|Name|HPS|Healing|Over Healed|% Over|Potential Heals|Sec|Class|% Total|SHPS|# Heals|Av Heal|Max Heal|% Crit|Specials",
         "Healing", "1|133|4000|1500|2727|5500|30|10000|11|8|500|1500|3750")]
-    [DataRow("tanking", "#|Name|DPS|Damaged|Healed|Sec|Class|% Total|SDPS|# Hits|Av Hit|Max Hit|Specials", "Damaged",
-        "1|30|900|4000|30|10000|2|9|100|300")]
-    public void Write_SummaryUsesDesktopValuesWithRateFirst(string paneId, string expectedColumns,
+    [DataRow("tanking", "#|Name|Damage|% Total|Class|Sec|DPS|SDPS|Healed|# Hits|Av Hit|Max Hit|Specials", "Damage",
+        "1|900|10000|30|30|2|4000|9|100|300")]
+    public void Write_SummaryUsesDesktopValuesAndSortsByTotal(string paneId, string expectedColumns,
         string sortedBy, string expectedSortKeys)
     {
         var pane = Pane(Render(Sample()), paneId);
@@ -459,14 +468,16 @@ public sealed class RaidReportHtmlWriterTest
         Assert.AreEqual(sortedBy, headers.Single(header => header.Attribute("aria-sort")?.Value == "descending").Value);
 
         var optional = Regex.Matches(pane, "data-column=\"(\\d+)\">").Select(match => int.Parse(match.Groups[1].Value)).ToList();
-        CollectionAssert.AreEqual(Enumerable.Range(4, columns.Count - 4).ToList(), optional,
-            "the narrow view and picker must leave rank, name, rate and amount intact");
+        var pinned = columns.Where((_, index) => !optional.Contains(index)).ToArray();
+        CollectionAssert.AreEqual(paneId == "healing" ? new[] { "#", "Name", "HPS", "Healing" } : new[] { "#", "Name", "Damage", "DPS" },
+            pinned, "the narrow view must leave rank, name, rate and amount visible");
 
         var firstRow = System.Text.RegularExpressions.Regex.Match(pane, "<tr class=\"row\"[^\\n]+</tr>");
         var cells = XElement.Parse(firstRow.Value).Elements("td").ToList();
         Assert.AreEqual(columns.Count, cells.Count);
         Assert.AreEqual(expectedSortKeys, string.Join('|', cells.Attributes("data-sort").Select(key => key.Value)));
         if (paneId == "healing") Assert.AreEqual("27.27%", cells[columns.IndexOf("% Over")].Value);
+        else Assert.AreEqual(columns.IndexOf("Damage"), cells.FindIndex(cell => cell.Element("span")?.Attribute("class")?.Value == "bar"));
     }
 
     /*
@@ -515,10 +526,11 @@ public sealed class RaidReportHtmlWriterTest
         Assert.IsFalse(Pane(html, "healing").Contains("id=\"" + hostile + "-damage\"", StringComparison.Ordinal),
             "the same breakdown printed in two panes");
 
-        // A direct band link looks up its owner as the immediately preceding row.
+        // A direct band link looks up its owner past any intervening contributors.
         var bands = Regex.Matches(html, "<tr class=\"detail\" id=\"");
         var owned = Regex.Matches(html,
-            "<tr class=\"row\"[^>]*data-band=\"(?<id>[^\"]+)\"[^>]*>[^\n]*</tr>\\s*<tr class=\"detail\" id=\"\\k<id>\"");
+            "<tr class=\"row\"[^>]*data-band=\"(?<id>[^\"]+)\"[^>]*>[^\n]*</tr>\\s*"
+            + "(?:<tr class=\"contributor\"[^\n]*</tr>\\s*)*<tr class=\"detail\" id=\"\\k<id>\"");
         Assert.IsTrue(bands.Count > 0, "the fixture writes no drill-in band to resolve");
         Assert.AreEqual(bands.Count, owned.Count, "a band is separated from the row that carries its id");
     }
@@ -545,6 +557,32 @@ public sealed class RaidReportHtmlWriterTest
         Assert.IsFalse(Pane(html, "tanking").Contains(received, StringComparison.Ordinal), "the tanking pane has no row of theirs to expand");
         Assert.IsFalse(players.Contains("id=\"" + hostile + "-damage\"", StringComparison.Ordinal),
             "the Players pane repeated a breakdown a board row already hosts");
+    }
+
+    [TestMethod]
+    public void Write_FoldedRowHasSeparateContributorAndDetailsActions()
+    {
+        var damage = Pane(Render(Sample(folded: true)), "damage");
+        var band = RaidReportId.PlayerKey(HostileName) + "-damage-band";
+        var parent = XElement.Parse(Regex.Match(damage, "<tr class=\"row\"[^\\n]*</tr>").Value);
+        var buttons = parent.Descendants("button").ToList();
+        Assert.AreEqual(band, buttons.Single(button => button.Value == "Details").Attribute("aria-controls")?.Value);
+        var ids = (string?)buttons.Single(button => button.Attribute("class")?.Value == "contributors-toggle").Attribute("aria-controls");
+        var children = Regex.Matches(damage, "<tr class=\"contributor\"[^\\n]*</tr>").Select(match => XElement.Parse(match.Value)).ToList();
+        Assert.AreEqual(2, children.Count);
+        Assert.AreEqual(ids, string.Join(' ', children.Attributes("id").Select(id => id.Value)));
+        Assert.AreEqual("#" + band + "-part-0", children[0].Descendants("a").Single().Attribute("href")?.Value);
+        StringAssert.Contains(damage, "id=\"" + band + "-part-0\"><td");
+        Assert.IsFalse(children[1].Descendants("a").Any(), "an empty contributor breakdown offers no dead link");
+    }
+
+    [TestMethod]
+    public void Write_FightListUsesRoundedNpcDamageWithAnExactSortKey()
+    {
+        var fights = Pane(Render(Sample()), "fights");
+        StringAssert.Contains(fights, ">HP</th>");
+        StringAssert.Contains(fights, "data-sort=\"23456\">23K</td>");
+        Assert.DoesNotContain("About fight times", fights);
     }
 
     [TestMethod]

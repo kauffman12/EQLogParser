@@ -249,15 +249,14 @@ internal static class RaidReportHtmlWriter
     writer.Write("\" aria-describedby=\"");
     context.Attribute(anchor + "-note");
     writer.Write("\">\n<thead><tr>");
-    var sort = section.Lane == RaidReportLane.Damage ? SummaryField.Rate : SummaryField.Total;
-    foreach (var column in columns) Header(context, column.Word, column.Classes, descending: column.Field == sort);
+    foreach (var column in columns) Header(context, column.Word, column.Classes, descending: column.Field == SummaryField.Total);
     writer.Write("</tr></thead>\n<tbody>\n");
 
-    var peakRate = sort == SummaryField.Rate ? Math.Max(1, section.Rows[0].Rate) : 0;
+    var peakTotal = section.Lane == RaidReportLane.Healing ? 0 : Math.Max(1, section.Rows[0].Total);
     foreach (var row in section.Rows)
     {
       context.Stop.ThrowIfCancellationRequested();
-      BoardRow(section.Lane, row, columns, peakRate, context);
+      BoardRow(section.Lane, row, columns, peakTotal, context);
     }
 
     writer.Write("</tbody>\n</table>\n</div>\n</section>\n");
@@ -278,23 +277,30 @@ internal static class RaidReportHtmlWriter
     var columns = new List<SummaryColumn>
     {
       new(SummaryField.Rank, "#", "rank sort", false),
-      new(SummaryField.Name, "Name", "name sort", false),
-      new(SummaryField.Rate, rate, "rate num sort", false),
-      new(SummaryField.Total, total, "amount num sort", false)
+      new(SummaryField.Name, "Name", "name sort", false)
     };
-
+    var rateColumn = new SummaryColumn(SummaryField.Rate, rate, "rate num sort", false);
     var healing = lane == RaidReportLane.Healing;
+    if (healing) columns.Add(rateColumn);
+    columns.Add(new(SummaryField.Total, total, "amount num sort", false));
     if (healing)
     {
       columns.Add(new(SummaryField.Overhealing, "Over Healed"));
       columns.Add(new(SummaryField.OverhealingRate, "% Over"));
       columns.Add(new(SummaryField.PotentialHealing, "Potential Heals"));
+      columns.Add(new(SummaryField.Seconds, "Sec"));
+      if (hasClasses) columns.Add(new(SummaryField.Class, "Class", "class sort"));
+      columns.Add(new(SummaryField.Share, "% Total"));
     }
-    if (lane == RaidReportLane.Tanking) columns.Add(new(SummaryField.Healed, "Healed"));
-    columns.Add(new(SummaryField.Seconds, "Sec"));
-    if (hasClasses) columns.Add(new(SummaryField.Class, "Class", "class sort"));
-    columns.Add(new(SummaryField.Share, "% Total"));
+    else
+    {
+      columns.Add(new(SummaryField.Share, "% Total"));
+      if (hasClasses) columns.Add(new(SummaryField.Class, "Class", "class sort"));
+      columns.Add(new(SummaryField.Seconds, "Sec"));
+      columns.Add(rateColumn);
+    }
     columns.Add(new(SummaryField.RaidRate, scaled));
+    if (lane == RaidReportLane.Tanking) columns.Add(new(SummaryField.Healed, "Healed"));
     columns.Add(new(SummaryField.Hits, healing ? "# Heals" : "# Hits"));
     columns.Add(new(SummaryField.Average, healing ? "Av Heal" : "Av Hit"));
     columns.Add(new(SummaryField.Max, healing ? "Max Heal" : "Max Hit"));
@@ -304,31 +310,54 @@ internal static class RaidReportHtmlWriter
   }
 
   private static void BoardRow(RaidReportLane lane, RaidReportRow row, IReadOnlyList<SummaryColumn> columns,
-    long peakRate, RenderContext context)
+    long peakTotal, RenderContext context)
   {
-    var writer = context.Writer;
     var page = context.PageOf(row.PlayerKey);
     var groups = page is null ? [] : LaneGroups(lane, page).Where(group => group.Rows.Count > 0).ToList();
     var bandId = page is not null && groups.Count > 0 ? BandId(page.Key, lane) : null;
     OpenRow(row.Name, row.ClassName, bandId, context);
+    BoardCells(lane, row, columns, peakTotal, bandId, partTarget: null, context);
+    context.Write("</tr>\n");
 
+    var hasContributors = row.Contributors.Count > 0;
+    for (var i = 0; i < row.Contributors.Count; i++)
+    {
+      context.Stop.ThrowIfCancellationRequested();
+      context.Write("<tr class=\"contributor\" id=\"");
+      context.Attribute(ContributorId(row.Rank, i));
+      context.Write("\">");
+      var target = bandId is not null && i < groups[0].Rows.Count && groups[0].Rows[i].Children.Count > 0
+        ? ContributorBreakdownId(bandId, i) : null;
+      BoardCells(lane, row.Contributors[i], columns, peakTotal, bandId: null, target, context);
+      context.Write("</tr>\n");
+    }
+
+    if (bandId is not null && page is not null)
+      DetailBand(page.Key, bandId, columns.Count, groups, context, hasContributors);
+  }
+
+  private static void BoardCells(RaidReportLane lane, RaidReportRow row, IReadOnlyList<SummaryColumn> columns,
+    long peakTotal, string? bandId, string? partTarget, RenderContext context)
+  {
+    var writer = context.Writer;
     foreach (var column in columns)
     {
       switch (column.Field)
       {
         case SummaryField.Rank:
-          Cell(context, row.Rank, Number(row.Rank), "rank");
+          if (row.Rank > 0) Cell(context, row.Rank, Number(row.Rank), "rank");
+          else writer.Write("<td class=\"rank\"></td>");
           break;
         case SummaryField.Name:
           writer.Write("<td class=\"name\">");
-          PlayerName(bandId, row.Name, lane.ToString(), context);
+          SummaryName(row, lane, bandId, partTarget, context);
           writer.Write("</td>");
           break;
         case SummaryField.Rate:
-          Cell(context, row.Rate, Number(row.Rate), "num rate", peakRate > 0 ? 100d * row.Rate / peakRate : null);
+          Cell(context, row.Rate, Number(row.Rate), "num rate");
           break;
         case SummaryField.Total:
-          Cell(context, row.Total, Number(row.Total), "num amount");
+          Cell(context, row.Total, Number(row.Total), "num amount", peakTotal > 0 ? 100d * row.Total / peakTotal : null);
           break;
         case SummaryField.Overhealing:
           Cell(context, row.Overhealing, Number(row.Overhealing));
@@ -383,9 +412,49 @@ internal static class RaidReportHtmlWriter
           throw new ArgumentOutOfRangeException(nameof(columns));
       }
     }
+  }
 
-    writer.Write("</tr>\n");
-    if (bandId is not null && page is not null) DetailBand(page.Key, bandId, columns.Count, groups, context);
+  private static string ContributorId(int rank, int index) =>
+    $"contributor-{rank.ToString(CultureInfo.InvariantCulture)}-{index.ToString(CultureInfo.InvariantCulture)}";
+
+  private static string ContributorBreakdownId(string bandId, int index) =>
+    bandId + "-part-" + index.ToString(CultureInfo.InvariantCulture);
+
+  private static void SummaryName(RaidReportRow row, RaidReportLane lane, string? bandId, string? partTarget, RenderContext context)
+  {
+    if (row.Contributors.Count > 0)
+    {
+      context.Write("<div class=\"name-actions\"><button type=\"button\" class=\"contributors-toggle\" disabled=\"disabled\" "
+        + "aria-expanded=\"false\" aria-controls=\"");
+      context.Attribute(string.Join(' ', row.Contributors.Select((_, index) => ContributorId(row.Rank, index))));
+      context.Write("\" aria-label=\"");
+      context.Attribute(row.Name + " — player and pet rows");
+      context.Write("\"><span class=\"expander-icon\" aria-hidden=\"true\"></span>");
+      NameText(row.Name, context);
+      context.Write("</button>");
+      if (bandId is not null) SummaryDetails(row.Name, bandId, context);
+      context.Write("</div>");
+    }
+    else if (partTarget is not null)
+    {
+      context.Write("<div class=\"name-actions\"><span>");
+      NameText(row.Name, context);
+      context.Write("</span><a class=\"group-action\" href=\"#");
+      context.Attribute(partTarget);
+      context.Write("\" aria-label=\"");
+      context.Attribute("Details for " + row.Name);
+      context.Write("\">Details</a></div>");
+    }
+    else PlayerName(bandId, row.Name, lane.ToString(), context);
+  }
+
+  private static void SummaryDetails(string name, string bandId, RenderContext context)
+  {
+    context.Write("<button type=\"button\" class=\"expander summary-details\" hidden=\"hidden\" aria-expanded=\"false\" aria-controls=\"");
+    context.Attribute(bandId);
+    context.Write("\" aria-label=\"");
+    context.Attribute("Details for " + name);
+    context.Write("\">Details</button>");
   }
 
   /*
@@ -430,13 +499,13 @@ internal static class RaidReportHtmlWriter
   private static string BandId(string playerKey, RaidReportLane lane) => playerKey + "-" + lane.ToString().ToLowerInvariant() + "-band";
 
   /*
-   * The band is a table row, not a floating panel: it sits under the row it explains and moves with it when the board is sorted.
+   * The band is a table row after its owner and any contributor rows. Sorting moves all of them together.
    * It is NOT `hidden` in the markup — an unopened band is hidden by class, so with JavaScript off every breakdown is still in the
    * page as a native disclosure. The `hidden` attribute is reserved for rows a filter removed, which even printing leaves removed:
    * filtered out is the operator's own answer, not something the printer should quietly undo.
    */
   private static void DetailBand(string playerKey, string bandId, int colspan,
-    IReadOnlyList<BreakdownGroup> groups, RenderContext context)
+    IReadOnlyList<BreakdownGroup> groups, RenderContext context, bool hasContributors = false)
   {
     var writer = context.Writer;
     writer.Write("<tr class=\"detail\" id=\"");
@@ -447,12 +516,12 @@ internal static class RaidReportHtmlWriter
     context.Text(string.Join(" · ", groups.Select(group => group.Heading)));
     writer.Write("</summary>\n");
 
-    foreach (var group in groups) BreakdownSection(playerKey, group, context);
+    foreach (var group in groups) BreakdownSection(playerKey, group, context, hasContributors ? bandId : null);
 
     writer.Write("</details>\n</td></tr>\n");
   }
 
-  private static void BreakdownSection(string playerKey, BreakdownGroup group, RenderContext context)
+  private static void BreakdownSection(string playerKey, BreakdownGroup group, RenderContext context, string? contributorBand)
   {
     var writer = context.Writer;
     writer.Write("<h4>");
@@ -463,7 +532,7 @@ internal static class RaidReportHtmlWriter
     writer.Write(")</h4>\n<div id=\"");
     context.Attribute(playerKey + group.AnchorSuffix);
     writer.Write("\">\n");
-    BreakdownTable(group.Rows, group.Unit, context);
+    BreakdownTable(group.Rows, group.Unit, context, contributorBand);
     writer.Write("</div>\n");
   }
 
@@ -859,11 +928,8 @@ internal static class RaidReportHtmlWriter
 
   /*
    * The selection itself, as a table rather than a paragraph: an operator exporting twenty thousand fight lives is not served by a
-   * summary line at the top and nothing else. This table is also the one place a report writes tens of thousands of rows, so it
-   * carries no per-cell sort keys and no duplicated name: the clock text is ISO (`yyyy-MM-dd HH:mm:ss`), which sorts correctly as
-   * text, and the filter reads the first cell. Measured on eqlog_Ikkydruid_thj.txt at 25,017 lives, the keys this saves were 4.4 MB
-   * of an 8.2 MB file - about five times the size of every board in it. The Length column is therefore not sortable; a reader who
-   * wants it ordered by length has the two clock columns to sort by.
+   * summary line at the top and nothing else. HP alone needs a sort key: clock text is ISO, search reads the name cell, and
+   * Length isn't sortable. Avoid duplicating cell values in a table that can run to tens of thousands of rows.
    */
   private static void Fights(RaidReportData data, RenderContext context)
   {
@@ -875,8 +941,7 @@ internal static class RaidReportHtmlWriter
     Fact(context, "Selected", EncounterWords(data.Fights));
     Fact(context, "Envelope", ClockRange(data));
     Fact(context, "Combat duration", Duration(data.CombatSeconds));
-    writer.Write("</dl><details class=\"help-block\"><summary>About fight times</summary><p>The envelope includes time between "
-      + "selected fights. Combat duration is the union of accounting windows, including linked charm credit.</p></details>\n");
+    writer.Write("</dl>\n");
 
     if (data.Fights.Count == 0)
     {
@@ -887,6 +952,7 @@ internal static class RaidReportHtmlWriter
     Tools(context, "Find fight", data.Fights.Count, []);
     writer.Write("<div class=\"scroll\">\n<table class=\"board sortable\">\n<thead><tr>");
     Header(context, "Name", "name sort");
+    Header(context, "HP", "num sort");
     Header(context, "Initial Hit Time", "sort");
     Header(context, "Last Action Time", "sort");
     Header(context, "Length");
@@ -897,7 +963,9 @@ internal static class RaidReportHtmlWriter
       context.Stop.ThrowIfCancellationRequested();
       writer.Write("<tr class=\"row\"><td>");
       context.Text(fight.Name);
-      writer.Write("</td><td>");
+      writer.Write("</td>");
+      Cell(context, fight.Hp, StatsUtil.FormatTotals(fight.Hp, 0));
+      writer.Write("<td>");
       context.Text(Stamp(fight.BeginTime));
       writer.Write("</td><td>");
       context.Text(Stamp(fight.LastTime));
@@ -1112,13 +1180,18 @@ internal static class RaidReportHtmlWriter
       context.Write("\"><span aria-hidden=\"true\" class=\"expander-icon\"></span>");
     }
 
+    NameText(name, context);
+    if (bandId is not null) context.Write("</button>");
+  }
+
+  private static void NameText(string name, RenderContext context)
+  {
     if (name.EndsWith(" +Pets", StringComparison.Ordinal))
     {
       context.Text(name[..^6]);
       context.Write(" <span class=\"pet-tag\">+Pets</span>");
     }
     else context.Text(name);
-    if (bandId is not null) context.Write("</button>");
   }
 
   // The desktop's marks, drawn offline in currentColor and always paired with visible text.
@@ -1187,6 +1260,7 @@ internal static class RaidReportHtmlWriter
     "% Over" => "the share of Potential Heals that was overhealing.",
     "% Crit" => "the share of hits or heals that were critical.",
     "Specials" => SpecialsLegend,
+    "HP" => "damage received by this target during the fight.",
     _ => null
   };
 
@@ -1286,7 +1360,7 @@ internal static class RaidReportHtmlWriter
     context.Write("\">");
   }
 
-  private static void BreakdownTable(IReadOnlyList<RaidBreakdownRow> rows, string unit, RenderContext context)
+  private static void BreakdownTable(IReadOnlyList<RaidBreakdownRow> rows, string unit, RenderContext context, string? contributorBand)
   {
     if (rows.Count == 0)
     {
@@ -1302,16 +1376,22 @@ internal static class RaidReportHtmlWriter
     Header(context, unit == "Heal" ? "Max Heal" : "Max Hit", "num");
     writer.Write("</tr></thead>\n<tbody>\n");
 
-    foreach (var row in rows) BreakdownRow(row, context, 0);
+    for (var i = 0; i < rows.Count; i++)
+      BreakdownRow(rows[i], context, 0, contributorBand is null ? null : ContributorBreakdownId(contributorBand, i));
 
     writer.Write("</tbody>\n</table>\n");
   }
 
-  private static void BreakdownRow(RaidBreakdownRow row, RenderContext context, int depth)
+  private static void BreakdownRow(RaidBreakdownRow row, RenderContext context, int depth, string? id = null)
   {
     var writer = context.Writer;
     writer.Write("<tr class=\"");
     writer.Write(row.IsGroup ? "group" : "leaf");
+    if (id is not null)
+    {
+      writer.Write("\" id=\"");
+      context.Attribute(id);
+    }
     writer.Write("\"><td class=\"name depth");
     writer.Write(Number(depth));
     writer.Write('"');
@@ -1338,9 +1418,8 @@ internal static class RaidReportHtmlWriter
 
   private static (string Total, string Rate, string ScaledRate) LaneWords(RaidReportLane lane) => lane switch
   {
-    RaidReportLane.Damage => ("Damage", "DPS", "SDPS"),
+    RaidReportLane.Damage or RaidReportLane.Tanking => ("Damage", "DPS", "SDPS"),
     RaidReportLane.Healing => ("Healing", "HPS", "SHPS"),
-    RaidReportLane.Tanking => ("Damaged", "DPS", "SDPS"),
     _ => throw new ArgumentOutOfRangeException(nameof(lane), lane, null)
   };
 
@@ -1612,6 +1691,12 @@ internal static class RaidReportHtmlWriter
         return id ? document.getElementById(id) : null;
       }
 
+      function eachContributor(row, action) {
+        for (var item = row.nextElementSibling; item && item.classList.contains('contributor'); item = item.nextElementSibling) {
+          action(item);
+        }
+      }
+
       function openBand(row, open) {
         var band = bandOf(row);
         if (!band || band.hidden) return;
@@ -1633,6 +1718,7 @@ internal static class RaidReportHtmlWriter
 
         var band = target.closest('tr.detail');
         var owner = band && band.previousElementSibling;
+        while (owner && owner.classList.contains('contributor')) owner = owner.previousElementSibling;
         if (owner && bandOf(owner) === band) {
           // A link to a filtered row clears only that destination pane's filters.
           if (owner.hidden && resetFilters.has(pane)) resetFilters.get(pane)();
@@ -1662,7 +1748,17 @@ internal static class RaidReportHtmlWriter
       });
       window.addEventListener('hashchange', fromHash);
 
+      each(document.querySelectorAll('.contributors-toggle'), function (button) {
+        button.disabled = false;
+        button.addEventListener('click', function () {
+          var open = button.getAttribute('aria-expanded') !== 'true';
+          button.setAttribute('aria-expanded', String(open));
+          eachContributor(button.closest('tr.row'), function (row) { row.classList.toggle('open', open); });
+        });
+      });
+
       each(document.querySelectorAll('tr.row[data-band] .expander'), function (button) {
+        button.hidden = false;
         button.disabled = false;
         button.addEventListener('click', function () {
           var row = button.closest('tr.row');
@@ -1676,12 +1772,12 @@ internal static class RaidReportHtmlWriter
         charts.addEventListener('toggle', function () { button.setAttribute('aria-expanded', String(charts.open)); });
       });
 
-      // Sorting moves a row together with the band that belongs to it.
+      // Sorting moves a row together with its contributors and breakdown.
       function groupsOf(tableBody) {
         var out = [];
         each(tableBody.rows, function (row) {
           if (row.classList.contains('row')) out.push([row]);
-          else if (row.classList.contains('detail') && out.length) out[out.length - 1].push(row);
+          else if (row.matches('.contributor, .detail') && out.length) out[out.length - 1].push(row);
         });
         return out;
       }
@@ -1745,14 +1841,14 @@ internal static class RaidReportHtmlWriter
         }
       });
 
-      // The first four columns stay. Use the same breakpoint as the compact stylesheet.
+      // Rank, name, rate and amount stay. Use the same breakpoint as the compact stylesheet.
       var compact = window.matchMedia('(max-width: 800px)');
       var layoutColumns = [];
       each(document.querySelectorAll('.summary-board'), function (table) {
         var host = table.parentElement;
         var columns = table.closest('.pane').querySelectorAll('[data-column]');
         var choices = new Map();
-        var rows = table.tBodies[0].querySelectorAll('tr.row');
+        var rows = table.tBodies[0].querySelectorAll('tr.row, tr.contributor');
         var bands = table.tBodies[0].querySelectorAll('tr.detail > td');
         var header = table.tHead.rows[0];
 
@@ -1820,6 +1916,7 @@ internal static class RaidReportHtmlWriter
               band.hidden = !keep;
             }
             row.hidden = !keep;
+            eachContributor(row, function (contributor) { contributor.hidden = !keep; });
             if (keep) shown++;
           });
           var filtered = !!(query || want);

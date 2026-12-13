@@ -367,7 +367,7 @@ namespace EQLogParser
         var members = new HashSet<DerivedFight>(snapshot.AllFights);
         if (selected.Any(fight => !members.Contains(fight) || fight.RaidPet)) return null;
         var visible = selected.OrderBy(fight => fight.BeginTime).ThenBy(fight => fight.Id)
-          .Select(fight => new RaidReportFight(fight.Name, fight.Id, fight.BeginTime, fight.LastTime)).ToArray();
+          .Select(RaidReportFight.From).ToArray();
         var input = BuildSummaryInput(snapshot, selected);
         var report = RaidReportScope.Freeze(input, visible, options, snapshot.Timeline, snapshot.Heals, stop);
         return _disposed ? null : report;

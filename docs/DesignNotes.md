@@ -20002,7 +20002,7 @@ clearing and All Fights isolation (Windows-only). It does not exercise nonempty 
 
 ## The HTML raid report is one file, and its numbers are the boards' own
 
-**Selected Fights → As HTML Raid Report** writes one offline `.html`. The table is the first thing to read: compact raid
+**File → Export Selected Fights → As HTML Raid Report** writes one offline `.html`. The table is the first thing to read: compact raid
 context, **DPS Summary · Healing · Tanking**, then the supporting views (Spell Counts · Fight List · Players · Death Log,
 under **More** on narrow screens). One pane is visible at a time; without script the ordinary links reach all panes in document order.
 Exact timestamps and the read-only Damage, Healing and Tanking settings live in **Raid details**. Each setting says
@@ -20010,12 +20010,12 @@ Exact timestamps and the read-only Damage, Healing and Tanking settings live in 
 The writer encodes user text and ships inline CSS, SVG and fixed script; nothing reaches for the network. Summary Tables as
 HTML and the Excel raw-row contract are unchanged.
 
-**DPS Summary opens first and ranks by DPS**, not damage. Ties use damage then stable name. Its comparison bars are relative
-to the highest DPS in the export, not a percent of damage or a scale that changes when the reader searches. Damage and Sec
-remain available to put a short burst in context; **#** keeps the opening rank even when a different column is sorted. The
-other two summaries still rank by total. Rank, name, rate and total are always visible in a summary; optional columns start
-collapsed on narrow screens, with a per-pane **Columns** picker. Hiding a column does not change cell indices or sort keys;
-the breakdown span follows the visible columns. No Class column or filter is offered on a board with no classes.
+**DPS Summary opens first. Every summary ranks by total**, ties by stable name. Damage is the primary column on DPS Summary
+and Tanking; its bars are relative to the largest damage total in that export and do not rescale after filtering. DPS sits
+beside SDPS. **#** keeps the opening rank even after sorting a different column. Rank, name, rate and total stay visible on
+narrow screens; other columns start hidden and are available in **Columns**. Hiding a column does not change cell indices or
+sort keys, and detail spans follow the visible columns. Fight List HP is the selected life's `DamageToOwner`, rounded like
+the desktop list and sorted by the exact amount. It is neither the full damage exchange nor the NPC Stats health estimate.
 
 **Reports open in Light**, regardless of the app theme and without needing script. The reader can switch to Dark for the
 open page without changing the file or the app setting. Both palettes use the app's accents and share the same stylesheet;
@@ -20024,10 +20024,11 @@ chart paths and swatches use the same colour roles. Dark applies only on screen,
 **The board is the workspace and its band is the drill-in.** A lane owns one band per row (`LaneGroups`), holding exactly the
 breakdowns that lane can explain — Damage dealt for Damage; by-spell and by-target for Healing; damage taken plus healing
 received by healer and by spell for Tanking — so a name's numbers appear once, under the number that raised the question.
-The band is a `tr.detail` **inside the board's own tbody**, immediately after its owning row so the two move together
-through a sort. The Players pane uses the same owner and expander for groups no board row can host. Breakdown tables are
-not themselves sortable: their row order puts spells under their groups and contributors. The player's name is the disclosure
-button; rows with no band are plain text. Charts are closed by default and open from the table toolbar; labelled legend toggles
+The band is a `tr.detail` **inside the board's own tbody**, after its owning row and any player/pet rows. A folded DPS row's
+chevron reveals the desktop builder's `CombinedStats.Children` in the same columns. The separate **Details** action opens
+the breakdown; a contributor's Details points into that same table at its own spell groups. Sorting moves the entire bundle;
+filtering and column visibility apply to the bundle, while ranks and row counts ignore its children. Other rows use the name
+as the disclosure, and the Players pane hosts groups left over from the boards. Breakdown tables preserve their group order. Charts are closed by default and open from the table toolbar; labelled legend toggles
 say whether a series is shown. The ordinary summary tables use page scrolling and sticky headers. Back to a URL with no fragment
 returns to DPS Summary. A rail link selects its pane without opening a disclosure, and does not reset its sort or filters. A breakdown link opens its exact band even if the fragment did not change, whether the reader
 clicks its word or arrow. If the target is filtered out, only the destination pane's filters are cleared. In a spell matrix, the

@@ -1519,6 +1519,7 @@ namespace EQLogParser
             {
               closeLogFile.IsEnabled = true;
               saveLogFile.IsEnabled = true;
+              exportSummaryTables.IsEnabled = true;
               OpenDamageOverlayIfEnabled(true, false, revealOnContent: true);
               SubscribeOverlayFights();
             }, DispatcherPriority.DataBind);
@@ -1700,6 +1701,7 @@ namespace EQLogParser
         CloseDamageOverlay(false);
         closeLogFile.IsEnabled = false;
         saveLogFile.IsEnabled = false;
+        exportSummaryTables.IsEnabled = false;
         MainActions.FireLogLoadingEvent(closedFile, false);
       }
       catch (Exception)
