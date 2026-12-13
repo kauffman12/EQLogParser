@@ -96,7 +96,8 @@ internal static class RaidReportStyle
     .board-toolbar { min-height: 52px; padding: .35rem 0; box-sizing: border-box; font-size: 13px; }
     .board-toolbar > .tools { flex: 1; }
     .tools input[type="search"] { margin-inline-start: auto; width: min(100%, 198px); }
-    .tools .count { white-space: nowrap; }
+    .tools .count, .sort-note { white-space: nowrap; }
+    .sort-note { color: var(--muted); }
     .pane > .tools, .matrix-search { margin: .6rem 0; }
     .matrix-search label { color: var(--muted); }
     input, select, .tools button, .columns > summary { font: inherit; max-width: 100%; padding: 6px 9px; color: var(--ink);
@@ -286,9 +287,8 @@ internal static class RaidReportStyle
       .scroll, .summary-scroll, .summary-scroll.wide-table, .death-log tr.detail details { max-height: none; overflow: visible; }
       svg { break-inside: avoid; }
       main > .pane[hidden] { display: block !important; }
-      body.js tr.detail:not(.open), body.js tr.contributor:not([hidden]) { display: table-row !important; }
-      /* A filtered-out row stays out of print, even when all its disclosures have been opened. */
-      tr[hidden], main > .pane tr.row[hidden] + tr.detail { display: none !important; }
+      /* Filtering marks the band itself, even when contributor rows sit between it and the owner. */
+      body.js :is(tr.detail, tr.contributor):not([hidden]) { display: table-row !important; }
       table, tr { break-inside: auto; }
     }
     """;

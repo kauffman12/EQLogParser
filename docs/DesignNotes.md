@@ -20014,8 +20014,8 @@ HTML export. It reads the selected fights, not the open summary panes. Excel kee
 and Tanking; its bars are relative to the largest damage total in that export and do not rescale after filtering. DPS sits
 beside SDPS. **#** keeps the opening rank even after sorting a different column. Rank, name, rate and total stay visible on
 narrow screens; other columns start hidden and are available in **Columns**. Hiding a column does not change cell indices or
-sort keys, and detail spans follow the visible columns. Fight List HP is the selected life's `DamageToOwner`, rounded like
-the desktop list and sorted by the exact amount. It is neither the full damage exchange nor the NPC Stats health estimate.
+sort keys, a hidden sort is named in the toolbar, and detail spans follow the visible columns. Fight List HP is the selected
+life's `DamageToOwner`, rounded like the desktop list and sorted by the exact amount. It is neither the full damage exchange nor the NPC Stats health estimate.
 
 **Reports open in Light**, regardless of the app theme and without needing script. The reader can switch to Dark for the
 open page without changing the file or the app setting. Both palettes use the app's accents and share the same stylesheet;
@@ -20037,7 +20037,8 @@ clicks its word or arrow. If the target is filtered out, only the destination pa
 filters walk only the board; matrix searches stay in their matrix. The markup tests do not execute the browser controls.
 Collapsed bands hide by class; `hidden` marks filtered rows and hidden columns. Sorting takes the row body **out of the
 document**, re-orders it and re-attaches once: appended to an attached `tbody` a 12,807-row Fight List cost 2.8 s, detached 6 ms.
-Print opens disclosures and restores all columns, then puts the reader's view back without undoing a filter.
+Print shows only unfiltered bands and contributor rows, using each row's own `hidden` state rather than its adjacency to the owner.
+It opens disclosures and restores all columns, then puts the reader's view back without undoing a filter.
 
 **Words carry meaning; marks only decorate.** An action's label is text inside the link (`Breakdown`, `Healers`, `Numbers`), never
 a lone icon whose words hide in `title` and `aria-label` — a reader scanning a column cannot see an attribute, and a bare mark beside

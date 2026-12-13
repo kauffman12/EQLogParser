@@ -1324,7 +1324,11 @@ internal static class RaidReportHtmlWriter
     }
     writer.Write("<button type=\"button\" class=\"clear-filters\" hidden>Clear filters</button>");
 
-    if (columns is not null) ColumnPicker(columns, context);
+    if (columns is not null)
+    {
+      writer.Write("<span class=\"sort-note\" role=\"status\" hidden></span>");
+      ColumnPicker(columns, context);
+    }
     if (chartId is not null)
     {
       writer.Write("<button type=\"button\" class=\"chart-toggle\" aria-expanded=\"false\" aria-controls=\"");
@@ -1849,6 +1853,7 @@ internal static class RaidReportHtmlWriter
           host.removeChild(tableBody);
           order.forEach(function (group) { group.forEach(function (row) { tableBody.appendChild(row); }); });
           host.insertBefore(tableBody, after || null);
+          table.dispatchEvent(new Event('sortchange'));
         }
       });
 
@@ -1857,7 +1862,9 @@ internal static class RaidReportHtmlWriter
       var layoutColumns = [];
       each(document.querySelectorAll('.summary-board'), function (table) {
         var host = table.parentElement;
-        var columns = table.closest('.pane').querySelectorAll('[data-column]');
+        var pane = table.closest('.pane');
+        var columns = pane.querySelectorAll('[data-column]');
+        var note = pane.querySelector('.sort-note');
         var choices = new Map();
         var rows = table.tBodies[0].querySelectorAll('tr.row, tr.contributor');
         var bands = table.tBodies[0].querySelectorAll('tr.detail > td');
@@ -1876,7 +1883,15 @@ internal static class RaidReportHtmlWriter
           each(bands, function (cell) { cell.colSpan = shown; });
           var showingOptional = shown > header.cells.length - columns.length;
           host.classList.toggle('compact-columns', !print && compact.matches && !showingOptional);
+          describeSort();
         }
+
+        function describeSort() {
+          var active = header.querySelector('th[aria-sort][hidden]');
+          note.hidden = !active;
+          note.textContent = active ? 'Sorted by ' + active.textContent.trim() + ' (' + active.getAttribute('aria-sort') + ')' : '';
+        }
+        table.addEventListener('sortchange', describeSort);
 
         // Use page scrolling unless the visible columns actually need their own horizontal scrollbar.
         if (typeof ResizeObserver === 'function') {
