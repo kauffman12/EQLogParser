@@ -10,6 +10,7 @@ internal static class RaidReportStyle
       --surface: #fff; --header: #f0f4f8; --alt-row: #f7f9fc;
       --ink: #202b35; --muted: #526273; --line: #d7e0e8; --control-line: #8394a4;
       --accent: #3d7baf; --link: #245b89; --selected: #e2eef9; --share: #d5e7f7;
+      --included: #216342; --excluded: #9b3734;
       --chart-1: #236ba6; --chart-2: #a65300; --chart-3: #257249; --chart-4: #ad3960; --chart-5: #7045a4;
       --chart-6: #08756e; --chart-7: #896500; --chart-8: #aa4835; --chart-9: #496c93; --chart-10: #5c761e;
       --chart-raid: #455366;
@@ -21,6 +22,7 @@ internal static class RaidReportStyle
         --surface: #242424; --header: #303030; --alt-row: #292929;
         --ink: #e1e1e1; --muted: #b4bec8; --line: #41464b; --control-line: #727a83;
         --accent: #4f9fe2; --link: #96c9f4; --selected: #243c50; --share: #284459;
+        --included: #a5dcb7; --excluded: #ffa9a5;
         --chart-1: #65b4f6; --chart-2: #ffb454; --chart-3: #7fd88f; --chart-4: #f47b9c; --chart-5: #b995fa;
         --chart-6: #5fdcd2; --chart-7: #ffd166; --chart-8: #ff8a5c; --chart-9: #9ecbff; --chart-10: #c2e59c;
         --chart-raid: #c3cbd5;
@@ -54,9 +56,23 @@ internal static class RaidReportStyle
     .phone-theme { display: none; }
     .raid-facts, .more ul, .column-options { background: var(--surface); border: 1px solid var(--line);
       box-shadow: 0 4px 12px #0002; border-radius: 4px; }
-    .raid-facts { position: absolute; right: 0; top: 100%; box-sizing: border-box; width: min(100%, 31rem); padding: .65rem .9rem; }
+    .raid-facts { position: absolute; right: 0; top: 100%; box-sizing: border-box; width: min(100%, 34rem);
+      max-height: calc(100dvh - 5rem); overflow: auto; padding: .8rem 1rem; }
     .raid-facts .facts { margin: .2rem 0; }
-    .raid-facts p { margin: .7rem 0 0; }
+    .raid-facts h2 { margin: .9rem 0 .45rem; font-size: 1rem; }
+    .raid-facts p { margin: .75rem 0 0; font-size: 13px; }
+    .raid-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: .55rem .9rem; }
+    .raid-setting-group:first-child { grid-row: span 2; }
+    .raid-setting-group h3 { margin: 0; padding: .28rem .45rem; background: var(--header); font-size: 13px; }
+    .raid-setting-group dl, .raid-setting-group dd { margin: 0; }
+    .raid-setting-group dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: .4rem;
+      padding: .27rem .45rem; border-bottom: 1px solid var(--line); }
+    .raid-setting-group dd { font-size: 12px; white-space: nowrap; }
+    .raid-setting-group dd > span { display: inline-block; width: 1em; margin-inline-end: .22em; text-align: center; }
+    .raid-setting-group .included { color: var(--included); }
+    .raid-setting-group .excluded { color: var(--excluded); font-weight: 650; }
+    .raid-setting-group .included > span::before { content: "\2713"; }
+    .raid-setting-group .excluded > span::before { content: "\00D7"; }
 
     nav.rail { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; height: 44px;
       box-sizing: border-box; background: var(--surface); border-bottom: 1px solid var(--control-line); }
@@ -91,7 +107,8 @@ internal static class RaidReportStyle
     .columns > summary, .raid-details > summary { display: block; }
     :is(.columns, .more) > summary::after { content: "\25BE"; margin-inline-start: .3em; }
     :is(.columns, .more)[open] > summary::after { content: "\25B4"; }
-    .column-options { position: absolute; right: 0; top: calc(100% + 3px); z-index: 3; padding: .35rem; min-width: max-content; }
+    .column-options { position: absolute; right: 0; top: calc(100% + 3px); z-index: 3; padding: .35rem;
+      min-width: max-content; max-height: 55dvh; overflow: auto; }
     .column-options label { display: block; padding: .32rem .55rem; cursor: pointer; }
     .column-options label:hover { background: var(--selected); }
 
@@ -216,11 +233,17 @@ internal static class RaidReportStyle
       .summary-board .compact { min-width: 420px; }
     }
 
+    @media screen and (max-width: 500px) {
+      .raid-settings { grid-template-columns: minmax(0, 1fr); }
+      .raid-setting-group:first-child { grid-row: auto; }
+    }
+
     @media print {
       html { background: #fff; }
       body { padding: 0; }
       header.report, main > .pane { display: block; border: 0; margin: 0; padding: .45rem 0; }
-      .raid-facts { position: static; width: auto; border: 0; box-shadow: none; }
+      .raid-facts { position: static; width: auto; max-height: none; overflow: visible; border: 0; box-shadow: none; }
+      .raid-setting-group { break-inside: avoid; }
       .raid-details::details-content { content-visibility: visible; }
       body.js .board-heading { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
       .theme-toggle, nav.rail, .tools, .matrix-search, .group-action, .icon, .expander-icon { display: none !important; }

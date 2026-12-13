@@ -136,7 +136,10 @@ public sealed class RaidReportBuilderTest
             Assert.AreEqual(expected.Total, actual.Total, $"{expected.Name} total");
             Assert.AreEqual(expected.Dps, actual.Rate, $"{expected.Name} rate");
             Assert.AreEqual(expected.Sdps, actual.RaidRate, $"{expected.Name} SDPS");
+            Assert.AreEqual(expected.Avg, actual.Average, $"{expected.Name} Av Hit");
+            Assert.AreEqual(expected.CritRate, actual.CritRate, $"{expected.Name} % Crit");
         }
+        Assert.IsTrue(report.Damage.Rows.Any(row => row.CritRate > 0), "exercise a nonzero critical rate");
     }
 
     [TestMethod]
@@ -174,11 +177,16 @@ public sealed class RaidReportBuilderTest
             report.Healing.Rows.Select(row => (row.Total, row.Rate, row.RaidRate, row.Seconds)).ToList(),
             "Healing, HPS, SHPS and Sec in board order");
 
+        CollectionAssert.AreEqual(healing.StatsList.Select(row => (row.Extra, row.ExtraRate, row.Potential, row.Avg, row.CritRate)).ToList(),
+            report.Healing.Rows.Select(row => (row.Overhealing, row.OverhealingRate, row.PotentialHealing, row.Average, row.CritRate)).ToList(),
+            "overhealing, potential, average and critical rate use the healing board's values");
+        Assert.IsTrue(report.Healing.Rows.Any(row => row.Overhealing > 0), "exercise a heal that exceeds missing health");
+
         var tanking = Board(input, RaidReportLane.Tanking) ?? throw new AssertFailedException("tanking board produced nothing");
         Assert.AreEqual(tanking.RaidStats.Total, report.Tanking.GrandTotal, "tanking grand total");
-        CollectionAssert.AreEqual(tanking.StatsList.Select(row => (row.Total, row.Dps, row.Sdps, row.TotalSeconds)).ToList(),
-            report.Tanking.Rows.Select(row => (row.Total, row.Rate, row.RaidRate, row.Seconds)).ToList(),
-            "Damaged, DPS, SDPS and Sec in board order");
+        CollectionAssert.AreEqual(tanking.StatsList.Select(row => (row.Total, row.Dps, row.Sdps, row.TotalSeconds, row.Avg)).ToList(),
+            report.Tanking.Rows.Select(row => (row.Total, row.Rate, row.RaidRate, row.Seconds, row.Average)).ToList(),
+            "Damaged, DPS, SDPS, Sec and Av Hit in board order");
     }
 
     /*
@@ -550,7 +558,8 @@ public sealed class RaidReportBuilderTest
             AppSettings.IsHealingSwarmPetsEnabled = true;
             var report = RaidReportBuilder.Build(new RaidReportRequest(scope));
             Assert.IsNotNull(report);
-            CollectionAssert.Contains(report.Filters.ToList(), "Healing on swarm pets excluded");
+            var healing = report.FilterGroups.Single(group => group.Name == "Healing");
+            Assert.IsFalse(healing.Entries.Single(entry => entry.Name == "Healing Swarm Pets").Included);
             Assert.IsTrue(report.HasExclusions, "the report header should flag an accounting exclusion");
             Assert.IsFalse(report.Players.Any(page => page.Name == "Akira`s pet"));
             var tolzol = report.Players.Single(page => page.Name == "Tolzol");

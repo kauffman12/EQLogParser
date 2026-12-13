@@ -79,10 +79,10 @@ internal sealed class RaidReportData
   /// <summary>Seconds actually fought: the union of the selected windows, never the envelope.</summary>
   internal double CombatSeconds { get; init; }
 
-  /// <summary>Accounting filters this report was built under, in words a reader can check the log against.</summary>
-  internal required IReadOnlyList<string> Filters { get; init; }
+  /// <summary>Inclusion settings used to build the report, grouped by summary.</summary>
+  internal required IReadOnlyList<RaidReportFilterGroup> FilterGroups { get; init; }
 
-  internal bool HasExclusions { get; init; }
+  internal bool HasExclusions => FilterGroups.Any(group => group.Entries.Any(entry => !entry.Included));
 
   internal required RaidSummarySection Damage { get; init; }
 
@@ -96,6 +96,10 @@ internal sealed class RaidReportData
   /// <summary>One entry per player-side participant, in damage order then name.</summary>
   internal required IReadOnlyList<RaidPlayerReport> Players { get; init; }
 }
+
+internal sealed record RaidReportFilterGroup(string Name, IReadOnlyList<RaidReportFilter> Entries);
+
+internal readonly record struct RaidReportFilter(string Name, bool Included);
 
 internal sealed record RaidReportFight(string Name, int Id, double BeginTime, double LastTime);
 
@@ -163,10 +167,19 @@ internal sealed class RaidReportRow
 
   internal long Max { get; init; }
 
+  internal long Average { get; init; }
+
+  internal float CritRate { get; init; }
+
+  /// <summary>Healing rows only: the board's effective healing plus overhealing, and the share that was overhealing.</summary>
+  internal long PotentialHealing { get; init; }
+
+  internal long Overhealing { get; init; }
+
+  internal float OverhealingRate { get; init; }
+
   /// <summary>Tanking rows only: healing this defender received inside the same window. Null when not measured.</summary>
   internal long? ReceivedHealing { get; init; }
-
-  internal float? CritRate { get; init; }
 }
 
 /// <summary>A chart of the lane's top ranked actors over log time.</summary>

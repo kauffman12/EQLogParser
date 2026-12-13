@@ -10,31 +10,28 @@ internal sealed record RaidReportOptions(int TankDamageType, MeterDamageFilter D
   internal DamageValidator DamageValidator() => new(Damage.Assassinate, Damage.Bane, Damage.DamageShield,
     Damage.FinishingBlow, Damage.Headshot, Damage.SlayUndead);
 
-  internal IReadOnlyList<string> FilterWords(out bool hasExclusions)
-  {
-    var words = new List<string>
-    {
-      TankDamageType switch
-      {
-        1 => "Tanking counts melee damage only",
-        2 => "Tanking counts non-melee damage only",
-        _ => "Tanking counts all damage types"
-      },
-      AoEHealing ? "AoE healing included" : "AoE healing excluded",
-      SwarmHealing ? "Healing on swarm pets included" : "Healing on swarm pets excluded"
-    };
-
-    var excluded = new List<string>();
-    if (!Damage.Assassinate) excluded.Add("assassinate");
-    if (!Damage.Bane) excluded.Add("bane");
-    if (!Damage.DamageShield) excluded.Add("damage shield");
-    if (!Damage.FinishingBlow) excluded.Add("finishing blow");
-    if (!Damage.Headshot) excluded.Add("headshot");
-    if (!Damage.SlayUndead) excluded.Add("slay undead");
-    hasExclusions = TankDamageType is 1 or 2 || !AoEHealing || !SwarmHealing || excluded.Count > 0;
-    words.Add(excluded.Count == 0 ? "All outgoing damage kinds included" : "Excluded outgoing damage kinds: " + string.Join(", ", excluded));
-    return words;
-  }
+  internal IReadOnlyList<RaidReportFilterGroup> FilterGroups() =>
+  [
+    new("Damage",
+    [
+      new("Assassinate", Damage.Assassinate),
+      new("Banes", Damage.Bane),
+      new("Damage Shields", Damage.DamageShield),
+      new("Finishing Blow", Damage.FinishingBlow),
+      new("Headshots", Damage.Headshot),
+      new("Slay Undead", Damage.SlayUndead)
+    ]),
+    new("Healing",
+    [
+      new("AoE Healing", AoEHealing),
+      new("Healing Swarm Pets", SwarmHealing)
+    ]),
+    new("Tanking",
+    [
+      new("Melee", TankDamageType is 0 or 1),
+      new("Non-Melee", TankDamageType is 0 or 2)
+    ])
+  ];
 }
 
 internal readonly record struct ReportSpellEvent(double Time, string Actor, SpellData? Data,

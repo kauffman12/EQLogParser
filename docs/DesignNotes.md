@@ -20005,7 +20005,8 @@ clearing and All Fights isolation (Windows-only). It does not exercise nonempty 
 **Selected Fights → As HTML Raid Report** writes one offline `.html`. The table is the first thing to read: compact raid
 context, **DPS Summary · Healing · Tanking**, then the supporting views (Spell Counts · Fight List · Players, under **More**
 on narrow screens). One pane is visible at a time; without script the ordinary links reach all panes in document order.
-Exact timestamps and accounting options live in **Raid details**, with a visible cue when exclusions affect the numbers.
+Exact timestamps and the read-only Damage, Healing and Tanking settings live in **Raid details**. Each setting says
+*Included* or *Excluded* in words; the header flags exclusions using those same statuses.
 The writer encodes user text and ships inline CSS, SVG and fixed script; nothing reaches for the network. Summary Tables as
 HTML and the Excel raw-row contract are unchanged.
 
@@ -20050,9 +20051,10 @@ Every icon is `aria-hidden` with its word beside it, print keeps the words, and 
 emoji ranges in both stylesheet and markup.
 
 Summary headers use the desktop vocabulary: **DPS/HPS** over the row's **Sec** (including pauses), **SDPS/SHPS** over raid
-seconds, and **% Total** from `PercentOfRaid`. The builder's `Percent` is parent-relative and reads 100 on an unreparented
-top-level row. `RaidReportHtmlWriterTest` pins the exported headers and their values; `RaidReportBuilderTest` checks the
-rates against the desktop builders, including Tanking's SDPS.
+seconds, and **% Total** from `PercentOfRaid` (the builder's `Percent` is parent-relative). **Over Healed**, **% Over** and
+**Potential Heals** are the healing builder's `Extra`, `ExtraRate` and `Potential`; **Av Hit / Av Heal** and **% Crit**
+also come straight from the board. No browser calculation changes their denominators. `RaidReportHtmlWriterTest` pins the
+exported headers and numeric sort keys; `RaidReportBuilderTest` checks the numbers against the desktop builders.
 
 **Freeze first, compute outside the gate.** The UI captures the dials and selection; `DeriveEngine.PrepareReport` accepts
 only member rows of the still-current published projection. Continued passes can grow old row and index references, so
@@ -20060,7 +20062,8 @@ session equality alone is not enough. Under `DeriveQuiescent` it materializes ex
 linked hidden charm credit, the heal union, and bounded spell occurrences; `RaidReportScope` copies the applicable
 class histories and identity/owner/membership answers. Hidden custody rows affect accounting, never the selected-life
 count or the visible envelope. Scoped board builds take those lookups and validators explicitly and skip live
-resist/death/special decorations the report does not show. The filter words come from the same options as the math.
+resist/death/special decorations the report does not show. Raid details takes its status rows from the frozen options the
+builders used, never from settings read at write time. Tanking lists both Melee and Non-Melee as included for All Damage.
 
 **One recipient index feeds two surfaces.** `HealingStatsBuilder.CollectReceived` supplies the tanking *Healed* column
 and the by-healer/by-spell recipient pages, even for someone who took no damage. Outgoing healing has by-spell and

@@ -160,8 +160,7 @@ internal static class RaidReportBuilder
       FromTime = fromTime,
       ToTime = toTime,
       CombatSeconds = input.AllRanges.GetTotal(),
-      Filters = scope.Options.FilterWords(out var hasExclusions),
-      HasExclusions = hasExclusions,
+      FilterGroups = scope.Options.FilterGroups(),
       Damage = damageSection,
       Healing = healingSection,
       Tanking = tankingSection,
@@ -236,7 +235,11 @@ internal static class RaidReportBuilder
           PercentOfRaid = player.PercentOfRaid,
           Hits = player.Hits,
           Max = player.Max,
+          Average = player.Avg,
           CritRate = player.CritRate,
+          PotentialHealing = lane == RaidReportLane.Healing ? player.Potential : 0,
+          Overhealing = lane == RaidReportLane.Healing ? player.Extra : 0,
+          OverhealingRate = lane == RaidReportLane.Healing ? player.ExtraRate : 0,
           ReceivedHealing = received?.GetValueOrDefault(player.Name)
         });
       }

@@ -112,13 +112,43 @@ internal static class RaidReportHtmlWriter
     Fact(context, "Selected", Count(data.FightCount, "fight", "fights"));
     Fact(context, "Log time", ClockRange(data));
     Fact(context, "Combat duration", Duration(data.CombatSeconds));
-    Fact(context, "Filters", data.Filters.Count == 0 ? "None reported" : string.Join(" · ", data.Filters));
-    writer.Write("</dl><p class=\"muted\">Log time as written. Figures reflect what this log observed. "
+    writer.Write("</dl>\n");
+    ReportFilters(data.FilterGroups, context);
+    writer.Write("<p class=\"muted\">Log time as written. Figures reflect what this log observed. "
       + "Healing done and received are two views of the same events.</p>");
     ThemeToggle(context, "phone-theme");
     writer.Write("</div></details>\n");
     ThemeToggle(context, "desktop-theme");
     writer.Write("</header>\n");
+  }
+
+  private static void ReportFilters(IReadOnlyList<RaidReportFilterGroup> groups, RenderContext context)
+  {
+    context.Write("<h2>Summary settings</h2>\n");
+    if (groups.Count == 0)
+    {
+      context.Write("<p class=\"muted\">No settings reported.</p>\n");
+      return;
+    }
+
+    context.Write("<div class=\"raid-settings\">\n");
+    foreach (var group in groups)
+    {
+      context.Write("<section class=\"raid-setting-group\"><h3>");
+      context.Text(group.Name);
+      context.Write("</h3><dl>\n");
+      foreach (var entry in group.Entries)
+      {
+        context.Write("<div><dt>");
+        context.Text(entry.Name);
+        context.Write(entry.Included ? "</dt><dd class=\"included\">" : "</dt><dd class=\"excluded\">");
+        context.Write("<span aria-hidden=\"true\"></span>");
+        context.Write(entry.Included ? "Included" : "Excluded");
+        context.Write("</dd></div>\n");
+      }
+      context.Write("</dl></section>\n");
+    }
+    context.Write("</div>\n");
   }
 
   private static void ThemeToggle(RenderContext context, string placement)
@@ -227,7 +257,11 @@ internal static class RaidReportHtmlWriter
     writer.Write("</tbody>\n</table>\n</div>\n</section>\n");
   }
 
-  private enum SummaryField { Rank, Name, Rate, Total, Seconds, Class, Share, RaidRate, Healed, Hits, Max }
+  private enum SummaryField
+  {
+    Rank, Name, Rate, Total, Overhealing, OverhealingRate, PotentialHealing, Seconds, Class,
+    Share, RaidRate, Healed, Hits, Average, Max, CritRate
+  }
 
   private readonly record struct SummaryColumn(SummaryField Field, string Word, string Classes = "num sort", bool Optional = true);
 
@@ -240,19 +274,25 @@ internal static class RaidReportHtmlWriter
       new(SummaryField.Rank, "#", "rank sort", false),
       new(SummaryField.Name, "Name", "name sort", false),
       new(SummaryField.Rate, rate, "rate num sort", false),
-      new(SummaryField.Total, total, "amount num sort", false),
-      new(SummaryField.Seconds, "Sec")
+      new(SummaryField.Total, total, "amount num sort", false)
     };
 
+    var healing = lane == RaidReportLane.Healing;
+    if (healing)
+    {
+      columns.Add(new(SummaryField.Overhealing, "Over Healed"));
+      columns.Add(new(SummaryField.OverhealingRate, "% Over"));
+      columns.Add(new(SummaryField.PotentialHealing, "Potential Heals"));
+    }
+    if (lane == RaidReportLane.Tanking) columns.Add(new(SummaryField.Healed, "Healed"));
+    columns.Add(new(SummaryField.Seconds, "Sec"));
     if (hasClasses) columns.Add(new(SummaryField.Class, "Class", "class sort"));
     columns.Add(new(SummaryField.Share, "% Total"));
     columns.Add(new(SummaryField.RaidRate, scaled));
-    if (lane == RaidReportLane.Tanking) columns.Add(new(SummaryField.Healed, "Healed"));
-    if (lane != RaidReportLane.Healing)
-    {
-      columns.Add(new(SummaryField.Hits, "# Hits"));
-      columns.Add(new(SummaryField.Max, "Max Hit"));
-    }
+    columns.Add(new(SummaryField.Hits, healing ? "# Heals" : "# Hits"));
+    columns.Add(new(SummaryField.Average, healing ? "Av Heal" : "Av Hit"));
+    columns.Add(new(SummaryField.Max, healing ? "Max Heal" : "Max Hit"));
+    if (lane != RaidReportLane.Tanking) columns.Add(new(SummaryField.CritRate, "% Crit"));
     return columns;
   }
 
@@ -283,6 +323,15 @@ internal static class RaidReportHtmlWriter
         case SummaryField.Total:
           Cell(context, row.Total, Number(row.Total), "num amount");
           break;
+        case SummaryField.Overhealing:
+          Cell(context, row.Overhealing, Number(row.Overhealing));
+          break;
+        case SummaryField.OverhealingRate:
+          PercentCell(context, row.OverhealingRate);
+          break;
+        case SummaryField.PotentialHealing:
+          Cell(context, row.PotentialHealing, Number(row.PotentialHealing));
+          break;
         case SummaryField.Seconds:
           var seconds = (long)Math.Round(row.Seconds);
           Cell(context, seconds, Number(seconds));
@@ -308,8 +357,14 @@ internal static class RaidReportHtmlWriter
         case SummaryField.Hits:
           Cell(context, row.Hits, Number(row.Hits));
           break;
+        case SummaryField.Average:
+          Cell(context, row.Average, Number(row.Average));
+          break;
         case SummaryField.Max:
           Cell(context, row.Max, Number(row.Max));
+          break;
+        case SummaryField.CritRate:
+          PercentCell(context, row.CritRate);
           break;
         default:
           throw new ArgumentOutOfRangeException(nameof(columns));
@@ -1031,6 +1086,10 @@ internal static class RaidReportHtmlWriter
     "SHPS" => "healing divided by the raid's time.",
     "Sec" => "recorded combat duration, including pauses.",
     "% Total" => "this row's share of the board's total.",
+    "Over Healed" => "healing in excess of the target's missing health.",
+    "Potential Heals" => "effective healing plus overhealing.",
+    "% Over" => "the share of Potential Heals that was overhealing.",
+    "% Crit" => "the share of hits or heals that were critical.",
     _ => null
   };
 

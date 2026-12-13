@@ -36,7 +36,7 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     private static RaidReportData Sample(IReadOnlyList<RaidReportPoint>? chartPoints = null,
-        IReadOnlyList<RaidSpellClassGroup>? spellClasses = null) => new()
+        IReadOnlyList<RaidSpellClassGroup>? spellClasses = null, RaidReportOptions? options = null) => new()
     {
         Title = HostileTitle,
         FightCount = 2,
@@ -48,7 +48,7 @@ public sealed class RaidReportHtmlWriterTest
         FromTime = 100,
         ToTime = 360,
         CombatSeconds = 120,
-        Filters = ["Melee included", "Pets folded"],
+        FilterGroups = options?.FilterGroups() ?? [],
         Damage = new RaidSummarySection
         {
             Lane = RaidReportLane.Damage,
@@ -61,7 +61,7 @@ public sealed class RaidReportHtmlWriterTest
                     Rank = 1, Name = HostileName, ClassName = "Wizard", IsPlayer = true,
                     PlayerKey = RaidReportId.PlayerKey(HostileName), Total = 1234567890123L,
                     Seconds = 60, Rate = 20576131502, RaidRate = 3429355250, PercentOfRaid = 100f,
-                    Hits = 42, Max = 98765
+                    Hits = 42, Max = 98765, Average = 29394473574, CritRate = 23.81f
                 },
                 new RaidReportRow { Rank = 2, Name = "A stone sentinel", Total = 10, Seconds = 5, Rate = 2, RaidRate = 1, PercentOfRaid = 0f }
             ],
@@ -103,7 +103,8 @@ public sealed class RaidReportHtmlWriterTest
                 {
                     Rank = 1, Name = QuotedName, ClassName = "Cleric", IsPlayer = true,
                     PlayerKey = RaidReportId.PlayerKey(QuotedName), Total = 4000, Seconds = 30,
-                    Rate = 133, RaidRate = 11, PercentOfRaid = 100f, Hits = 8, Max = 1500
+                    Rate = 133, RaidRate = 11, PercentOfRaid = 100f, Hits = 8, Max = 1500, Average = 500, CritRate = 37.5f,
+                    Overhealing = 1500, OverhealingRate = 27.27f, PotentialHealing = 5500
                 }
             ],
             Chart = null,
@@ -121,7 +122,7 @@ public sealed class RaidReportHtmlWriterTest
                     Rank = 1, Name = QuotedName, ClassName = "Cleric", IsPlayer = true,
                     PlayerKey = RaidReportId.PlayerKey(QuotedName), Total = 900, Seconds = 30,
                     Rate = 30, RaidRate = 2, PercentOfRaid = 100f, Hits = 9, Max = 300,
-                    ReceivedHealing = 4000
+                    Average = 100, ReceivedHealing = 4000
                 }
             ]
         },
@@ -243,6 +244,42 @@ public sealed class RaidReportHtmlWriterTest
         var html = Render(Sample());
         StringAssert.Contains(html, "<html lang=\"en\" data-theme=\"light\">");
         StringAssert.Contains(html, "class=\"theme-toggle desktop-theme\" aria-pressed=\"false\" hidden>Dark mode");
+    }
+
+    [TestMethod]
+    [DataRow(0, true, true)]
+    [DataRow(1, true, false)]
+    [DataRow(2, false, true)]
+    public void Write_RaidDetailsListsEverySettingWithItsCapturedStatus(int tanking, bool melee, bool nonMelee)
+    {
+        var damage = new MeterDamageFilter(true, false, false, true, false, true);
+        var html = Render(Sample(options: new RaidReportOptions(tanking, damage, true, false)));
+        var disclosure = Regex.Match(html, "<details class=\"raid-details\">[\\s\\S]*?</details>");
+        Assert.IsTrue(disclosure.Success);
+        StringAssert.Contains(disclosure.Value, "filters applied");
+        Assert.IsFalse(Regex.IsMatch(disclosure.Value, @"\bkinds?\b", RegexOptions.IgnoreCase));
+        var panel = XElement.Parse(disclosure.Value.Replace(" hidden>", " hidden=\"hidden\">", StringComparison.Ordinal));
+        var groups = panel.Descendants("section").ToList();
+        CollectionAssert.AreEqual(new[] { "Damage", "Healing", "Tanking" }, groups.Select(group => group.Element("h3")?.Value).ToArray());
+
+        static string ReadStatus(XElement row) => $"{row.Element("dt")?.Value}: {row.Element("dd")?.Value}";
+        static string Status(bool included) => included ? "Included" : "Excluded";
+        var settings = groups.SelectMany(group => group.Descendants("dl").Elements("div")).Select(ReadStatus).ToArray();
+        CollectionAssert.AreEqual(new[]
+        {
+            "Assassinate: Included", "Banes: Excluded", "Damage Shields: Excluded", "Finishing Blow: Included",
+            "Headshots: Excluded", "Slay Undead: Included", "AoE Healing: Included", "Healing Swarm Pets: Excluded",
+            $"Melee: {Status(melee)}", $"Non-Melee: {Status(nonMelee)}"
+        }, settings);
+    }
+
+    [TestMethod]
+    public void Write_NoExclusionIndicatorWhenEverythingIsIncluded()
+    {
+        var options = new RaidReportOptions(0, new MeterDamageFilter(true, true, true, true, true, true), true, true);
+        var html = Render(Sample(options: options));
+        Assert.DoesNotContain("filters applied", html);
+        Assert.AreEqual(10, CountOccurrences(html, "</span>Included</dd>"));
     }
 
     [TestMethod]
@@ -400,11 +437,14 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     [TestMethod]
-    [DataRow("damage", "#|Name|DPS|Damage|Sec|Class|% Total|SDPS|# Hits|Max Hit", "DPS", "3429355250", "60")]
-    [DataRow("healing", "#|Name|HPS|Healing|Sec|Class|% Total|SHPS", "Healing", "11", "30")]
-    [DataRow("tanking", "#|Name|DPS|Damaged|Sec|Class|% Total|SDPS|Healed|# Hits|Max Hit", "Damaged", "2", "30")]
+    [DataRow("damage", "#|Name|DPS|Damage|Sec|Class|% Total|SDPS|# Hits|Av Hit|Max Hit|% Crit", "DPS",
+        "1|20576131502|1234567890123|60|10000|3429355250|42|29394473574|98765|2381")]
+    [DataRow("healing", "#|Name|HPS|Healing|Over Healed|% Over|Potential Heals|Sec|Class|% Total|SHPS|# Heals|Av Heal|Max Heal|% Crit",
+        "Healing", "1|133|4000|1500|2727|5500|30|10000|11|8|500|1500|3750")]
+    [DataRow("tanking", "#|Name|DPS|Damaged|Healed|Sec|Class|% Total|SDPS|# Hits|Av Hit|Max Hit", "Damaged",
+        "1|30|900|4000|30|10000|2|9|100|300")]
     public void Write_SummaryUsesDesktopValuesWithRateFirst(string paneId, string expectedColumns,
-        string sortedBy, string scaledRate, string seconds)
+        string sortedBy, string expectedSortKeys)
     {
         var pane = Pane(Render(Sample()), paneId);
         var head = System.Text.RegularExpressions.Regex.Match(pane, "<thead>[^\\n]+</thead>");
@@ -420,8 +460,8 @@ public sealed class RaidReportHtmlWriterTest
         var firstRow = System.Text.RegularExpressions.Regex.Match(pane, "<tr class=\"row\"[^\\n]+</tr>");
         var cells = XElement.Parse(firstRow.Value).Elements("td").ToList();
         Assert.AreEqual(columns.Count, cells.Count);
-        Assert.AreEqual(scaledRate, cells[columns.FindIndex(word => word is "SDPS" or "SHPS")].Attribute("data-sort")?.Value);
-        Assert.AreEqual(seconds, cells[columns.IndexOf("Sec")].Value);
+        Assert.AreEqual(expectedSortKeys, string.Join('|', cells.Attributes("data-sort").Select(key => key.Value)));
+        if (paneId == "healing") Assert.AreEqual("27.27%", cells[columns.IndexOf("% Over")].Value);
     }
 
     /*
@@ -439,8 +479,10 @@ public sealed class RaidReportHtmlWriterTest
          * Only the board's own share cells. A breakdown row's percent is parent-relative and legitimately reads 100% for the one
          * source inside a group, so this asserts on the column that carried the wrong denominator - not on every percent nearby.
          */
+        var head = XElement.Parse(Regex.Match(damage, "<thead>[^\\n]+</thead>").Value);
+        var shareIndex = head.Descendants("th").ToList().FindIndex(cell => cell.Value == "% Total");
         var shares = Regex.Matches(damage, "<tr class=\"row\"[^\\n]+</tr>")
-            .Select(match => XElement.Parse(match.Value).Elements("td").Single(cell => cell.Value.EndsWith('%')).Value).ToList();
+            .Select(match => XElement.Parse(match.Value).Elements("td").ElementAt(shareIndex).Value).ToList();
 
         CollectionAssert.AreEqual(new[] { "100%", "0%" }, shares,
             "each row's share of the lane total, and no second name claiming the whole");
@@ -613,7 +655,7 @@ public sealed class RaidReportHtmlWriterTest
             FromTime = 1,
             ToTime = 5,
             CombatSeconds = 4,
-            Filters = [],
+            FilterGroups = [],
             Damage = new RaidSummarySection
             {
                 Lane = RaidReportLane.Damage, Title = "Damage", GrandTotal = 7,
@@ -692,7 +734,7 @@ public sealed class RaidReportHtmlWriterTest
             FromTime = 10,
             ToTime = 11,
             CombatSeconds = 2,
-            Filters = [],
+            FilterGroups = [],
             Damage = new RaidSummarySection
             {
                 Lane = RaidReportLane.Damage, Title = "Damage", Rows = [], Chart = null
@@ -739,7 +781,7 @@ public sealed class RaidReportHtmlWriterTest
             FromTime = 1,
             ToTime = 5,
             CombatSeconds = 4,
-            Filters = [],
+            FilterGroups = [],
             Damage = new RaidSummarySection
             {
                 Lane = RaidReportLane.Damage, Title = "Damage", GrandTotal = 7,
@@ -780,7 +822,7 @@ public sealed class RaidReportHtmlWriterTest
             FromTime = 100,
             ToTime = 6200,
             CombatSeconds = 3000,
-            Filters = [],
+            FilterGroups = [],
             Damage = new RaidSummarySection { Lane = RaidReportLane.Damage, Title = "Damage", Rows = [] },
             Healing = new RaidSummarySection { Lane = RaidReportLane.Healing, Title = "Healing", Rows = [] },
             Tanking = new RaidSummarySection { Lane = RaidReportLane.Tanking, Title = "Tanking", Rows = [] },
