@@ -6,9 +6,9 @@ using System.Runtime.InteropServices;
 
 namespace EQLogParser
 {
-  internal class DamageStatsBuilder
+  internal class DamageStatsBuilder(bool collectDamageSeconds = false)
   {
-    internal static DamageStatsBuilder Instance = new();
+    internal static DamageStatsBuilder Instance = new(collectDamageSeconds: true);
     internal event Action<DataPointEvent> EventsUpdateDataPoint;
     internal event Action<StatsGenerationEvent> EventsGenerationStatus;
 
@@ -479,6 +479,7 @@ namespace EQLogParser
                       StatsUtil.UpdateDamageStats(stats, record, isNewFrame, isAttackerPet, swing);
                       BusyTimePolicy.Note(stats, block.BeginTime);
 
+                      var creditedStats = stats;
                       if (IsOwnRow(record.Attacker, player))
                       {
                         topLevelStats[record.Attacker] = stats;
@@ -493,6 +494,7 @@ namespace EQLogParser
                         StatsUtil.UpdateDamageStats(aggregatePlayerStats, record, isNewFrame, isAttackerPet, swing);
                         BusyTimePolicy.Note(aggregatePlayerStats, block.BeginTime);
                         topLevelStats[aggregateName] = aggregatePlayerStats;
+                        creditedStats = aggregatePlayerStats;
 
                         if (childrenStats.TryGetValue(aggregateName, out var children))
                         {
@@ -504,6 +506,12 @@ namespace EQLogParser
                         }
 
                         stats.IsTopLevel = false;
+                      }
+
+                      // Group View reads only top-level credit: an owner and their pets count once, on the same row.
+                      if (collectDamageSeconds && record.Total > 0)
+                      {
+                        (creditedStats.DamageSeconds ??= new()).Add(block.BeginTime, record.Total);
                       }
 
                       var subStats = stats.SubStatOf(record.SubType, record.Type);

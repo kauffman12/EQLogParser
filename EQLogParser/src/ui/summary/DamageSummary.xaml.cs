@@ -584,7 +584,7 @@ namespace EQLogParser
       var oldGroup = _groupEntries[oldGroupId];
       var newGroup = _groupEntries[newGroupId];
 
-      // Members are the only state a group keeps; BuildGroupedPlayers recomputes each group's seconds from them.
+      // Recompute group totals and peak from the current members; changing groups does not re-walk hits.
       oldGroup.Members.Remove(player);
       newGroup.Members.Add(player);
     }

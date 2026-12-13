@@ -50,7 +50,8 @@ internal static class RaidReportBuilder
     var toTime = fightRows.Max(fight => fight.LastTime);
     var chartWindows = input.AllRanges.TimeSegments;
 
-    var damageBuilder = new DamageStatsBuilder();
+    var damageBuilder = new DamageStatsBuilder(
+      collectDamageSeconds: scope.Options.DamageGroups.Values.Any(static group => group is >= 1 and <= 12));
     var damage = RunBoard(request, "damage", options =>
     {
       options.CollectHitTotals = false;   // a report has no hit-frequency histogram to keep raw amounts for

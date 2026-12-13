@@ -20062,9 +20062,13 @@ also come straight from the board, as does **Best Sec** for DPS and Tanking. No 
 **Group View is a second read of the same DPS rows.** Snapshot the open DPS pane's chosen roster and manual edits at the export
 click, including an explicitly cleared roster; if the pane is closed, use the newest completed roster. Group assignments use
 original names so a `+Pets` row keeps its player's group. A report without any assigned DPS rows has no Group View; otherwise
-**Unassigned Group** retains the rest of the damage. Group totals use the desktop `CalculateRaidGroup`: union member time, sum
-member totals, and use the best member for Best Sec. Expand groups to see members; their Details actions open the canonical DPS
-breakdown instead of making another copy.
+**Unassigned Group** retains the rest of the damage. Both surfaces use `CalculateRaidGroup`: union member time, sum member
+damage, and retain the largest individual hit for **Max Hit**. **Best Sec** is the peak of the members' combined damage in one
+logged second, not the largest member peak or the sum of those peaks. The damage builder keeps one amount per active second on
+each credited top-level row, after windowing and exclusions and with pets folded in once. Roster edits and class filters regroup
+those amounts without rereading hits. Time-window changes rebuild them with the board; meter builds and reports without group
+assignments don't collect them. `RaidGroupBestSecondTest` pins simultaneous hits across fights, pet credit, exclusions and regrouping.
+Expand groups to see members; their Details actions open the canonical DPS breakdown instead of making another copy.
 
 **Freeze first, compute outside the gate.** The UI captures the dials and selection; `DeriveEngine.PrepareReport` accepts
 only member rows of the still-current published projection. Continued passes can grow old row and index references, so

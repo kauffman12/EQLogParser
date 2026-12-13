@@ -210,7 +210,7 @@ public sealed class RaidReportBuilderTest
         Assert.AreEqual(report.Damage.GrandTotal, row.Total);
         Assert.IsTrue(row.Seconds < row.Contributors.Sum(member => member.Seconds), "overlapping players don't add extra group seconds");
         Assert.AreEqual(StatsUtil.RatePerSecond(row.Total, row.Seconds), row.Rate);
-        Assert.AreEqual(row.Contributors.Max(member => member.BestSec), row.BestSec, "the same best-member rule as the desktop group");
+        Assert.AreEqual(2000L, row.BestSec, "this fixture's members peak in different seconds, so their peaks do not add");
     }
 
     [TestMethod]

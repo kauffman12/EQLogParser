@@ -1292,7 +1292,7 @@ internal static class RaidReportHtmlWriter
     "Potential Heals" => "effective healing plus overhealing.",
     "% Over" => "the share of Potential Heals that was overhealing.",
     "% Crit" => "the share of hits or heals that were critical.",
-    "Best Sec" => "highest damage in one log second; group rows show the best member's result.",
+    "Best Sec" => "highest damage in one log second; group rows combine damage in the same second.",
     "Group" => "assigned raid group; blank means unassigned.",
     "Specials" => SpecialsLegend,
     "HP" => "damage received by this target during the fight.",

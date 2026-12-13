@@ -295,6 +295,9 @@ namespace EQLogParser
     internal HashSet<long> ActivityMarks;
     internal long LastMarkSec = long.MinValue;
 
+    // Retained only on credited DPS rows for Group View. Written by the board walk, read only after publication.
+    internal DamageSecondTotals DamageSeconds;
+
     public PlayerStats MoreStats { get; set; }
     public bool IsTopLevel { get; set; } = true;
     public string OrigName { get; set; }
