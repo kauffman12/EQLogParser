@@ -58,7 +58,6 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; install a redistributable for one feature.
 
 Source: "{#MyReleaseDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#MyReleaseDir}\DotLiquid.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#MyReleaseDir}\EQLogParser.deps.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#MyReleaseDir}\EQLogParser.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#MyReleaseDir}\EQLogParser.Audio.dll"; DestDir: "{app}"; Flags: ignoreversion
@@ -140,7 +139,7 @@ Source: "{#MyReleaseDir}\redist\msvcp140.dll"; DestDir: "{app}"; Flags: ignoreve
 Source: "{#MyReleaseDir}\redist\msvcp140_1.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#MyReleaseDir}\redist\vcruntime140.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#MyReleaseDir}\redist\vcruntime140_1.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#MyReleaseDir}\data\*"; DestDir: "{app}\data"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#MyReleaseDir}\data\*"; DestDir: "{app}\data"; Excludes: "\html\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#BackupUtilDir}\BackupUtil.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BackupUtilDir}\BackupUtil.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BackupUtilDir}\BackupUtil.runtimeconfig.json"; DestDir: "{app}"; Flags: ignoreversion
@@ -152,6 +151,12 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [InstallDelete]
+; The old open-summary HTML exporter and its bundled templates have been retired.
+Type: files; Name: "{app}\DotLiquid.dll"
+Type: files; Name: "{app}\data\html\content.html"
+Type: files; Name: "{app}\data\html\footer.html"
+Type: files; Name: "{app}\data\html\header.html"
+Type: files; Name: "{app}\data\html\parse.html"
 ; The file choosers moved to the dialogs that ship inside .NET (see FileDialogUtil), so the Windows API Code Pack
 ; is no longer built or signed. These two take the old copies out of an upgraded install: Inno only removes files it
 ; installed itself, and a dll left behind by an earlier version would sit there unloved until disk space was needed.

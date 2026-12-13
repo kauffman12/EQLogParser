@@ -188,7 +188,6 @@
     <None Remove="icons\waiting.gif" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="DotLiquid" Version="2.3.260" />
     <PackageReference Include="FontAwesome5">
       <Version>2.1.11</Version>
     </PackageReference>

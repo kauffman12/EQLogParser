@@ -673,46 +673,6 @@ namespace EQLogParser
       }
     }
 
-    internal static void ExportAsHtml(Dictionary<string, SummaryTable> tables)
-    {
-      try
-      {
-        var fileName = DateUtil.GetCurrentDate("MM-dd-yy") + " ";
-        if (tables.Values.FirstOrDefault() is { } summary)
-        {
-          fileName += summary.GetTargetTitle();
-        }
-        else
-        {
-          fileName += "No Summaries Exported";
-        }
-
-        var pickedFile = FileDialogUtil.SaveFile(GetOwner(), null, "html report export", "HTML Files (*.html)|*.html",
-          string.Join("", fileName.Split(Path.GetInvalidFileNameChars())));
-
-        if (pickedFile != null)
-        {
-          HtmlExport.SaveHtml(pickedFile, tables);
-        }
-      }
-      catch (IOException ex)
-      {
-        Log.Error(ex);
-      }
-      catch (UnauthorizedAccessException uax)
-      {
-        Log.Error(uax);
-      }
-      catch (SecurityException se)
-      {
-        Log.Error(se);
-      }
-      catch (ArgumentNullException ane)
-      {
-        Log.Error(ane);
-      }
-    }
-
     internal static void OpenFileWithDefault(string fileName)
     {
       try

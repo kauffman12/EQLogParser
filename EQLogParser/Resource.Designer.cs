@@ -340,15 +340,6 @@ namespace EQLogParser {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Can Not Save Summary Data.
-        /// </summary>
-        public static string FILEMENU_EXPORT_SUMMARY {
-            get {
-                return ResourceManager.GetString("FILEMENU_EXPORT_SUMMARY", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Open Log File.
         /// </summary>
         public static string FILEMENU_OPEN_LOG {

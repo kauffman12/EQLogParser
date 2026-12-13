@@ -7,7 +7,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 
 namespace EQLogParser
 {
@@ -22,7 +21,6 @@ namespace EQLogParser
     internal CombinedStats CurrentStats;
     internal List<List<ActionGroup>> CurrentGroups;
     internal readonly List<string> SelectedClasses = [];
-    private static readonly string[] Item = ["Rank", "Rank"];
 
     internal void InitSummaryTable(Label title, SfGridBase gridBase, ComboBox columnsCombo, ComboBox classesCombo)
     {
@@ -70,13 +68,10 @@ namespace EQLogParser
       });
     }
 
-    internal virtual bool IsPetsCombined() => false;
     internal virtual void ShowBreakdown(List<PlayerStats> selected) => new object(); // need to override this method
     internal virtual void ShowBreakdown2(List<PlayerStats> selected) => new object(); // need to override this method
     internal virtual void UpdateDataGridMenuItems() => new object(); // need to override this method
     internal virtual void FireSelectionChangedEvent(List<PlayerStats> stats) => new object(); // need to override this method
-    internal string GetTargetTitle() => CurrentStats?.TargetTitle ?? GetTitle();
-    internal string GetTitle() => TheTitle.Content as string ?? "";
     internal void CopyCsvClick(object sender, RoutedEventArgs e) => DataGridUtil.CopyCsvFromTable(TheDataGrid, TheTitle.Content.ToString());
     internal void CreateImageClick(object sender, RoutedEventArgs e) => DataGridUtil.CreateImageAsync(TheDataGrid, TheTitle);
     internal void CreateLargeImageClick(object sender, RoutedEventArgs e) => DataGridUtil.CreateImageAsync(TheDataGrid, TheTitle, true);
@@ -190,32 +185,6 @@ namespace EQLogParser
           }
         }
       }
-    }
-
-    internal List<string[]> GetHeaders()
-    {
-      var headers = new List<string[]> { Item };
-
-      if (TheDataGrid is SfTreeGrid treeGrid)
-      {
-        foreach (var column in treeGrid.Columns)
-        {
-          var binding = ((Binding)column.ValueBinding).Path.Path;
-          var title = column.HeaderText;
-          headers.Add([binding, title]);
-        }
-      }
-      else if (TheDataGrid is SfDataGrid dataGrid)
-      {
-        foreach (var column in dataGrid.Columns)
-        {
-          var binding = ((Binding)column.ValueBinding).Path.Path;
-          var title = column.HeaderText;
-          headers.Add([binding, title]);
-        }
-      }
-
-      return headers;
     }
 
     internal virtual List<PlayerStats> GetSelectedStats()

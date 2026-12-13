@@ -1070,36 +1070,6 @@ namespace EQLogParser
       UpdateRecentFiles();
     }
 
-    private void MenuItemExportHtmlClick(object sender, RoutedEventArgs e)
-    {
-      var opened = SyncFusionUtil.GetOpenWindows(dockSite);
-      var tables = new Dictionary<string, SummaryTable>();
-
-      if (opened.TryGetValue((damageSummaryIcon.Tag as string)!, out var control))
-      {
-        tables.Add(DockingManager.GetHeader(control) as string ?? string.Empty, (DamageSummary)control.Content);
-      }
-
-      if (opened.TryGetValue((healingSummaryIcon.Tag as string)!, out var control2))
-      {
-        tables.Add(DockingManager.GetHeader(control2) as string ?? string.Empty, (HealingSummary)control2.Content);
-      }
-
-      if (opened.TryGetValue((tankingSummaryIcon.Tag as string)!, out var control3))
-      {
-        tables.Add(DockingManager.GetHeader(control3) as string ?? string.Empty, (TankingSummary)control3.Content);
-      }
-
-      if (tables.Count > 0)
-      {
-        MainActions.ExportAsHtml(tables);
-      }
-      else
-      {
-        new MessageWindow("No Summary Views are Open. Nothing to Save.", Resource.FILEMENU_EXPORT_SUMMARY).ShowDialog();
-      }
-    }
-
     private void MenuItemExportFightsClick(object sender, RoutedEventArgs e)
     {
       var filtered = GetFights(true).OrderBy(npc => npc.Id).ToList();
@@ -1519,7 +1489,6 @@ namespace EQLogParser
             {
               closeLogFile.IsEnabled = true;
               saveLogFile.IsEnabled = true;
-              exportSummaryTables.IsEnabled = true;
               OpenDamageOverlayIfEnabled(true, false, revealOnContent: true);
               SubscribeOverlayFights();
             }, DispatcherPriority.DataBind);
@@ -1701,7 +1670,6 @@ namespace EQLogParser
         CloseDamageOverlay(false);
         closeLogFile.IsEnabled = false;
         saveLogFile.IsEnabled = false;
-        exportSummaryTables.IsEnabled = false;
         MainActions.FireLogLoadingEvent(closedFile, false);
       }
       catch (Exception)

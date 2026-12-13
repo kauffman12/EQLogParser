@@ -171,7 +171,6 @@ namespace EQLogParser
     }
 
     private void CopyToEqClick(object sender, RoutedEventArgs e) => MainActions.CopyToEqClick(Labels.DamageParse);
-    internal override bool IsPetsCombined() => _viewOptions?.GetSelectedOptionName() == Labels.PetPlayerOption;
     private void DataGridSelectionChanged(object sender, GridSelectionChangedEventArgs e) => DataGridSelectionChanged();
 
     private void CreatePetOwnerMenu()

@@ -9,7 +9,6 @@ set "TIMESTAMP=http://timestamp.sectigo.com"
 
 for %%F in (
     "%RELEASE_DIR%\EQLogParser.exe"
-    "%RELEASE_DIR%\DotLiquid.dll"
     "%RELEASE_DIR%\EQLogParser.dll"
     "%RELEASE_DIR%\EQLogParser.Audio.dll"
     "%RELEASE_DIR%\EQLogParser.Core.dll"
