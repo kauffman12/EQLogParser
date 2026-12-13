@@ -299,7 +299,7 @@ public sealed class RaidReportBuilderTest
         foreach (var chart in new[] { report.Damage.Chart, report.Healing.Chart, report.Tanking.Chart })
         {
             Assert.IsNotNull(chart, "each lane gets its one chart");
-            Assert.IsTrue(chart!.Series.Count <= RaidReportBuilder.ChartSeriesLimit, "at most the ranked limit of five lines");
+            Assert.IsTrue(chart!.Series.Count <= RaidReportBuilder.ChartSeriesLimit, "the chart does not extend past the ranked cutoff");
             Assert.AreEqual(report.Damage.Chart!.FromTime, chart.FromTime);
             Assert.AreEqual(report.Damage.Chart!.ToTime, chart.ToTime);
             Assert.AreEqual(RollingWindow.Seconds, chart.WindowSeconds, "the boards' own six-second rolling window");
@@ -583,7 +583,7 @@ public sealed class RaidReportBuilderTest
     /*
      * Eleven tied names cross the chart cutoff: the cutoff must fall on the same name in the table and the line set
      * (rank ties settle on name, so "the fifth" is determined, not arbitrary). The raid line is the other half of the chart
-     * pair and must sum to what the eleven-row table says, not to the five names it can show.
+     * pair and must sum to what the eleven-row table says, not to the ten names it can show.
      */
     [TestMethod]
     public void Report_TiesAtTheChartCutoffUseTheSameRankInTableAndChart()
@@ -609,7 +609,7 @@ public sealed class RaidReportBuilderTest
         Assert.AreEqual("Raidera", report.Damage.Rows[0].Name);
         Assert.AreEqual("Raiderk", report.Damage.Rows[^1].Name);
         Assert.IsNotNull(report.Damage.Chart);
-        Assert.AreEqual(RaidReportBuilder.ChartSeriesLimit, report.Damage.Chart.Series.Count);
+        Assert.AreEqual(10, report.Damage.Chart.Series.Count);
         CollectionAssert.AreEqual(report.Damage.Rows.Take(RaidReportBuilder.ChartSeriesLimit).Select(row => row.Name).ToArray(),
             report.Damage.Chart.Series.Select(line => line.Name).ToArray());
 

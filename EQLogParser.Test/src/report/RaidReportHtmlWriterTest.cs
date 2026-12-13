@@ -36,7 +36,8 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     private static RaidReportData Sample(IReadOnlyList<RaidReportPoint>? chartPoints = null,
-        IReadOnlyList<RaidSpellClassGroup>? spellClasses = null, RaidReportOptions? options = null, bool folded = false) => new()
+        IReadOnlyList<RaidSpellClassGroup>? spellClasses = null, RaidReportOptions? options = null, bool folded = false,
+        IReadOnlyList<RaidReportSeries>? chartSeries = null, IReadOnlyList<RaidReportSeries>? tankChartSeries = null) => new()
     {
         Title = HostileTitle,
         FightCount = 2,
@@ -76,12 +77,12 @@ public sealed class RaidReportHtmlWriterTest
             ],
             Chart = new RaidReportChart
             {
-                Title = "Top five damage dealt",
+                Title = "Top 10 by damage dealt",
                 UnitWord = "Damage dealt per second",
                 FromTime = 100,
                 ToTime = chartPoints is null ? 360 : chartPoints[^1].Time,
                 WindowSeconds = 6,
-                Series =
+                Series = chartSeries ??
                 [
                     new RaidReportSeries
                     {
@@ -133,7 +134,12 @@ public sealed class RaidReportHtmlWriterTest
                     Rate = 30, RaidRate = 2, PercentOfRaid = 100f, Hits = 9, Max = 300,
                     Average = 100, ReceivedHealing = 4000
                 }
-            ]
+            ],
+            Chart = tankChartSeries is null ? null : new RaidReportChart
+            {
+                Title = "Top 10 by damage taken", UnitWord = "Damage taken per second", WindowSeconds = 6,
+                FromTime = 100, ToTime = 360, Series = tankChartSeries
+            }
         },
         Deaths =
         [
@@ -344,6 +350,43 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     [TestMethod]
+    public void Write_RankedChartHasTenTogglesWithOnlyTheFirstThreeOn()
+    {
+        var lines = Enumerable.Range(1, 10).Select(rank => new RaidReportSeries
+        {
+            Name = $"Raider {rank}", TotalAmount = 1000 - rank,
+            Points = [new RaidReportPoint(100, 500, 83), new RaidReportPoint(106, 480, 80)]
+        }).ToArray();
+        var tankLines = lines.Select((line, i) => i == 0 ? line : new RaidReportSeries
+        {
+            Name = $"Defender {i + 1}", TotalAmount = line.TotalAmount, Points = line.Points
+        }).ToArray();
+        var html = Render(Sample(chartSeries: lines, tankChartSeries: tankLines));
+        var charts = SvgElements(html).Select(XDocument.Parse).ToList();
+        Assert.AreEqual(2, charts.Count);
+        var svg = charts[0];
+        var paths = svg.Descendants().Where(node => node.Name.LocalName == "path").ToList();
+        var toggles = Regex.Matches(Pane(html, "damage"),
+            "<button type=\"button\" class=\"swatch(?<off> off)?\" data-series=\"(?<id>\\d+)\" aria-pressed=\"(?<pressed>true|false)\"");
+        Assert.AreEqual(10, paths.Count);
+        Assert.AreEqual(10, toggles.Count);
+        foreach (var chart in charts)
+        {
+            Assert.AreEqual(10, chart.Descendants().Where(node => node.Name.LocalName == "path")
+                .Attributes("stroke").Select(attribute => attribute.Value).Distinct().Count(),
+                "the shared name cannot collide with a new name in the second chart");
+        }
+        for (var i = 0; i < paths.Count; i++)
+        {
+            var off = i >= 3;
+            Assert.AreEqual(toggles[i].Groups["id"].Value, paths[i].Attribute("data-series")?.Value);
+            Assert.AreEqual(off, toggles[i].Groups["off"].Success);
+            Assert.AreEqual(off ? "false" : "true", toggles[i].Groups["pressed"].Value);
+            Assert.AreEqual(off, paths[i].Attribute("visibility")?.Value == "hidden");
+        }
+    }
+
+    [TestMethod]
     public void Write_ReducedChartBreaksEvenWhenTheFirstPointOfARunWasDropped()
     {
         // The 100-second buckets thin this continuous run without inserting breaks between its kept samples.
@@ -440,10 +483,11 @@ public sealed class RaidReportHtmlWriterTest
         var spells = Pane(html, "spells");
 
         var tables = System.Text.RegularExpressions.Regex.Matches(spells,
-            "<div class=\"matrix\">\\s*<h4>(Casts|Landings) \\(\\d+\\)</h4>\\s*"
+            "<div class=\"matrix\">\\s*<h4>(Casts|Received) \\(\\d+\\)</h4>\\s*"
             + "(<div class=\"matrix-search\" hidden>[^\\n]+</div>\\s*)?"
             + "<div class=\"scroll\">\\s*<table class=\"matrix sortable\">");
-        CollectionAssert.AreEqual(new[] { "Casts", "Landings", "Casts", "Landings" },
+        StringAssert.Contains(spells, "465 received</summary>");
+        CollectionAssert.AreEqual(new[] { "Casts", "Received", "Casts", "Received" },
             tables.Select(match => match.Groups[1].Value).ToList());
         CollectionAssert.AreEqual(new[] { true, true, false, false },
             tables.Select(match => match.Groups[2].Success).ToList(),
@@ -681,7 +725,7 @@ public sealed class RaidReportHtmlWriterTest
         {
             var word = heading.Groups["body"].Value;
             Assert.IsTrue(word.Length == 0 || word.StartsWith("Casts", StringComparison.Ordinal)
-              || word.StartsWith("Landings", StringComparison.Ordinal),
+              || word.StartsWith("Received", StringComparison.Ordinal),
                 $"a breakdown heading printed its word without its mark: {word}");
         }
 
@@ -830,7 +874,7 @@ public sealed class RaidReportHtmlWriterTest
 
         Assert.AreEqual(0, SvgElements(html).Count(), "a lane with no rows must not draw an empty box");
         StringAssert.Contains(html, "Nothing healed inside this window.");
-        StringAssert.Contains(html, "No casts or landings fell inside these fights");
+        StringAssert.Contains(html, "No casts or spells received were recorded for the selected fights.");
         StringAssert.Contains(html, "No participant had numbers inside this selection.");
         Assert.DoesNotContain("href=\"#deaths\"", Rail(html));
 

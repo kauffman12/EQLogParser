@@ -45,7 +45,7 @@ internal static class RaidReportHtmlWriter
   private const double PlotTop = 14;
   private const double PlotBottom = 34;
 
-  private const int ChartSwatches = 10;
+  private const int InitiallyVisibleSeries = 3;
 
   /*
    * Points per drawn series. A whole raid night is thousands of seconds; past this the browser is handed path coordinates
@@ -552,7 +552,7 @@ internal static class RaidReportHtmlWriter
 
   /*
    * Two figures per lane, both behind one disclosure so the table stays the first thing on screen: the top-ranked names, and
-   * the lane summed over every name. They share nothing but the axis rules — a raid total next to five individuals would flatten
+   * the lane summed over every name. They share nothing but the axis rules — a raid total next to individuals would flatten
    * those individuals against the floor, which is why the totals get their own scale and their own figure.
    */
   private static void Charts(RaidSummarySection section, string id, RenderContext context)
@@ -594,6 +594,7 @@ internal static class RaidReportHtmlWriter
       context.Text(note);
     }
     writer.Write("</figcaption>\n");
+    ChartLegend(series, chart.Aggregate, context);
 
     writer.Write("<svg viewBox=\"0 0 ");
     writer.Write(Invariant(ChartWidth));
@@ -664,11 +665,9 @@ internal static class RaidReportHtmlWriter
       writer.Write(chart.Aggregate ? "<path class=\"series aggregate\" data-series=\"" : "<path class=\"series\" data-series=\"");
       context.Attribute(index.ToString(CultureInfo.InvariantCulture));
       writer.Write("\" fill=\"none\" stroke=\"");
-      var style = chart.Aggregate ? 0 : context.StyleOf(entry);
-      writer.Write(ChartColour(chart.Aggregate, style));
+      writer.Write(ChartColour(chart.Aggregate, index));
       writer.Write('"');
-      if (!chart.Aggregate && style >= ChartSwatches)
-        writer.Write(style < ChartSwatches * 2 ? " stroke-dasharray=\"5 2\"" : " stroke-dasharray=\"2 2\"");
+      if (!StartsVisible(chart.Aggregate, index)) writer.Write(" visibility=\"hidden\"");
       writer.Write(" stroke-linecap=\"round\" d=\"");
       context.Attribute(Line(points, from, to, maxValue, plotWidth, plotHeight, ReferenceEquals(points, entry.Points)));
       writer.Write("\">\n<title>");
@@ -676,30 +675,40 @@ internal static class RaidReportHtmlWriter
       writer.Write("</title>\n</path>\n");
     }
 
-    writer.Write("</svg>\n");
+    writer.Write("</svg>\n</figure>\n");
+  }
 
+  private static void ChartLegend(List<RaidReportSeries> series, bool aggregate, RenderContext context)
+  {
+    var writer = context.Writer;
     writer.Write("<ul class=\"legend\">\n");
     for (var index = 0; index < series.Count; index++)
     {
       var entry = series[index];
-      writer.Write("<li><button type=\"button\" class=\"swatch\" data-series=\"");
+      var visible = StartsVisible(aggregate, index);
+      writer.Write(visible ? "<li><button type=\"button\" class=\"swatch\" data-series=\""
+        : "<li><button type=\"button\" class=\"swatch off\" data-series=\"");
       context.Attribute(index.ToString(CultureInfo.InvariantCulture));
-      writer.Write("\" aria-pressed=\"true\" disabled aria-label=\"");
-      context.Attribute("Show " + entry.Name + " chart line");
-      writer.Write("\"><span aria-hidden=\"true\" style=\"background:");
-      writer.Write(ChartColour(chart.Aggregate, chart.Aggregate ? 0 : context.StyleOf(entry)));
-      writer.Write("\"></span> ");
-      context.Text(entry.Name);
-      writer.Write("</button> <span class=\"muted\">");
-      writer.Write(Number(entry.TotalAmount));
-      writer.Write("</span></li>\n");
+      writer.Write(visible ? "\" aria-pressed=\"true\" disabled aria-label=\"" : "\" aria-pressed=\"false\" disabled aria-label=\"");
+      context.Attribute(entry.Name + " chart line");
+      writer.Write("\" title=\"");
+      context.Attribute(entry.Name + ": " + Number(entry.TotalAmount) + " total in this window");
+      writer.Write("\"><span class=\"swatch-colour\" aria-hidden=\"true\" style=\"background:");
+      writer.Write(ChartColour(aggregate, index));
+      writer.Write("\"></span><span class=\"swatch-name\">");
+      NameText(entry.Name, context);
+      writer.Write("</span><span class=\"swatch-total\">");
+      context.Text(StatsUtil.FormatTotals(entry.TotalAmount));
+      writer.Write("</span></button></li>\n");
     }
 
-    writer.Write("</ul>\n</figure>\n");
+    writer.Write("</ul>\n");
   }
 
-  private static string ChartColour(bool aggregate, int style) => aggregate ? "var(--chart-raid)"
-    : $"var(--chart-{(style % ChartSwatches + 1).ToString(CultureInfo.InvariantCulture)})";
+  private static bool StartsVisible(bool aggregate, int index) => aggregate || index < InitiallyVisibleSeries;
+
+  private static string ChartColour(bool aggregate, int index) => aggregate ? "var(--chart-raid)"
+    : $"var(--chart-{(index + 1).ToString(CultureInfo.InvariantCulture)})";
 
   /// <summary>One `d` attribute: a subpath per continuous run, broken where this lane has no samples for a while.</summary>
   private static string Line(IReadOnlyList<RaidReportPoint> points, double from, double to, long maxValue,
@@ -806,13 +815,12 @@ internal static class RaidReportHtmlWriter
     writer.Write(SpellPaneId);
     writer.Write("\">\n<h2>Spell Counts by Class</h2>\n");
     writer.Write("<details class=\"help-block\"><summary>About spell counts</summary><p>Beneficial spells may qualify in the "
-      + "lead-in or tail of an included fight. Blank cells mean no eligible event was observed. Casts and landings are counted "
+      + "lead-in or tail of an included fight. Blank cells mean no eligible event was observed. Casts and spells received are counted "
       + "separately; class is determined at the event's time.</p></details>\n");
 
     if (groups.Count == 0)
     {
-      writer.Write("<p class=\"empty\">No casts or landings fell inside these fights' spell windows. "
-        + "That means this export saw none, not that nobody cast anything.</p>\n</section>\n");
+      writer.Write("<p class=\"empty\">No casts or spells received were recorded for the selected fights.</p>\n</section>\n");
       return;
     }
 
@@ -835,7 +843,7 @@ internal static class RaidReportHtmlWriter
       }
       writer.Write(" · ");
       writer.Write(Number(group.ReceivedTotal));
-      writer.Write(" landings</summary>\n");
+      writer.Write(" received</summary>\n");
 
       /*
        * The block's own anchor and its one route back to real numbers: a spell matrix counts casts, so whoever wants the damage
@@ -851,28 +859,27 @@ internal static class RaidReportHtmlWriter
         writer.Write("</h3>\n");
       }
 
-      SpellMatrix("Casts", group, group.Casts, context, showInterrupts: true);
-      SpellMatrix("Landings", group, group.Received, context, showInterrupts: false);
+      SpellMatrix(group, group.Casts, context, received: false);
+      SpellMatrix(group, group.Received, context, received: true);
       writer.Write("</details>\n");
     }
 
     writer.Write("</section>\n");
   }
 
-  private static void SpellMatrix(string caption, RaidSpellClassGroup group, IReadOnlyList<RaidSpellRow> rows,
-    RenderContext context, bool showInterrupts)
+  private static void SpellMatrix(RaidSpellClassGroup group, IReadOnlyList<RaidSpellRow> rows,
+    RenderContext context, bool received)
   {
     var writer = context.Writer;
     if (rows.Count == 0)
     {
-      writer.Write("<p class=\"empty\">No ");
-      context.Text(caption.ToLowerInvariant());
-      writer.Write(" in this group.</p>\n");
+      writer.Write(received ? "<p class=\"empty\">No spells received in this group.</p>\n"
+        : "<p class=\"empty\">No casts in this group.</p>\n");
       return;
     }
 
     writer.Write("<div class=\"matrix\">\n<h4>");
-    context.Text(caption);
+    context.Text(received ? "Received" : "Casts");
     writer.Write(" (");
     writer.Write(Number(rows.Count));
     writer.Write(")</h4>\n");
@@ -884,7 +891,7 @@ internal static class RaidReportHtmlWriter
 
     writer.Write("<div class=\"scroll\">\n<table class=\"matrix sortable\">\n");
     writer.Write("<thead><tr><th scope=\"col\">Spell</th><th scope=\"col\" class=\"num sort\">Total</th>");
-    if (showInterrupts) writer.Write("<th scope=\"col\" class=\"num sort\">Interrupted</th>");
+    if (!received) writer.Write("<th scope=\"col\" class=\"num sort\">Interrupted</th>");
     foreach (var column in group.Players)
     {
       writer.Write("<th scope=\"col\" class=\"num actor sort\"><span class=\"actor-name\">");
@@ -894,7 +901,7 @@ internal static class RaidReportHtmlWriter
       /*
        * A matrix holds counts, never the numbers behind them, so each actor gets one explicit way back to their board. The word is
        * the whole affordance (the heading itself sorts, so it must not double as a link) and the tooltip names the destination. An
-       * actor with no breakdown of their own - a mob standing in a landings column - silently gets nothing.
+       * actor with no breakdown of their own - a mob in a Received column - silently gets nothing.
        */
       context.FirstGroupActionNamed(column.Name, "Numbers");
       writer.Write("</th>");
@@ -909,7 +916,7 @@ internal static class RaidReportHtmlWriter
       context.Text(row.Spell);
       writer.Write("</th>");
       Cell(context, row.Total, Number(row.Total));
-      if (showInterrupts) Cell(context, row.Interrupted, row.Interrupted > 0 ? Number(row.Interrupted) : string.Empty);
+      if (!received) Cell(context, row.Interrupted, row.Interrupted > 0 ? Number(row.Interrupted) : string.Empty);
 
       foreach (var column in group.Players)
       {
@@ -1158,7 +1165,7 @@ internal static class RaidReportHtmlWriter
       }
       context.Write("</tbody></table>\n");
     }
-    else context.Write("<p class=\"muted\">No preceding damage, healing or spell landings to show.</p>\n");
+    else context.Write("<p class=\"muted\">No preceding damage, healing or received spells to show.</p>\n");
     context.Write("</details></td></tr>\n");
   }
 
@@ -1529,7 +1536,6 @@ internal static class RaidReportHtmlWriter
     private readonly Dictionary<string, string> _keysByName = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _firstDeath = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Key, RaidReportLane Lane), bool> _boardRows = new();
-    private readonly Dictionary<string, int> _styles = new(StringComparer.OrdinalIgnoreCase);
 
     internal RenderContext(TextWriter writer, RaidReportData data, CancellationToken stop)
     {
@@ -1583,13 +1589,6 @@ internal static class RaidReportHtmlWriter
       Write("\">Death Log</a>");
     }
 
-    internal int StyleOf(RaidReportSeries entry)
-    {
-      var key = entry.PlayerKey ?? entry.Name;
-      if (!_styles.TryGetValue(key, out var style)) _styles[key] = style = _styles.Count;
-      return style;
-    }
-
     /*
      * A cross-pane action into ONE named breakdown, offered only when that table is actually in the file - never a different
      * group's fallback, and never a promise a forwarded file cannot keep. The label names both halves of the gesture: what it
@@ -1615,7 +1614,7 @@ internal static class RaidReportHtmlWriter
 
     /*
      * A route to whichever breakdown this name has first, for a surface that names an actor but holds none of their numbers - a
-     * spell matrix, whose columns are names. An actor nobody has a page for (a mob in a landings column) gets nothing, silently.
+     * spell matrix, whose columns are names. An actor nobody has a page for (a mob in a Received column) gets nothing, silently.
      */
     internal void FirstGroupActionNamed(string name, string label)
     {

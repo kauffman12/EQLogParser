@@ -201,8 +201,9 @@ internal static class RaidReportStyle
     body.js details.charts:not([open]), body.js details.charts > summary { display: none; }
     details.charts[open] { border: 1px solid var(--line); border-radius: .4rem; padding: .5rem .65rem; }
     details.charts > summary, details.band > summary { color: var(--link); }
-    figure.chart { margin: .65rem 0 1rem; }
-    figcaption { margin-bottom: .35rem; }
+    figure.chart { display: grid; grid-template-columns: clamp(10rem, 20vw, 15rem) minmax(0, 1fr);
+      align-items: start; gap: .45rem .9rem; margin: .65rem 0 1rem; }
+    figure.chart > figcaption { grid-column: 1 / -1; }
     figure.chart svg { width: 100%; height: auto; display: block; background: var(--surface); outline: 1px solid var(--line); border-radius: .35rem; }
     /* Both palettes recolour the inline SVG marks through currentColor. */
     .icon-defs { display: none; }
@@ -211,11 +212,15 @@ internal static class RaidReportStyle
     text.axis { font-size: 9px; fill: var(--muted); }
     path.series { stroke-width: 1.4; }
     path.series.aggregate { stroke-width: 2.2; }
-    ul.legend { list-style: none; display: flex; flex-wrap: wrap; gap: .2rem 1rem; padding: 0; margin: .45rem 0 0; }
-    button.swatch { border: 1px solid var(--line); border-radius: .3rem; color: var(--ink); background: var(--surface);
-      padding: .2rem .4rem; cursor: pointer; font: inherit; vertical-align: middle; }
-    button.swatch span { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
-    button.swatch.off { opacity: .55; text-decoration: line-through; }
+    ul.legend { list-style: none; display: grid; gap: .28rem .65rem; padding: 0; margin: 0; }
+    button.swatch { display: grid; grid-template-columns: 12px minmax(0, 1fr) max-content; align-items: center; gap: .35rem;
+      width: 100%; text-align: left; border: 1px solid var(--line); border-radius: .3rem; color: var(--ink);
+      background: var(--surface); padding: .2rem .4rem; cursor: pointer; font: inherit; overflow-wrap: anywhere; }
+    .swatch-colour { height: 12px; border-radius: 3px; }
+    .swatch-total { color: var(--muted); font-size: .85em; font-variant-numeric: tabular-nums; }
+    button.swatch[aria-pressed="true"] { background: var(--header); }
+    button.swatch.off .swatch-colour { opacity: .5; }
+    button.swatch.off .swatch-name { color: var(--muted); text-decoration: line-through; }
     body:not(.js) button.swatch { pointer-events: none; }
     .charts > summary { display: inline-block; border: 1px solid var(--control-line); border-radius: .3rem; padding: .3rem .6rem; }
     .charts > summary::after { content: " \25BE"; }
@@ -255,6 +260,11 @@ internal static class RaidReportStyle
       .death-activity td:nth-child(2) { white-space: nowrap; }
       .death-source strong + span { display: block; }
       .death-source strong + span::before { content: none; }
+    }
+
+    @media screen and (max-width: 640px) {
+      figure.chart { grid-template-columns: minmax(0, 1fr); }
+      ul.legend { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
     }
 
     @media screen and (max-width: 500px) {

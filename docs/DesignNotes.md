@@ -20043,7 +20043,7 @@ Print opens disclosures and restores all columns, then puts the reader's view ba
 a lone icon whose words hide in `title` and `aria-label` — a reader scanning a column cannot see an attribute, and a bare mark beside
 a number reads as part of the measurement. **An empty answer gets no action**: a control on a zero teaches people to distrust the
 controls. Cross-pane actions name the board they land on in their accessible name and appear only when that exact table is in the
-file, so a mob standing in a landings column silently offers nothing and a forwarded file carries no dead link. A column definition
+file, so a mob in a Received column silently offers nothing and a forwarded file carries no dead link. A column definition
 rides as a native tooltip on a dotted header word: an inline `<details>` in a `<th>` costs a second line box (measured 52 px against
 32 px plain), which drops the sort arrow under the word and lets any number of them open on top of each other. Inline `<symbol>`
 marks echo the app's meteor, heart and shield for breakdowns and calculator for Spell Counts. They use `currentColor` in both
@@ -20088,11 +20088,15 @@ windows, and preserves distinct same-second casts. Copy the bounded store slice 
 covers appends and interruption marks. An ingest cast match is already resolved; still-ambiguous landings carry ordered
 candidates and resolve from frozen class at window end, ignoring any live pane's cached fallback. Grouping is a separate
 answer at the event's own second, with columns per (class, actor), including Mercenaries and Unknown Class. Casts,
-interrupts and landings stay separate, including interrupt-only rows; wear-offs stay out. `RaidReportBuilderTest` pins
+interrupts and received spells stay separate, including interrupt-only rows; wear-offs stay out. The report uses the desktop
+label **Received**. `RaidReportBuilderTest` pins
 these rules, including an overlap and a two-persona actor.
 
-**One clock, exact credit.** Take each lane's first five in opening rank order, and use the builders' accepted records
-with `ChartSeriesBuilder` and `ChartRollingSeries` on a shared log-time axis. The damage walk must ask the private damage
+**One clock, exact credit.** Take each lane's first ten in opening rank order, and use the builders' accepted records
+with `ChartSeriesBuilder` and `ChartRollingSeries` on a shared log-time axis. The ranked chart offers every plotted name in its
+legend, but only the first three lines start visible. SVG visibility and the buttons' pressed state agree before script runs;
+toggles don't recalculate the axis or affect the raid chart. The palette restarts for each chart so no two of its lines share
+one colour or legend marker. The damage walk must ask the private damage
 builder for the exact credited row: a later pet owner may not override a timed record. A series total that disagrees with
 its row aborts the report. Alongside it the lane draws one **aggregate line over every name**, which means a second walk over
 the same groups (a `RecordGroupCollection` carries its own cursor) and its own agreement check: that line must equal the lane's
