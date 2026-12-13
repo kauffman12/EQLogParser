@@ -137,6 +137,7 @@ public sealed class RaidReportBuilderTest
             Assert.AreEqual(expected.Dps, actual.Rate, $"{expected.Name} rate");
             Assert.AreEqual(expected.Sdps, actual.RaidRate, $"{expected.Name} SDPS");
             Assert.AreEqual(expected.Avg, actual.Average, $"{expected.Name} Av Hit");
+            Assert.AreEqual(expected.BestSec, actual.BestSec, $"{expected.Name} Best Sec");
             Assert.AreEqual(expected.CritRate, actual.CritRate, $"{expected.Name} % Crit");
         }
         Assert.IsTrue(report.Damage.Rows.Any(row => row.CritRate > 0), "exercise a nonzero critical rate");
@@ -184,9 +185,47 @@ public sealed class RaidReportBuilderTest
 
         var tanking = Board(input, RaidReportLane.Tanking) ?? throw new AssertFailedException("tanking board produced nothing");
         Assert.AreEqual(tanking.RaidStats.Total, report.Tanking.GrandTotal, "tanking grand total");
-        CollectionAssert.AreEqual(tanking.StatsList.Select(row => (row.Total, row.Dps, row.Sdps, row.TotalSeconds, row.Avg)).ToList(),
-            report.Tanking.Rows.Select(row => (row.Total, row.Rate, row.RaidRate, row.Seconds, row.Average)).ToList(),
-            "Damaged, DPS, SDPS, Sec and Av Hit in board order");
+        CollectionAssert.AreEqual(tanking.StatsList.Select(row => (row.Total, row.Dps, row.Sdps, row.TotalSeconds, row.Avg, row.BestSec)).ToList(),
+            report.Tanking.Rows.Select(row => (row.Total, row.Rate, row.RaidRate, row.Seconds, row.Average, row.BestSec)).ToList(),
+            "Damage, DPS, SDPS, Sec, Av Hit and Best Sec in board order");
+    }
+
+    [TestMethod]
+    public void Report_GroupsFreezeRosterAndOverridesAndUnionMemberTime()
+    {
+        var input = Scope(secondFightOnly: false);
+        var roster = new WhoRosterRecord { Players = { ["Akira"] = 2, ["Bryn"] = 4 } };
+        var manual = new Dictionary<string, int> { ["bryn"] = 2 };
+        var options = RaidReportOptions.Capture(0) with { DamageGroups = RaidReportOptions.CopyGroups(roster, manual) };
+        var scope = Freeze(input, options);
+        roster.Players["Akira"] = 10;
+        manual["bryn"] = 0;
+        var report = RaidReportBuilder.Build(new RaidReportRequest(scope)) ?? throw new AssertFailedException("empty report");
+        var view = report.GroupView ?? throw new AssertFailedException("no group view for assigned players");
+        var row = view.Rows.Single();
+        Assert.AreEqual("Raid Group 2", row.Name);
+        CollectionAssert.AreEquivalent(new[] { "Akira +Pets", "Bryn" }, row.Contributors.Select(member => member.Name).ToArray());
+        Assert.IsTrue(report.Damage.Rows.All(member => member.Group == 2));
+        Assert.IsTrue(row.Contributors.All(member => member.Contributors.Count == 0), "the group lists each player, not their pets a second time");
+        Assert.AreEqual(report.Damage.GrandTotal, row.Total);
+        Assert.IsTrue(row.Seconds < row.Contributors.Sum(member => member.Seconds), "overlapping players don't add extra group seconds");
+        Assert.AreEqual(StatsUtil.RatePerSecond(row.Total, row.Seconds), row.Rate);
+        Assert.AreEqual(row.Contributors.Max(member => member.BestSec), row.BestSec, "the same best-member rule as the desktop group");
+    }
+
+    [TestMethod]
+    public void Report_GroupViewKeepsUnassignedDamageWithoutInventingARoster()
+    {
+        var input = Scope(secondFightOnly: false);
+        Assert.IsNull(Report(input).GroupView);
+        var options = RaidReportOptions.Capture(0) with
+        {
+            DamageGroups = RaidReportOptions.CopyGroups(null, new Dictionary<string, int> { ["Akira"] = 3 })
+        };
+        var report = RaidReportBuilder.Build(new RaidReportRequest(Freeze(input, options))) ?? throw new AssertFailedException("empty report");
+        var view = report.GroupView ?? throw new AssertFailedException("no view for a manual group");
+        Assert.AreEqual(report.Damage.GrandTotal, view.Rows.Sum(group => group.Total));
+        Assert.AreEqual("Bryn", view.Rows.Single(group => group.Name == "Unassigned Group").Contributors.Single().Name);
     }
 
     /*

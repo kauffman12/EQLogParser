@@ -145,9 +145,9 @@ internal static class RaidReportStyle
     .summary-board :is(tr.detail, tr.detail [id]) { scroll-margin-top: 3.5rem; }
     .summary-board :is(th,td).rank { width: 40px; box-sizing: border-box; }
     .summary-board > thead th.name { width: 21%; }
-    :is(#damage, #tanking) .summary-board > thead th.amount, #healing .summary-board > thead th.rate { width: 17%; }
+    :is(#damage, #tanking, #groups) .summary-board > thead th.amount, #healing .summary-board > thead th.rate { width: 17%; }
     .summary-board td.name { overflow-wrap: anywhere; }
-    :is(#damage, #tanking) .summary-board td.amount, #healing .summary-board td.rate { position: relative; isolation: isolate; font-weight: 700; }
+    :is(#damage, #tanking, #groups) .summary-board td.amount, #healing .summary-board td.rate { position: relative; isolation: isolate; font-weight: 700; }
     td.amount .bar { position: absolute; inset: 4px auto 4px 2px; max-width: calc(100% - 4px); background: var(--share); z-index: -1; }
     .pet-tag { font-size: .85em; font-weight: 400; }
     :is(button.expander, button.contributors-toggle) { width: 100%; text-align: left; padding: .3rem 0; color: var(--link);
@@ -228,15 +228,19 @@ internal static class RaidReportStyle
     .charts[open] > summary::after { content: " \25B4"; }
     footer { margin: 1rem 0 0; padding: .65rem .15rem; color: var(--muted); font-size: .85rem; }
 
+    @media screen and (max-width: 900px) {
+      nav.rail > ul.support { display: none; }
+      .more { display: block; }
+    }
+
     @media screen and (max-width: 800px) {
       body { padding-inline: 8px; }
       header.report { min-height: 44px; gap: 8px; flex-wrap: wrap; }
       h1 { font-size: 15px; }
       .report-meta, .raid-details > summary { font-size: 12px; }
       .filter-indicator { display: block; font-size: 11px; text-align: right; }
-      .wide-meta, nav.rail > ul.support, .desktop-theme { display: none; }
+      .wide-meta, .desktop-theme { display: none; }
       .phone-theme { display: inline-block; margin-top: .4rem; padding-inline: 0; }
-      .more { display: block; }
       nav.rail a, .more > summary { padding-inline: clamp(4px, 2.2vw, 12px); font-size: 13px; }
       .board-toolbar { min-height: 48px; }
       .board-toolbar .total, .board-toolbar .count:not(.filtered) { display: none; }
@@ -249,7 +253,9 @@ internal static class RaidReportStyle
       .summary-board :is(th,td).rank { width: 24px; }
       .summary-board > thead th.name { width: 37%; }
       #damage .compact-columns .summary-board > thead th.name { width: 42%; }
-      :is(#damage, #tanking) .summary-board > thead th.amount, #healing .summary-board > thead th.rate { width: 28%; }
+      :is(#damage, #tanking, #groups) .summary-board > thead th.amount, #healing .summary-board > thead th.rate { width: 28%; }
+      #groups .compact-columns .summary-board > thead th.amount { width: 35%; }
+      #groups .compact-columns td.amount { font-size: clamp(11px, 3.08vw, 13px); }
       .name-actions { gap: 0 .25rem; }
       .summary-board > tbody > tr.contributor > td.name { padding-inline-start: .75rem; }
       .compact-columns .summary-board > tbody > tr > td.num { overflow-wrap: anywhere; }

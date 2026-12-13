@@ -74,12 +74,13 @@ internal static class RaidReportHtmlWriter
     context.Write(IconDefs + "\n");
 
     ReportHeader(data, context);
-    Rail(context, hasDeaths: data.Deaths.Count > 0);
+    Rail(context, hasDeaths: data.Deaths.Count > 0, hasGroups: data.GroupView is not null);
 
     context.Write("<main>\n");
     Lane(data.Damage, context);
     Lane(data.Healing, context);
     Lane(data.Tanking, context);
+    if (data.GroupView is { } groups) Lane(groups, context, groupView: true);
     Spells(data, context);
     Fights(data, context);
     People(data, context);
@@ -162,7 +163,7 @@ internal static class RaidReportHtmlWriter
     context.Write("\" aria-pressed=\"false\" hidden>Dark mode</button>\n");
   }
 
-  private static void Rail(RenderContext context, bool hasDeaths)
+  private static void Rail(RenderContext context, bool hasDeaths, bool hasGroups)
   {
     var writer = context.Writer;
     writer.Write("<nav class=\"rail\" aria-label=\"Report boards\">\n<ul>");
@@ -170,14 +171,15 @@ internal static class RaidReportHtmlWriter
     RailLink("Healing", HealingPaneId, context);
     RailLink("Tanking", TankingPaneId, context);
     writer.Write("</ul><ul class=\"support\" aria-label=\"Supporting views\">");
-    SupportingLinks(context, hasDeaths);
+    SupportingLinks(context, hasDeaths, hasGroups);
     writer.Write("</ul><details class=\"more\"><summary>More</summary><ul aria-label=\"Supporting views\">");
-    SupportingLinks(context, hasDeaths);
+    SupportingLinks(context, hasDeaths, hasGroups);
     writer.Write("</ul></details></nav>\n");
   }
 
-  private static void SupportingLinks(RenderContext context, bool hasDeaths)
+  private static void SupportingLinks(RenderContext context, bool hasDeaths, bool hasGroups)
   {
+    if (hasGroups) RailLink(Labels.ByGroupOption, GroupPaneId, context);
     RailLink("Spell Counts", SpellPaneId, context);
     RailLink("Fight List", FightPaneId, context);
     RailLink("Players", PlayerPaneId, context);
@@ -205,12 +207,13 @@ internal static class RaidReportHtmlWriter
   private const string FightPaneId = "fights";
   private const string PlayerPaneId = "players";
   private const string DeathPaneId = "deaths";
+  private const string GroupPaneId = "groups";
 
-  private static void Lane(RaidSummarySection section, RenderContext context)
+  private static void Lane(RaidSummarySection section, RenderContext context, bool groupView = false)
   {
     var writer = context.Writer;
-    var anchor = PaneId(section);
-    var title = section.Lane == RaidReportLane.Damage ? DamagePaneTitle : section.Title;
+    var anchor = groupView ? GroupPaneId : PaneId(section);
+    var title = section.Lane == RaidReportLane.Damage && !groupView ? DamagePaneTitle : section.Title;
     writer.Write("<section class=\"pane\" id=\"");
     context.Attribute(anchor);
     writer.Write("\">\n<h2 class=\"board-heading\">");
@@ -225,8 +228,9 @@ internal static class RaidReportHtmlWriter
       return;
     }
 
-    var classes = ClassOptions(section.Rows.Select(row => row.ClassName));
-    var columns = LaneColumns(section.Lane, classes.Count > 0);
+    var classes = groupView ? [] : ClassOptions(section.Rows.Select(row => row.ClassName));
+    var hasClasses = groupView ? section.Rows.Any(row => row.Contributors.Any(member => member.ClassName is not null)) : classes.Count > 0;
+    var columns = LaneColumns(section.Lane, hasClasses);
     var chartId = section.Chart is not null || section.RaidChart is not null ? anchor + "-charts" : null;
     writer.Write("<div class=\"board-toolbar\"><p id=\"");
     context.Attribute(anchor + "-note");
@@ -240,7 +244,7 @@ internal static class RaidReportHtmlWriter
     writer.Write(" <strong>");
     writer.Write(Number(section.GrandTotal));
     writer.Write("</strong></p>\n");
-    Tools(context, "Find player", section.Rows.Count, classes, columns, chartId);
+    Tools(context, groupView ? "Find group" : "Find player", section.Rows.Count, classes, columns, chartId);
     writer.Write("</div>\n");
     if (chartId is not null) Charts(section, chartId, context);
 
@@ -256,7 +260,7 @@ internal static class RaidReportHtmlWriter
     foreach (var row in section.Rows)
     {
       context.Stop.ThrowIfCancellationRequested();
-      BoardRow(section.Lane, row, columns, peakTotal, context);
+      BoardRow(section.Lane, row, columns, peakTotal, context, groupView);
     }
 
     writer.Write("</tbody>\n</table>\n</div>\n</section>\n");
@@ -265,7 +269,7 @@ internal static class RaidReportHtmlWriter
   private enum SummaryField
   {
     Rank, Name, Rate, Total, Overhealing, OverhealingRate, PotentialHealing, Seconds, Class,
-    Share, RaidRate, Healed, Hits, Average, Max, CritRate, Specials
+    Share, RaidRate, Group, Healed, Hits, Average, Max, BestSec, CritRate, Specials
   }
 
   private readonly record struct SummaryColumn(SummaryField Field, string Word, string Classes = "num sort", bool Optional = true);
@@ -300,23 +304,25 @@ internal static class RaidReportHtmlWriter
       columns.Add(rateColumn);
     }
     columns.Add(new(SummaryField.RaidRate, scaled));
+    if (lane == RaidReportLane.Damage) columns.Add(new(SummaryField.Group, "Group"));
     if (lane == RaidReportLane.Tanking) columns.Add(new(SummaryField.Healed, "Healed"));
     columns.Add(new(SummaryField.Hits, healing ? "# Heals" : "# Hits"));
     columns.Add(new(SummaryField.Average, healing ? "Av Heal" : "Av Hit"));
     columns.Add(new(SummaryField.Max, healing ? "Max Heal" : "Max Hit"));
+    if (!healing) columns.Add(new(SummaryField.BestSec, "Best Sec"));
     if (lane != RaidReportLane.Tanking) columns.Add(new(SummaryField.CritRate, "% Crit"));
     columns.Add(new(SummaryField.Specials, "Specials", "sort"));
     return columns;
   }
 
   private static void BoardRow(RaidReportLane lane, RaidReportRow row, IReadOnlyList<SummaryColumn> columns,
-    long peakTotal, RenderContext context)
+    long peakTotal, RenderContext context, bool groupView)
   {
     var page = context.PageOf(row.PlayerKey);
     var groups = page is null ? [] : LaneGroups(lane, page).Where(group => group.Rows.Count > 0).ToList();
     var bandId = page is not null && groups.Count > 0 ? BandId(page.Key, lane) : null;
     OpenRow(row.Name, row.ClassName, bandId, context);
-    BoardCells(row, columns, peakTotal, bandId, partTarget: null, context);
+    BoardCells(row, columns, peakTotal, bandId, partTarget: null, context, groupView);
     context.Write("</tr>\n");
 
     var hasContributors = row.Contributors.Count > 0;
@@ -324,11 +330,13 @@ internal static class RaidReportHtmlWriter
     {
       context.Stop.ThrowIfCancellationRequested();
       context.Write("<tr class=\"contributor\" id=\"");
-      context.Attribute(ContributorId(row.Rank, i));
+      context.Attribute(ContributorId(row.Rank, i, groupView));
       context.Write("\">");
-      var target = bandId is not null && i < groups[0].Rows.Count && groups[0].Rows[i].Children.Count > 0
-        ? ContributorBreakdownId(bandId, i) : null;
-      BoardCells(row.Contributors[i], columns, peakTotal, bandId: null, target, context);
+      var child = row.Contributors[i];
+      var target = groupView ? context.DamageBandOf(child.PlayerKey)
+        : bandId is not null && i < groups[0].Rows.Count && groups[0].Rows[i].Children.Count > 0
+          ? ContributorBreakdownId(bandId, i) : null;
+      BoardCells(child, columns, peakTotal, bandId: null, target, context, groupView);
       context.Write("</tr>\n");
     }
 
@@ -337,7 +345,7 @@ internal static class RaidReportHtmlWriter
   }
 
   private static void BoardCells(RaidReportRow row, IReadOnlyList<SummaryColumn> columns,
-    long peakTotal, string? bandId, string? partTarget, RenderContext context)
+    long peakTotal, string? bandId, string? partTarget, RenderContext context, bool groupView)
   {
     var writer = context.Writer;
     foreach (var column in columns)
@@ -350,7 +358,7 @@ internal static class RaidReportHtmlWriter
           break;
         case SummaryField.Name:
           writer.Write("<td class=\"name\">");
-          SummaryName(row, bandId, partTarget, context);
+          SummaryName(row, bandId, partTarget, context, groupView);
           writer.Write("</td>");
           break;
         case SummaryField.Rate:
@@ -383,6 +391,9 @@ internal static class RaidReportHtmlWriter
         case SummaryField.RaidRate:
           Cell(context, row.RaidRate, Number(row.RaidRate));
           break;
+        case SummaryField.Group:
+          Cell(context, row.Group, row.Group > 0 ? Number(row.Group) : string.Empty);
+          break;
         case SummaryField.Healed:
           var healed = row.ReceivedHealing ?? 0;
           NumericCellStart(context, healed);
@@ -399,6 +410,9 @@ internal static class RaidReportHtmlWriter
         case SummaryField.Max:
           Cell(context, row.Max, Number(row.Max));
           break;
+        case SummaryField.BestSec:
+          Cell(context, row.BestSec, Number(row.BestSec));
+          break;
         case SummaryField.CritRate:
           PercentCell(context, row.CritRate);
           break;
@@ -414,13 +428,13 @@ internal static class RaidReportHtmlWriter
     }
   }
 
-  private static string ContributorId(int rank, int index) =>
-    $"contributor-{rank.ToString(CultureInfo.InvariantCulture)}-{index.ToString(CultureInfo.InvariantCulture)}";
+  private static string ContributorId(int rank, int index, bool groupView) =>
+    $"{(groupView ? "member" : "contributor")}-{rank.ToString(CultureInfo.InvariantCulture)}-{index.ToString(CultureInfo.InvariantCulture)}";
 
   private static string ContributorBreakdownId(string bandId, int index) =>
     bandId + "-part-" + index.ToString(CultureInfo.InvariantCulture);
 
-  private static void SummaryName(RaidReportRow row, string? bandId, string? partTarget, RenderContext context)
+  private static void SummaryName(RaidReportRow row, string? bandId, string? partTarget, RenderContext context, bool groupView)
   {
     var hasContributors = row.Contributors.Count > 0;
     if (!hasContributors && bandId is null && partTarget is null)
@@ -434,9 +448,9 @@ internal static class RaidReportHtmlWriter
     {
       context.Write("<button type=\"button\" class=\"contributors-toggle\" disabled=\"disabled\" "
         + "aria-expanded=\"false\" aria-controls=\"");
-      context.Attribute(string.Join(' ', row.Contributors.Select((_, index) => ContributorId(row.Rank, index))));
+      context.Attribute(string.Join(' ', row.Contributors.Select((_, index) => ContributorId(row.Rank, index, groupView))));
       context.Write("\" aria-label=\"");
-      context.Attribute(row.Name + " — player and pet rows");
+      context.Attribute(row.Name + (groupView ? " members" : " — player and pet rows"));
       context.Write("\"><span class=\"expander-icon\" aria-hidden=\"true\"></span>");
       NameText(row.Name, context);
       context.Write("</button>");
@@ -1278,6 +1292,8 @@ internal static class RaidReportHtmlWriter
     "Potential Heals" => "effective healing plus overhealing.",
     "% Over" => "the share of Potential Heals that was overhealing.",
     "% Crit" => "the share of hits or heals that were critical.",
+    "Best Sec" => "highest damage in one log second; group rows show the best member's result.",
+    "Group" => "assigned raid group; blank means unassigned.",
     "Specials" => SpecialsLegend,
     "HP" => "damage received by this target during the fight.",
     _ => null
@@ -1584,6 +1600,9 @@ internal static class RaidReportHtmlWriter
     internal RaidPlayerReport? PageOf(string? key) => key is not null && _pages.TryGetValue(key, out var page) ? page : null;
 
     internal bool HasBoardRow(string key, RaidReportLane lane) => _boardRows.ContainsKey((key, lane));
+
+    internal string? DamageBandOf(string? key) => key is not null && HasBoardRow(key, RaidReportLane.Damage)
+      && _anchors.TryGetValue(key, out var anchors) && anchors.Contains("-damage") ? BandId(key, RaidReportLane.Damage) : null;
 
     internal void DeathLink(string? key)
     {

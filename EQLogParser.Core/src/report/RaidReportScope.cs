@@ -4,8 +4,20 @@ namespace EQLogParser;
 
 internal sealed record RaidReportOptions(int TankDamageType, MeterDamageFilter Damage, bool AoEHealing, bool SwarmHealing)
 {
+  internal IReadOnlyDictionary<string, int> DamageGroups { get; init; } = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
   internal static RaidReportOptions Capture(int tankDamageType) =>
     new(tankDamageType, MeterDamageFilter.Current, AppSettings.IsAoEHealingEnabled, AppSettings.IsHealingSwarmPetsEnabled);
+
+  internal static IReadOnlyDictionary<string, int> CopyGroups(WhoRosterRecord? roster, IReadOnlyDictionary<string, int>? edits = null)
+  {
+    var groups = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+    if (roster is not null)
+      foreach (var (name, group) in roster.Players) groups[name] = group;
+    if (edits is not null)
+      foreach (var (name, group) in edits) groups[name] = group;
+    return groups;
+  }
 
   internal DamageValidator DamageValidator() => new(Damage.Assassinate, Damage.Bane, Damage.DamageShield,
     Damage.FinishingBlow, Damage.Headshot, Damage.SlayUndead);

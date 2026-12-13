@@ -114,7 +114,8 @@ internal static class RaidReportBuilder
       : new HealingStatsBuilder.ReceivedHealIndex();
 
     var specials = scope.Annotations.Specials;
-    var damageSection = Section(RaidReportLane.Damage, "Damage", damage.Combined, CanHavePage, specials);
+    var damageSection = Section(RaidReportLane.Damage, "Damage", damage.Combined, CanHavePage, specials,
+      assignedGroups: scope.Options.DamageGroups);
     var healingSection = Section(RaidReportLane.Healing, "Healing", healing.Combined, CanHavePage, specials);
     var tankingSection = Section(RaidReportLane.Tanking, "Tanking", tanking.Combined, CanHavePage, specials, received.Totals);
 
@@ -159,6 +160,7 @@ internal static class RaidReportBuilder
       CombatSeconds = input.AllRanges.GetTotal(),
       FilterGroups = scope.Options.FilterGroups(),
       Damage = damageSection,
+      GroupView = GroupDamage(damage.Combined, damageSection),
       Healing = healingSection,
       Tanking = tankingSection,
       SpellClasses = spellResult.Groups,
@@ -205,7 +207,8 @@ internal static class RaidReportBuilder
   // ---------------------------------------------------------------- sections
 
   private static RaidSummarySection Section(RaidReportLane lane, string title, CombinedStats? stats,
-    Func<string, bool> canHavePage, IReadOnlyDictionary<string, string> specials, IReadOnlyDictionary<string, long>? received = null)
+    Func<string, bool> canHavePage, IReadOnlyDictionary<string, string> specials, IReadOnlyDictionary<string, long>? received = null,
+    IReadOnlyDictionary<string, int>? assignedGroups = null)
   {
     var rows = new List<RaidReportRow>();
     if (stats?.StatsList is { Count: > 0 } list)
@@ -232,31 +235,67 @@ internal static class RaidReportBuilder
     RaidReportRow ToRow(PlayerStats player, int rank, RaidReportRow[] contributors)
     {
       var name = BaseOf(player.Name);
+      var original = player.OrigName ?? name;
       var person = canHavePage(name);
-      return new RaidReportRow
+      var group = assignedGroups?.GetValueOrDefault(original) ?? 0;
+      return MetricRow(player, lane) with
       {
         Rank = rank,
-        Name = player.Name,
-        ClassName = string.IsNullOrEmpty(player.ClassName) ? null : player.ClassName,
         IsPlayer = person,
         PlayerKey = person ? RaidReportId.PlayerKey(name) : null,
-        Total = player.Total,
-        Seconds = player.TotalSeconds,
-        Rate = player.Dps,
-        RaidRate = player.Sdps,
-        PercentOfRaid = player.PercentOfRaid,
-        Hits = player.Hits,
-        Max = player.Max,
-        Average = player.Avg,
-        CritRate = player.CritRate,
-        PotentialHealing = lane == RaidReportLane.Healing ? player.Potential : 0,
-        Overhealing = lane == RaidReportLane.Healing ? player.Extra : 0,
-        OverhealingRate = lane == RaidReportLane.Healing ? player.ExtraRate : 0,
+        Group = group is >= 1 and <= 12 ? group : 0,
         ReceivedHealing = received?.GetValueOrDefault(player.Name),
-        Specials = specials.GetValueOrDefault(player.OrigName ?? name),
+        Specials = specials.GetValueOrDefault(original),
         Contributors = contributors
       };
     }
+  }
+
+  private static RaidReportRow MetricRow(PlayerStats player, RaidReportLane lane) => new()
+  {
+    Name = player.Name,
+    ClassName = string.IsNullOrEmpty(player.ClassName) ? null : player.ClassName,
+    Total = player.Total,
+    Seconds = player.TotalSeconds,
+    Rate = player.Dps,
+    RaidRate = player.Sdps,
+    PercentOfRaid = player.PercentOfRaid,
+    Hits = player.Hits,
+    Max = player.Max,
+    BestSec = player.BestSec,
+    Average = player.Avg,
+    CritRate = player.CritRate,
+    PotentialHealing = lane == RaidReportLane.Healing ? player.Potential : 0,
+    Overhealing = lane == RaidReportLane.Healing ? player.Extra : 0,
+    OverhealingRate = lane == RaidReportLane.Healing ? player.ExtraRate : 0
+  };
+
+  private static RaidSummarySection? GroupDamage(CombinedStats? stats, RaidSummarySection damage)
+  {
+    if (stats is null || !damage.Rows.Any(row => row.Group > 0)) return null;
+
+    var byName = stats.StatsList.ToDictionary(row => row.Name, StringComparer.Ordinal);
+    var groups = new List<RaidReportRow>();
+    foreach (var members in damage.Rows.GroupBy(row => row.Group))
+    {
+      var group = new GroupEntry { Name = StatsUtil.RaidGroupName(members.Key) };
+      group.Members.AddRange(members.Select(member => byName[member.Name]));
+      StatsUtil.CalculateRaidGroup(group, stats.RaidStats);
+      groups.Add(MetricRow(group, RaidReportLane.Damage) with
+      {
+        Group = members.Key,
+        Contributors = [.. members.Select(member => member with { Rank = 0, Contributors = [] })]
+      });
+    }
+
+    return new RaidSummarySection
+    {
+      Lane = RaidReportLane.Damage,
+      Title = Labels.ByGroupOption,
+      GrandTotal = damage.GrandTotal,
+      Rows = [.. groups.OrderByDescending(row => row.Total).ThenBy(row => row.Group)
+        .Select((row, index) => row with { Rank = index + 1 })]
+    };
   }
 
   private static RaidSummarySection WithCharts(RaidSummarySection section, RaidReportChart? chart, RaidReportChart? raidChart) => new()

@@ -172,6 +172,8 @@ public sealed class DamageSummaryRosterTest
   {
     var assignments = new List<int>();
     var keptChoice = false;
+    IReadOnlyDictionary<string, int>? exported = null;
+    IReadOnlyDictionary<string, int>? cleared = null;
     WithPane(pane =>
     {
       var parent = new Grid();
@@ -182,8 +184,13 @@ public sealed class DamageSummaryRosterTest
         pane.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
         PublishBoard(pane, Board());
         var selector = (ComboBox)pane.FindName("rosterSelector");
-        if (clearRoster) selector.SelectedIndex = 0;
+        if (clearRoster)
+        {
+          selector.SelectedIndex = 0;
+          cleared = pane.SnapshotRaidGroups();
+        }
         Invoke(pane, "SetManualGroup", pane.CurrentStats.ExpandedStatsList[0], 5);
+        exported = pane.SnapshotRaidGroups();
         ObservePlayerRows();
 
         PublishBoard(pane, Board()); // A result constructed before the manual edit has no group assignment yet.
@@ -208,6 +215,8 @@ public sealed class DamageSummaryRosterTest
     });
     Assert.IsTrue(keptChoice);
     CollectionAssert.AreEqual(new[] { 5, 5, 5, 5, 8, 8 }, assignments);
+    Assert.AreEqual(5, exported?.GetValueOrDefault("Rosterplayer"), "an export keeps the manual assignment after the roster changes");
+    if (clearRoster) Assert.AreEqual(0, cleared?.Count, "cleared is an empty snapshot, not an instruction to take the newest roster");
   }
 
   [TestMethod]

@@ -1049,6 +1049,18 @@ namespace EQLogParser
       return isHitType;
     }
 
+    internal static string RaidGroupName(int groupId) => groupId < 1 ? "Unassigned Group" : $"Raid Group {groupId}";
+
+    internal static void CalculateRaidGroup(GroupEntry group, PlayerStats raidTotals)
+    {
+      ResetPlayerStats(group);
+      group.BestSec = 0;
+      group.TotalSeconds = MergeMemberRanges(group.Members).GetTotal();
+      foreach (var member in group.Members) MergeStats(group, member);
+      CalculateRates(group, raidTotals, null);
+      CalculatePercentOfRaid(group, raidTotals);
+    }
+
     internal static void ResetPlayerStats(PlayerStats stats)
     {
       stats.Total = 0;

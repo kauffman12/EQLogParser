@@ -20003,7 +20003,7 @@ clearing and All Fights isolation (Windows-only). It does not exercise nonempty 
 ## The HTML raid report is one file, and its numbers are the boards' own
 
 **File → Export Selected Fights → As HTML Raid Report** writes one offline `.html`. The table is the first thing to read: compact raid
-context, **DPS Summary · Healing · Tanking**, then the supporting views (Spell Counts · Fight List · Players · Death Log,
+context, **DPS Summary · Healing · Tanking**, then the supporting views (Group View · Spell Counts · Fight List · Players · Death Log,
 under **More** on narrow screens). One pane is visible at a time; without script the ordinary links reach all panes in document order.
 Exact timestamps and the read-only Damage, Healing and Tanking settings live in **Raid details**. Each setting says
 *Included* or *Excluded* in words; the header flags exclusions using those same statuses.
@@ -20056,8 +20056,15 @@ emoji ranges in both stylesheet and markup.
 Summary headers use the desktop vocabulary: **DPS/HPS** over the row's **Sec** (including pauses), **SDPS/SHPS** over raid
 seconds, and **% Total** from `PercentOfRaid` (the builder's `Percent` is parent-relative). **Over Healed**, **% Over** and
 **Potential Heals** are the healing builder's `Extra`, `ExtraRate` and `Potential`; **Av Hit / Av Heal** and **% Crit**
-also come straight from the board. No browser calculation changes their denominators. `RaidReportHtmlWriterTest` pins the
-exported headers and numeric sort keys; `RaidReportBuilderTest` checks the numbers against the desktop builders.
+also come straight from the board, as does **Best Sec** for DPS and Tanking. No browser calculation changes their denominators.
+`RaidReportHtmlWriterTest` pins the headers and numeric sort keys; `RaidReportBuilderTest` checks the numbers against the desktop builders.
+
+**Group View is a second read of the same DPS rows.** Snapshot the open DPS pane's chosen roster and manual edits at the export
+click, including an explicitly cleared roster; if the pane is closed, use the newest completed roster. Group assignments use
+original names so a `+Pets` row keeps its player's group. A report without any assigned DPS rows has no Group View; otherwise
+**Unassigned Group** retains the rest of the damage. Group totals use the desktop `CalculateRaidGroup`: union member time, sum
+member totals, and use the best member for Best Sec. Expand groups to see members; their Details actions open the canonical DPS
+breakdown instead of making another copy.
 
 **Freeze first, compute outside the gate.** The UI captures the dials and selection; `DeriveEngine.PrepareReport` accepts
 only member rows of the still-current published projection. Continued passes can grow old row and index references, so

@@ -570,7 +570,8 @@ namespace EQLogParser
       dialog.ShowDialog();
     }
 
-    internal static async Task ExportRaidReportAsync(DerivedSnapshot snapshot, IReadOnlyList<DerivedFight> fights, string customTitle)
+    internal static async Task ExportRaidReportAsync(DerivedSnapshot snapshot, IReadOnlyList<DerivedFight> fights,
+      string customTitle, IReadOnlyDictionary<string, int> groups)
     {
       if (_raidReportExporting) return;
       var engine = DeriveEngine.Active;
@@ -586,7 +587,7 @@ namespace EQLogParser
       try
       {
         var dial = int.TryParse(ConfigUtil.GetSetting("TankingSummaryDamageType"), out var value) && value is >= 0 and <= 2 ? value : 0;
-        var options = RaidReportOptions.Capture(dial);
+        var options = RaidReportOptions.Capture(dial) with { DamageGroups = groups };
         var selected = fights.ToArray();
         var fileName = $"eqlog_{ConfigUtil.PlayerName}_{ConfigUtil.ServerName}-raid-report.html";
         var path = FileDialogUtil.SaveFile(GetOwner(), null, "raid report export", "HTML File (*.html)|*.html",

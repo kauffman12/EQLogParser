@@ -236,6 +236,13 @@ namespace EQLogParser
       UpdateList();
     }
 
+    internal IReadOnlyDictionary<string, int> SnapshotRaidGroups()
+    {
+      if (!_ready) return null;
+      var roster = rosterSelector.SelectedItem is ComboBoxItem { Tag: WhoRosterRecord selected } ? selected : null;
+      return RaidReportOptions.CopyGroups(roster, _manualGroups);
+    }
+
     private void OnRosterUpdated(long captureVersion)
     {
       Dispatcher.InvokeAsync(() =>
@@ -407,21 +414,7 @@ namespace EQLogParser
           player.IsTopLevel = true;
         }
 
-        // Reset and recalculate stats
-        StatsUtil.ResetPlayerStats(groupEntry);
-
-        // Uptime is the union of the members' own ranges, rebuilt from Members every pass so membership changes cannot leave stale seconds behind.
-        groupEntry.TotalSeconds = StatsUtil.MergeMemberRanges(groupEntry.Members).GetTotal();
-
-        // Merge all player stats into group entry
-        foreach (var player in groupEntry.Members)
-        {
-          StatsUtil.MergeStats(groupEntry, player);
-        }
-
-        // Re-calculate rates based on the correct aggregated totals and TotalSeconds
-        StatsUtil.CalculateRates(groupEntry, CurrentStats.RaidStats, null);
-        StatsUtil.CalculatePercentOfRaid(groupEntry, CurrentStats.RaidStats);
+        StatsUtil.CalculateRaidGroup(groupEntry, CurrentStats.RaidStats);
 
         // Set children for TreeGrid expansion
         groupEntry.Children = [.. groupEntry.Members];
@@ -469,20 +462,16 @@ namespace EQLogParser
       return false;
     }
 
-    private static string GetGroupName(int groupId)
-    {
-      return groupId < 1 ? "Unassigned Group" : $"Raid Group {groupId}";
-    }
-
     private void InitializeGroupTracking()
     {
       // Create group entries for each group ID
       for (var i = 0; i <= 12; i++)
       {
+        var name = StatsUtil.RaidGroupName(i);
         _groupEntries.Add(new GroupEntry
         {
-          Name = GetGroupName(i),
-          OrigName = GetGroupName(i),
+          Name = name,
+          OrigName = name,
           GroupId = i,
           IsTopLevel = true,
           ClassName = null,

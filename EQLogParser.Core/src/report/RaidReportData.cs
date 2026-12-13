@@ -86,6 +86,8 @@ internal sealed class RaidReportData
 
   internal required RaidSummarySection Damage { get; init; }
 
+  internal RaidSummarySection? GroupView { get; init; }
+
   internal required RaidSummarySection Healing { get; init; }
 
   internal required RaidSummarySection Tanking { get; init; }
@@ -136,7 +138,7 @@ internal sealed class RaidSummarySection
 }
 
 /// <summary>One ranked row of a summary table.</summary>
-internal sealed class RaidReportRow
+internal sealed record RaidReportRow
 {
   internal int Rank { get; init; }
 
@@ -173,6 +175,10 @@ internal sealed class RaidReportRow
 
   internal long Max { get; init; }
 
+  internal long BestSec { get; init; }
+
+  internal int Group { get; init; }
+
   internal long Average { get; init; }
 
   internal float CritRate { get; init; }
@@ -189,7 +195,7 @@ internal sealed class RaidReportRow
 
   internal string? Specials { get; init; }
 
-  /// <summary>The damage board's player and pet rows, in its own child order. Never counted as ranked rows.</summary>
+  /// <summary>The rows nested under this one: folded damage contributors or raid group members.</summary>
   internal IReadOnlyList<RaidReportRow> Contributors { get; init; } = [];
 }
 

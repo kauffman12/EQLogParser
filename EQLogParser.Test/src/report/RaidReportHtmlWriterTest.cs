@@ -37,7 +37,8 @@ public sealed class RaidReportHtmlWriterTest
 
     private static RaidReportData Sample(IReadOnlyList<RaidReportPoint>? chartPoints = null,
         IReadOnlyList<RaidSpellClassGroup>? spellClasses = null, RaidReportOptions? options = null, bool folded = false,
-        IReadOnlyList<RaidReportSeries>? chartSeries = null, IReadOnlyList<RaidReportSeries>? tankChartSeries = null) => new()
+        IReadOnlyList<RaidReportSeries>? chartSeries = null, IReadOnlyList<RaidReportSeries>? tankChartSeries = null,
+        bool groupView = false) => new()
     {
         Title = HostileTitle,
         FightCount = 2,
@@ -66,7 +67,8 @@ public sealed class RaidReportHtmlWriterTest
                     Rank = 1, Name = folded ? HostileName + " +Pets" : HostileName, ClassName = "Wizard", IsPlayer = true,
                     PlayerKey = RaidReportId.PlayerKey(HostileName), Total = 1234567890123L,
                     Seconds = 60, Rate = 20576131502, RaidRate = 3429355250, PercentOfRaid = 100f,
-                    Hits = 42, Max = 98765, Average = 29394473574, CritRate = 23.81f, Specials = "DX",
+                    Hits = 42, Max = 98765, BestSec = 43210, Average = 29394473574, CritRate = 23.81f, Specials = "DX",
+                    Group = groupView ? 4 : 0,
                     Contributors = folded ?
                     [
                         new RaidReportRow { Name = "DD", Total = 1234567890113L, Rate = 120 },
@@ -102,6 +104,25 @@ public sealed class RaidReportHtmlWriterTest
                 ]
             }
         },
+        GroupView = groupView ? new RaidSummarySection
+        {
+            Lane = RaidReportLane.Damage, Title = Labels.ByGroupOption, GrandTotal = 1234567890123L,
+            Rows =
+            [
+                new RaidReportRow
+                {
+                    Rank = 1, Group = 4, Name = "Raid Group 4", Total = 1234567890123L,
+                    Contributors =
+                    [
+                        new RaidReportRow
+                        {
+                            Name = HostileName, PlayerKey = RaidReportId.PlayerKey(HostileName),
+                            Group = 4, Total = 1234567890123L
+                        }
+                    ]
+                }
+            ]
+        } : null,
         Healing = new RaidSummarySection
         {
             Lane = RaidReportLane.Healing,
@@ -132,7 +153,7 @@ public sealed class RaidReportHtmlWriterTest
                     Rank = 1, Name = QuotedName, ClassName = "Cleric", IsPlayer = true,
                     PlayerKey = RaidReportId.PlayerKey(QuotedName), Total = 900, Seconds = 30,
                     Rate = 30, RaidRate = 2, PercentOfRaid = 100f, Hits = 9, Max = 300,
-                    Average = 100, ReceivedHealing = 4000
+                    Average = 100, BestSec = 400, ReceivedHealing = 4000
                 }
             ],
             Chart = tankChartSeries is null ? null : new RaidReportChart
@@ -495,12 +516,12 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     [TestMethod]
-    [DataRow("damage", "#|Name|Damage|% Total|Class|Sec|DPS|SDPS|# Hits|Av Hit|Max Hit|% Crit|Specials", "Damage",
-        "1|1234567890123|10000|60|20576131502|3429355250|42|29394473574|98765|2381")]
+    [DataRow("damage", "#|Name|Damage|% Total|Class|Sec|DPS|SDPS|Group|# Hits|Av Hit|Max Hit|Best Sec|% Crit|Specials", "Damage",
+        "1|1234567890123|10000|60|20576131502|3429355250|0|42|29394473574|98765|43210|2381")]
     [DataRow("healing", "#|Name|HPS|Healing|Over Healed|% Over|Potential Heals|Sec|Class|% Total|SHPS|# Heals|Av Heal|Max Heal|% Crit|Specials",
         "Healing", "1|133|4000|1500|2727|5500|30|10000|11|8|500|1500|3750")]
-    [DataRow("tanking", "#|Name|Damage|% Total|Class|Sec|DPS|SDPS|Healed|# Hits|Av Hit|Max Hit|Specials", "Damage",
-        "1|900|10000|30|30|2|4000|9|100|300")]
+    [DataRow("tanking", "#|Name|Damage|% Total|Class|Sec|DPS|SDPS|Healed|# Hits|Av Hit|Max Hit|Best Sec|Specials", "Damage",
+        "1|900|10000|30|30|2|4000|9|100|300|400")]
     public void Write_SummaryUsesDesktopValuesAndSortsByTotal(string paneId, string expectedColumns,
         string sortedBy, string expectedSortKeys)
     {
@@ -618,6 +639,22 @@ public sealed class RaidReportHtmlWriterTest
         Assert.AreEqual("#" + band + "-part-0", children[0].Descendants("a").Single().Attribute("href")?.Value);
         StringAssert.Contains(damage, "id=\"" + band + "-part-0\"><td");
         Assert.IsFalse(children[1].Descendants("a").Any(), "an empty contributor breakdown offers no dead link");
+    }
+
+    [TestMethod]
+    public void Write_GroupMembersLinkToTheDpsBoardInsteadOfRepeatingTheirBreakdowns()
+    {
+        const string href = "href=\"#groups\">Group View";
+        Assert.DoesNotContain(href, Rail(Render(Sample())));
+        var html = Render(Sample(folded: true, groupView: true));
+        StringAssert.Contains(Rail(html), href);
+        var view = Pane(html, "groups");
+        var id = RaidReportId.PlayerKey(HostileName) + "-damage-band";
+        StringAssert.Contains(view, "href=\"#" + id + "\"");
+        Assert.DoesNotContain("id=\"" + id + "\"", view);
+        StringAssert.Contains(Pane(html, "damage"), "id=\"" + id + "\"");
+        StringAssert.Contains(view, "aria-controls=\"member-1-0\"");
+        StringAssert.Contains(view, "<tr class=\"contributor\" id=\"member-1-0\">");
     }
 
     [TestMethod]
@@ -973,7 +1010,7 @@ public sealed class RaidReportHtmlWriterTest
         var start = html.IndexOf("id=\"" + paneId + "\"", StringComparison.Ordinal);
         Assert.IsTrue(start >= 0, $"the report has no #{paneId} pane");
         var end = html.Length;
-        foreach (var other in new[] { "damage", "healing", "tanking", "spells", "fights", "players", "deaths" })
+        foreach (var other in new[] { "damage", "healing", "tanking", "groups", "spells", "fights", "players", "deaths" })
         {
             var at = html.IndexOf("id=\"" + other + "\"", start + 1, StringComparison.Ordinal);
             if (at > 0 && at < end) end = at;

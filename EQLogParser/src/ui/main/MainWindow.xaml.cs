@@ -1135,7 +1135,10 @@ namespace EQLogParser
       }
 
       var customTitle = playerParseTextWindow.Content is ParsePreview preview ? preview.CustomTitle : null;
-      await MainActions.ExportRaidReportAsync(snapshot, selected, customTitle);
+      var groups = SyncFusionUtil.GetOpenWindows(dockSite).TryGetValue("damageSummaryWindow", out var window)
+        && window.Content is DamageSummary summary ? summary.SnapshotRaidGroups() : null;
+      groups ??= RaidReportOptions.CopyGroups(RaidRosterStore.Instance.GetRosterRecords().FirstOrDefault());
+      await MainActions.ExportRaidReportAsync(snapshot, selected, customTitle, groups);
     }
 
     private void MenuItemExportNpcNamesClick(object sender, RoutedEventArgs e)
