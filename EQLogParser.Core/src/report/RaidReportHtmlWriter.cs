@@ -316,7 +316,7 @@ internal static class RaidReportHtmlWriter
     var groups = page is null ? [] : LaneGroups(lane, page).Where(group => group.Rows.Count > 0).ToList();
     var bandId = page is not null && groups.Count > 0 ? BandId(page.Key, lane) : null;
     OpenRow(row.Name, row.ClassName, bandId, context);
-    BoardCells(lane, row, columns, peakTotal, bandId, partTarget: null, context);
+    BoardCells(row, columns, peakTotal, bandId, partTarget: null, context);
     context.Write("</tr>\n");
 
     var hasContributors = row.Contributors.Count > 0;
@@ -328,7 +328,7 @@ internal static class RaidReportHtmlWriter
       context.Write("\">");
       var target = bandId is not null && i < groups[0].Rows.Count && groups[0].Rows[i].Children.Count > 0
         ? ContributorBreakdownId(bandId, i) : null;
-      BoardCells(lane, row.Contributors[i], columns, peakTotal, bandId: null, target, context);
+      BoardCells(row.Contributors[i], columns, peakTotal, bandId: null, target, context);
       context.Write("</tr>\n");
     }
 
@@ -336,7 +336,7 @@ internal static class RaidReportHtmlWriter
       DetailBand(page.Key, bandId, columns.Count, groups, context, hasContributors);
   }
 
-  private static void BoardCells(RaidReportLane lane, RaidReportRow row, IReadOnlyList<SummaryColumn> columns,
+  private static void BoardCells(RaidReportRow row, IReadOnlyList<SummaryColumn> columns,
     long peakTotal, string? bandId, string? partTarget, RenderContext context)
   {
     var writer = context.Writer;
@@ -350,7 +350,7 @@ internal static class RaidReportHtmlWriter
           break;
         case SummaryField.Name:
           writer.Write("<td class=\"name\">");
-          SummaryName(row, lane, bandId, partTarget, context);
+          SummaryName(row, bandId, partTarget, context);
           writer.Write("</td>");
           break;
         case SummaryField.Rate:
@@ -420,11 +420,19 @@ internal static class RaidReportHtmlWriter
   private static string ContributorBreakdownId(string bandId, int index) =>
     bandId + "-part-" + index.ToString(CultureInfo.InvariantCulture);
 
-  private static void SummaryName(RaidReportRow row, RaidReportLane lane, string? bandId, string? partTarget, RenderContext context)
+  private static void SummaryName(RaidReportRow row, string? bandId, string? partTarget, RenderContext context)
   {
-    if (row.Contributors.Count > 0)
+    var hasContributors = row.Contributors.Count > 0;
+    if (!hasContributors && bandId is null && partTarget is null)
     {
-      context.Write("<div class=\"name-actions\"><button type=\"button\" class=\"contributors-toggle\" disabled=\"disabled\" "
+      NameText(row.Name, context);
+      return;
+    }
+
+    context.Write("<div class=\"name-actions\">");
+    if (hasContributors)
+    {
+      context.Write("<button type=\"button\" class=\"contributors-toggle\" disabled=\"disabled\" "
         + "aria-expanded=\"false\" aria-controls=\"");
       context.Attribute(string.Join(' ', row.Contributors.Select((_, index) => ContributorId(row.Rank, index))));
       context.Write("\" aria-label=\"");
@@ -432,20 +440,24 @@ internal static class RaidReportHtmlWriter
       context.Write("\"><span class=\"expander-icon\" aria-hidden=\"true\"></span>");
       NameText(row.Name, context);
       context.Write("</button>");
-      if (bandId is not null) SummaryDetails(row.Name, bandId, context);
-      context.Write("</div>");
     }
+    else
+    {
+      context.Write("<span>");
+      NameText(row.Name, context);
+      context.Write("</span>");
+    }
+
+    if (bandId is not null) SummaryDetails(row.Name, bandId, context);
     else if (partTarget is not null)
     {
-      context.Write("<div class=\"name-actions\"><span>");
-      NameText(row.Name, context);
-      context.Write("</span><a class=\"group-action\" href=\"#");
+      context.Write("<a class=\"group-action\" href=\"#");
       context.Attribute(partTarget);
       context.Write("\" aria-label=\"");
       context.Attribute("Details for " + row.Name);
-      context.Write("\">Details</a></div>");
+      context.Write("\">Details</a>");
     }
-    else PlayerName(bandId, row.Name, lane.ToString(), context);
+    context.Write("</div>");
   }
 
   private static void SummaryDetails(string name, string bandId, RenderContext context)

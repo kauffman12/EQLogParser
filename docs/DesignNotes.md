@@ -20025,10 +20025,11 @@ chart paths and swatches use the same colour roles. Dark applies only on screen,
 breakdowns that lane can explain — Damage dealt for Damage; by-spell and by-target for Healing; damage taken plus healing
 received by healer and by spell for Tanking — so a name's numbers appear once, under the number that raised the question.
 The band is a `tr.detail` **inside the board's own tbody**, after its owning row and any player/pet rows. A folded DPS row's
-chevron reveals the desktop builder's `CombinedStats.Children` in the same columns. The separate **Details** action opens
-the breakdown; a contributor's Details points into that same table at its own spell groups. Sorting moves the entire bundle;
-filtering and column visibility apply to the bundle, while ranks and row counts ignore its children. Other rows use the name
-as the disclosure, and the Players pane hosts groups left over from the boards. Breakdown tables preserve their group order. Charts are closed by default and open from the table toolbar; labelled legend toggles
+chevron reveals the desktop builder's `CombinedStats.Children` in the same columns. Only folded summary rows get a chevron;
+other summary names are plain text. **Details** opens the breakdown wherever one exists; a contributor's Details points into
+that same table at its own spell groups. Sorting moves the entire bundle; filtering and column visibility apply to the bundle,
+while ranks and row counts ignore its children. The Players pane hosts groups left over from the boards. Breakdown tables
+preserve their group order. Charts are closed by default and open from the table toolbar; labelled legend toggles
 say whether a series is shown. The ordinary summary tables use page scrolling and sticky headers. Back to a URL with no fragment
 returns to DPS Summary. A rail link selects its pane without opening a disclosure, and does not reset its sort or filters. A breakdown link opens its exact band even if the fragment did not change, whether the reader
 clicks its word or arrow. If the target is filtered out, only the destination pane's filters are cleared. In a spell matrix, the

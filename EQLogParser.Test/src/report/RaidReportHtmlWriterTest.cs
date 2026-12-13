@@ -599,15 +599,36 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     [TestMethod]
-    public void Write_DetailsAndChartsHaveExplicitControls()
+    [DataRow("damage", HostileName)]
+    [DataRow("healing", QuotedName)]
+    public void Write_SummaryNamesWithoutChildrenArePlainText(string lane, string name)
+    {
+        var pane = Pane(Render(Sample()), lane);
+        var row = XElement.Parse(Regex.Match(pane, "<tr class=\"row\"[^\\n]*</tr>").Value);
+        var nameCell = row.Elements("td").Single(cell => cell.Attribute("class")?.Value == "name");
+        var actions = nameCell.Element("div");
+        Assert.AreEqual(name, actions?.Element("span")?.Value);
+        var details = nameCell.Descendants("button").Single();
+        Assert.AreEqual("Details", details.Value);
+        Assert.AreEqual(RaidReportId.PlayerKey(name) + $"-{lane}-band", details.Attribute("aria-controls")?.Value);
+        Assert.IsFalse(nameCell.Descendants("span").Any(span => span.Attribute("class")?.Value == "expander-icon"));
+    }
+
+    [TestMethod]
+    public void Write_RowWithoutDetailsOrContributorsHasNoAction()
+    {
+        var pane = Pane(Render(Sample()), "damage");
+        var row = XElement.Parse(Regex.Matches(pane, "<tr class=\"row\"[^\\n]*</tr>")[1].Value);
+        var nameCell = row.Elements("td").Single(cell => cell.Attribute("class")?.Value == "name");
+        Assert.AreEqual("A stone sentinel", nameCell.Value);
+        Assert.IsFalse(nameCell.HasElements);
+    }
+
+    [TestMethod]
+    public void Write_ChartsHaveExplicitControls()
     {
         var html = Render(Sample());
         var damage = Pane(html, "damage");
-        var band = RaidReportId.PlayerKey(HostileName) + "-damage-band";
-        StringAssert.Contains(damage, "aria-controls=\"" + band + "\"");
-        var firstRow = XElement.Parse(Regex.Match(damage, "<tr class=\"row\"[^\\n]+</tr>").Value);
-        var button = firstRow.Descendants("button").Single();
-        Assert.AreEqual(HostileName, button.Value, "the name itself is the only disclosure control");
         StringAssert.Contains(damage, "aria-controls=\"damage-charts\">Charts</button>");
         StringAssert.Contains(damage, "<details class=\"charts\" id=\"damage-charts\">");
         StringAssert.Contains(damage, "class=\"swatch\" data-series=\"0\" aria-pressed=\"true\" disabled");
