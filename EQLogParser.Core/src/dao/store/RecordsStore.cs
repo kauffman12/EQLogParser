@@ -86,6 +86,8 @@ namespace EQLogParser
     internal IEnumerable<(double, ZoneRecord)> GetAllZoning() => GetAll(ZoneRecords).Select(r => (r.Item1, (ZoneRecord)r.Item2));
     internal IEnumerable<(double, DeathRecord)> GetDeathsDuring(double beginTime, double endTime) =>
       GetDuring(DeathRecords, beginTime, endTime).Select(r => (r.Item1, (DeathRecord)r.Item2));
+    internal IEnumerable<(double, SpecialRecord)> GetSpecialsDuring(double beginTime, double endTime) =>
+      GetDuring(SpecialRecords, beginTime, endTime).Select(r => (r.Item1, (SpecialRecord)r.Item2));
     internal IEnumerable<(double, IAction)> GetSpellsDuring(double beginTime, double endTime, bool reverse = false) =>
       GetDuring(SpellRecords, beginTime, endTime, reverse).Select(r => (r.Item1, (IAction)r.Item2));
 

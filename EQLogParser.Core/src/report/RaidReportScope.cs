@@ -50,9 +50,10 @@ internal sealed class RaidReportScope
   internal required ScopedBoardInputs Board { get; init; }
   internal required IReadOnlyList<ReportSpellEvent> Spells { get; init; }
   internal required Func<string, bool> IsSpellParticipant { get; init; }
+  internal RaidReportAnnotations Annotations { get; init; } = RaidReportAnnotations.Empty;
 
   internal static RaidReportScope Freeze(SummaryInput input, IReadOnlyList<RaidReportFight> selected, RaidReportOptions options,
-    EntityTimeline? timeline = null, CancellationToken stop = default)
+    EntityTimeline? timeline = null, HealFactTable? healFacts = null, CancellationToken stop = default)
   {
     var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     var attackers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -116,8 +117,17 @@ internal sealed class RaidReportScope
         PlayerRegistry.Instance.CaptureClassLookup(names), name => kinds.GetValueOrDefault(name),
         name => owners.GetValueOrDefault(name), targets.Contains),
       Spells = spells,
-      IsSpellParticipant = participants.Contains
+      IsSpellParticipant = participants.Contains,
+      Annotations = RaidReportAnnotations.Capture(input, healFacts, IsPlayerAtDeath, stop)
     };
+
+    bool IsPlayerAtDeath(string name, double time)
+    {
+      var actor = IdentityLookup.KindAt(name, (player, _) => timeline is null
+        ? IdentityLookup.LiveVerdict?.Invoke(player, time) ?? IdentityKind.Unknown : timeline.IdentityAt(player, time));
+      return actor is IdentityKind.Player or IdentityKind.Merc
+        || (actor == IdentityKind.Unknown && IdentityLookup.IsOneOfUsOrMerc(name, time, verdict: null));
+    }
 
     static void Add(HashSet<string> set, string? name)
     {

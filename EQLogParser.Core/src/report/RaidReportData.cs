@@ -95,6 +95,8 @@ internal sealed class RaidReportData
 
   /// <summary>One entry per player-side participant, in damage order then name.</summary>
   internal required IReadOnlyList<RaidPlayerReport> Players { get; init; }
+
+  internal IReadOnlyList<RaidReportDeath> Deaths { get; init; } = [];
 }
 
 internal sealed record RaidReportFilterGroup(string Name, IReadOnlyList<RaidReportFilter> Entries);
@@ -180,6 +182,8 @@ internal sealed class RaidReportRow
 
   /// <summary>Tanking rows only: healing this defender received inside the same window. Null when not measured.</summary>
   internal long? ReceivedHealing { get; init; }
+
+  internal string? Specials { get; init; }
 }
 
 /// <summary>A chart of the lane's top ranked actors over log time.</summary>

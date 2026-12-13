@@ -170,6 +170,12 @@ internal static class RaidReportStyle
     tr.group > td.name { font-weight: 600; }
     .depth1 { padding-left: 1rem; } .depth2 { padding-left: 2rem; } .depth3 { padding-left: 3rem; }
     table.matrix th[scope="row"] { position: sticky; left: 0; background: var(--surface); white-space: nowrap; }
+    td.specials { overflow-wrap: anywhere; }
+    .specials .group-action { white-space: nowrap; }
+    .death-time { white-space: nowrap; }
+    .death-message { font-weight: 650; }
+    .death-source strong + span::before { content: "\00B7"; margin-inline: .25em; color: var(--muted); }
+    .death-log tr.detail details { overflow-x: auto; }
 
     ul.toc { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; padding: 0; margin: .6rem 0; }
     dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: .2rem .8rem; margin: .4rem 0 1rem; }
@@ -231,6 +237,12 @@ internal static class RaidReportStyle
       .compact-columns .summary-board > tbody > tr > td.num { overflow-wrap: anywhere; }
       .summary-board > tbody > tr.detail details { overflow-x: auto; }
       .summary-board .compact { min-width: 420px; }
+      .death-log .board { table-layout: fixed; }
+      .death-log .board > tbody > tr.row > td { white-space: normal; overflow-wrap: anywhere; }
+      .death-activity :is(th,td) { padding-inline: .3rem; overflow-wrap: anywhere; font-size: 13px; }
+      .death-activity td:nth-child(2) { white-space: nowrap; }
+      .death-source strong + span { display: block; }
+      .death-source strong + span::before { content: none; }
     }
 
     @media screen and (max-width: 500px) {
@@ -249,7 +261,7 @@ internal static class RaidReportStyle
       .theme-toggle, nav.rail, .tools, .matrix-search, .group-action, .icon, .expander-icon { display: none !important; }
       button.expander, button.swatch { border: 0; padding: 0; color: inherit; }
       thead th, table.matrix th[scope="row"] { position: static; }
-      .scroll, .summary-scroll, .summary-scroll.wide-table { max-height: none; overflow: visible; }
+      .scroll, .summary-scroll, .summary-scroll.wide-table, .death-log tr.detail details { max-height: none; overflow: visible; }
       svg { break-inside: avoid; }
       main > .pane[hidden] { display: block !important; }
       body.js tr.detail:not(.open) { display: table-row !important; }

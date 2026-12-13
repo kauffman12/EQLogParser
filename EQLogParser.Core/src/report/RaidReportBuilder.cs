@@ -117,9 +117,10 @@ internal static class RaidReportBuilder
     var received = healing.Combined is { } heals ? healingBuilder.CollectReceived(heals.RaidStats, stop: request.Stop)
       : new HealingStatsBuilder.ReceivedHealIndex();
 
-    var damageSection = Section(RaidReportLane.Damage, "Damage", damage.Combined, CanHavePage);
-    var healingSection = Section(RaidReportLane.Healing, "Healing", healing.Combined, CanHavePage);
-    var tankingSection = Section(RaidReportLane.Tanking, "Tanking", tanking.Combined, CanHavePage, received.Totals);
+    var specials = scope.Annotations.Specials;
+    var damageSection = Section(RaidReportLane.Damage, "Damage", damage.Combined, CanHavePage, specials);
+    var healingSection = Section(RaidReportLane.Healing, "Healing", healing.Combined, CanHavePage, specials);
+    var tankingSection = Section(RaidReportLane.Tanking, "Tanking", tanking.Combined, CanHavePage, specials, received.Totals);
 
     /*
      * Each lane walks its own accepted records twice: once for the five ranked names, once for the raid total. A walk keeps
@@ -165,7 +166,8 @@ internal static class RaidReportBuilder
       Healing = healingSection,
       Tanking = tankingSection,
       SpellClasses = spellResult.Groups,
-      Players = pages
+      Players = pages,
+      Deaths = scope.Annotations.Deaths
     };
   }
 
@@ -207,7 +209,7 @@ internal static class RaidReportBuilder
   // ---------------------------------------------------------------- sections
 
   private static RaidSummarySection Section(RaidReportLane lane, string title, CombinedStats? stats,
-    Func<string, bool> canHavePage, IReadOnlyDictionary<string, long>? received = null)
+    Func<string, bool> canHavePage, IReadOnlyDictionary<string, string> specials, IReadOnlyDictionary<string, long>? received = null)
   {
     var rows = new List<RaidReportRow>();
     if (stats?.StatsList is { Count: > 0 } list)
@@ -240,7 +242,8 @@ internal static class RaidReportBuilder
           PotentialHealing = lane == RaidReportLane.Healing ? player.Potential : 0,
           Overhealing = lane == RaidReportLane.Healing ? player.Extra : 0,
           OverhealingRate = lane == RaidReportLane.Healing ? player.ExtraRate : 0,
-          ReceivedHealing = received?.GetValueOrDefault(player.Name)
+          ReceivedHealing = received?.GetValueOrDefault(player.Name),
+          Specials = specials.GetValueOrDefault(player.OrigName ?? BaseOf(player.Name))
         });
       }
     }

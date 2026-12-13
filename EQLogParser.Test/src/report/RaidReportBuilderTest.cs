@@ -612,6 +612,74 @@ public sealed class RaidReportBuilderTest
     }
 
     [TestMethod]
+    public void Report_OverlappingAnnotationWindowsIncludeEachOccurrenceOnce()
+    {
+        const double start = 63912825600;
+        var ranges = new TimeRange([new TimeSegment(start, start + 1), new TimeSegment(start + 10, start + 11)]);
+        var store = RecordsStore.Instance;
+        store.Add(new SpecialRecord { Player = "OnlyDeath", Code = "D" }, start);
+        store.Add(new DeathRecord { Killed = "OnlyDeath", Message = "OnlyDeath died." }, start + 10);
+        var input = new SummaryInput([], ranges);
+        var timeline = new EntityTimeline();
+        timeline.SetIdentity("OnlyDeath", IdentityKind.Player, RuleStrength.Certain, "test");
+
+        var scoped = RaidReportScope.Freeze(input, [], RaidReportOptions.Capture(0), timeline);
+        Assert.AreEqual("DX", scoped.Annotations.Specials["OnlyDeath"]);
+        Assert.AreEqual("OnlyDeath", scoped.Annotations.Deaths.Single().Name, "no summary row is needed for a death");
+    }
+
+    [TestMethod]
+    public void Report_SpecialsAndDeathContextDoNotReadTheLiveStoresAfterFreeze()
+    {
+        var input = Scope(secondFightOnly: false);
+        var first = input.AllRanges.TimeSegments[0];
+        var second = input.AllRanges.TimeSegments[^1];
+        var time = first.EndTime + StatsUtil.DeathOffset;
+        var special = new SpecialRecord { Player = "Akira", Code = "G" };
+        var death = new DeathRecord { Killed = "Akira", Killer = "A training dummy", Message = "Akira was slain." };
+        var store = RecordsStore.Instance;
+        store.Add(special, first.BeginTime - StatsUtil.SpecialOffset);
+        store.Add(new SpecialRecord { Player = "Akira", Code = "M" }, first.BeginTime - StatsUtil.SpecialOffset - 1);
+        store.Add(death, time);
+        store.Add(new DeathRecord { Killed = "Akira", Message = "An equal-second death is a separate event." }, time);
+        store.Add(new DeathRecord { Killed = "A training dummy", Message = "NPC deaths do not belong here." }, time);
+        store.Add(new DeathRecord { Killed = "Bryn", Message = "Out of window." }, second.EndTime + StatsUtil.DeathOffset + 1);
+        var landing = new SpellData { NameAbbrv = "Test Ward" };
+        store.Add(new ReceivedSpell { Receiver = "Akira", SpellData = landing }, time - 1);
+        store.Add(new ReceivedSpell { Receiver = "Akira", SpellData = landing, IsWearOff = true }, time - 1);
+
+        // The capture can hold heals before the selected fights; the death window can see them, the healing board cannot.
+        var healNames = new DamageFactTable();
+        var heals = new HealFactTable(healNames);
+        var healer = healNames.InternName("Marek");
+        var target = healNames.InternName("Akira");
+        heals.AddHeal(new HealFact(1, (long)(time - 21), healer, target, 50, 0, LabelTypes.Heal, 0, 0, HealFact.NoSpell));
+        heals.AddHeal(new HealFact(2, (long)(time - 20), healer, target, 321, 0, LabelTypes.Heal, 0, 0, HealFact.NoSpell));
+        heals.AddHeal(new HealFact(3, (long)(time + 1), healer, target, 70, 0, LabelTypes.Heal, 0, 0, HealFact.NoSpell));
+        var timeline = new EntityTimeline();
+        timeline.SetIdentity("Akira", IdentityKind.Player, RuleStrength.Certain, "test");
+        timeline.SetIdentity("A training dummy", IdentityKind.Npc, RuleStrength.Certain, "test");
+        var selected = input.Fights.Select(fight => new RaidReportFight(fight.Name, (int)fight.Id, fight.BeginTime, fight.LastTime)).ToArray();
+        var scoped = RaidReportScope.Freeze(input, selected, RaidReportOptions.Capture(0), timeline, healFacts: heals);
+        store.Clear(false);
+        special.Code = "S";
+        death.Message = "Replaced";
+        landing.NameAbbrv = "Replaced";
+
+        var report = RaidReportBuilder.Build(new RaidReportRequest(scoped)) ?? throw new AssertFailedException("empty report");
+        Assert.AreEqual("GXX", report.Damage.Rows.Single(row => row.Name == "Akira +Pets").Specials);
+        Assert.AreEqual("GXX", report.Tanking.Rows.Single(row => row.Name == "Akira").Specials);
+        CollectionAssert.AreEqual(new[] { "Akira was slain.", "An equal-second death is a separate event." },
+            report.Deaths.Select(entry => entry.Message).ToArray());
+        var activity = report.Deaths[0].Activity;
+        CollectionAssert.AreEqual(new[] { RaidDeathEventType.Healing, RaidDeathEventType.Damage, RaidDeathEventType.Spell },
+            activity.Select(entry => entry.Type).ToArray());
+        Assert.AreEqual(321L, activity[0].Amount, "the exact start of the lead-in is included");
+        Assert.AreEqual(900L, activity[1].Amount, "incoming damage from the selected fight");
+        Assert.AreEqual("Test Ward", activity[2].Detail, "freeze the spell before any live change");
+    }
+
+    [TestMethod]
     public void Report_AFailedBoardCannotMasqueradeAsAnEmptyLane()
     {
         var scoped = Freeze(Scope(secondFightOnly: false));

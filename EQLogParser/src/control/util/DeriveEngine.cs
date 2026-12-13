@@ -369,7 +369,7 @@ namespace EQLogParser
         var visible = selected.OrderBy(fight => fight.BeginTime).ThenBy(fight => fight.Id)
           .Select(fight => new RaidReportFight(fight.Name, fight.Id, fight.BeginTime, fight.LastTime)).ToArray();
         var input = BuildSummaryInput(snapshot, selected);
-        var report = RaidReportScope.Freeze(input, visible, options, snapshot.Timeline, stop);
+        var report = RaidReportScope.Freeze(input, visible, options, snapshot.Timeline, snapshot.Heals, stop);
         return _disposed ? null : report;
       });
     }

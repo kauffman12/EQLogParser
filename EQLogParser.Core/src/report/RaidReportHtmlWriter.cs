@@ -74,7 +74,7 @@ internal static class RaidReportHtmlWriter
     context.Write(IconDefs + "\n");
 
     ReportHeader(data, context);
-    Rail(context);
+    Rail(context, hasDeaths: data.Deaths.Count > 0);
 
     context.Write("<main>\n");
     Lane(data.Damage, context);
@@ -83,6 +83,7 @@ internal static class RaidReportHtmlWriter
     Spells(data, context);
     Fights(data, context);
     People(data, context);
+    if (data.Deaths.Count > 0) DeathLog(data.Deaths, context);
     context.Write("</main>\n");
 
     context.Write("<footer>EQLogParser</footer>\n");
@@ -116,6 +117,9 @@ internal static class RaidReportHtmlWriter
     ReportFilters(data.FilterGroups, context);
     writer.Write("<p class=\"muted\">Log time as written. Figures reflect what this log observed. "
       + "Healing done and received are two views of the same events.</p>");
+    writer.Write("<details class=\"help-block\"><summary>Specials legend</summary><p>");
+    context.Text(SpecialsLegend);
+    writer.Write("</p></details>");
     ThemeToggle(context, "phone-theme");
     writer.Write("</div></details>\n");
     ThemeToggle(context, "desktop-theme");
@@ -158,7 +162,7 @@ internal static class RaidReportHtmlWriter
     context.Write("\" aria-pressed=\"false\" hidden>Dark mode</button>\n");
   }
 
-  private static void Rail(RenderContext context)
+  private static void Rail(RenderContext context, bool hasDeaths)
   {
     var writer = context.Writer;
     writer.Write("<nav class=\"rail\" aria-label=\"Report boards\">\n<ul>");
@@ -166,17 +170,18 @@ internal static class RaidReportHtmlWriter
     RailLink("Healing", HealingPaneId, context);
     RailLink("Tanking", TankingPaneId, context);
     writer.Write("</ul><ul class=\"support\" aria-label=\"Supporting views\">");
-    SupportingLinks(context);
+    SupportingLinks(context, hasDeaths);
     writer.Write("</ul><details class=\"more\"><summary>More</summary><ul aria-label=\"Supporting views\">");
-    SupportingLinks(context);
+    SupportingLinks(context, hasDeaths);
     writer.Write("</ul></details></nav>\n");
   }
 
-  private static void SupportingLinks(RenderContext context)
+  private static void SupportingLinks(RenderContext context, bool hasDeaths)
   {
     RailLink("Spell Counts", SpellPaneId, context);
     RailLink("Fight List", FightPaneId, context);
     RailLink("Players", PlayerPaneId, context);
+    if (hasDeaths) RailLink("Death Log", DeathPaneId, context);
   }
 
   private static void RailLink(string word, string anchor, RenderContext context)
@@ -199,6 +204,7 @@ internal static class RaidReportHtmlWriter
   private const string SpellPaneId = "spells";
   private const string FightPaneId = "fights";
   private const string PlayerPaneId = "players";
+  private const string DeathPaneId = "deaths";
 
   private static void Lane(RaidSummarySection section, RenderContext context)
   {
@@ -260,7 +266,7 @@ internal static class RaidReportHtmlWriter
   private enum SummaryField
   {
     Rank, Name, Rate, Total, Overhealing, OverhealingRate, PotentialHealing, Seconds, Class,
-    Share, RaidRate, Healed, Hits, Average, Max, CritRate
+    Share, RaidRate, Healed, Hits, Average, Max, CritRate, Specials
   }
 
   private readonly record struct SummaryColumn(SummaryField Field, string Word, string Classes = "num sort", bool Optional = true);
@@ -293,6 +299,7 @@ internal static class RaidReportHtmlWriter
     columns.Add(new(SummaryField.Average, healing ? "Av Heal" : "Av Hit"));
     columns.Add(new(SummaryField.Max, healing ? "Max Heal" : "Max Hit"));
     if (lane != RaidReportLane.Tanking) columns.Add(new(SummaryField.CritRate, "% Crit"));
+    columns.Add(new(SummaryField.Specials, "Specials", "sort"));
     return columns;
   }
 
@@ -365,6 +372,12 @@ internal static class RaidReportHtmlWriter
           break;
         case SummaryField.CritRate:
           PercentCell(context, row.CritRate);
+          break;
+        case SummaryField.Specials:
+          writer.Write("<td class=\"specials\">");
+          context.Text(row.Specials ?? string.Empty);
+          context.DeathLink(row.PlayerKey);
+          writer.Write("</td>");
           break;
         default:
           throw new ArgumentOutOfRangeException(nameof(columns));
@@ -989,6 +1002,86 @@ internal static class RaidReportHtmlWriter
     return leftovers;
   }
 
+  // ---------------------------------------------------------------- deaths
+
+  private static string DeathId(int index) => "death-" + (index + 1).ToString(CultureInfo.InvariantCulture);
+
+  private static void DeathLog(IReadOnlyList<RaidReportDeath> deaths, RenderContext context)
+  {
+    var writer = context.Writer;
+    writer.Write("<section class=\"pane death-log\" id=\"");
+    context.Attribute(DeathPaneId);
+    writer.Write("\"><h2>Death Log</h2>\n");
+    Tools(context, "Find player", deaths.Count, []);
+    writer.Write("<div class=\"scroll\"><table class=\"board sortable\" aria-label=\"Death Log\"><thead><tr>");
+    Header(context, "Time", "sort");
+    Header(context, "Name", "name sort");
+    Header(context, "Killed by", "sort");
+    writer.Write("</tr></thead><tbody>\n");
+    for (var i = 0; i < deaths.Count; i++)
+    {
+      context.Stop.ThrowIfCancellationRequested();
+      var death = deaths[i];
+      var id = DeathId(i);
+      OpenRow(death.Name, null, id, context);
+      writer.Write("<td class=\"death-time\">");
+      context.Text(Stamp(death.Time));
+      writer.Write("</td><td class=\"name\">");
+      PlayerName(id, death.Name, "death at " + Stamp(death.Time), context);
+      writer.Write("</td><td>");
+      context.Text(string.IsNullOrEmpty(death.Killer) ? "—" : death.Killer);
+      writer.Write("</td></tr>\n");
+      DeathBand(id, death, context);
+    }
+    writer.Write("</tbody></table></div></section>\n");
+  }
+
+  private static void DeathBand(string id, RaidReportDeath death, RenderContext context)
+  {
+    context.Write("<tr class=\"detail\" id=\"");
+    context.Attribute(id);
+    context.Write("\"><td colspan=\"3\"><details><summary>Death details</summary><p class=\"death-message\">");
+    context.Text(string.IsNullOrEmpty(death.Message) ? death.Name + " died." : death.Message);
+    context.Write("</p>");
+    if (death.Activity.Count > 0)
+    {
+      context.Write("<p class=\"muted\">Last ");
+      context.Write(Number(RaidReportAnnotations.DeathLookback));
+      context.Write(" seconds through the death timestamp. Damage is from selected fights. "
+        + "Order within a second is not known.</p>\n"
+        + "<table class=\"compact death-activity\"><thead><tr><th scope=\"col\">Time</th><th scope=\"col\">Event</th>"
+        + "<th scope=\"col\">Source / Spell</th><th scope=\"col\" class=\"num\">Amount</th>"
+        + "</tr></thead><tbody>\n");
+      foreach (var entry in death.Activity)
+      {
+        context.Stop.ThrowIfCancellationRequested();
+        context.Write("<tr><td class=\"death-time\">");
+        context.Text(DateUtil.FromDotNetSeconds(entry.Time).ToString("HH:mm:ss", CultureInfo.InvariantCulture));
+        context.Write("</td><td>");
+        context.Text(entry.Type.ToString());
+        context.Write("</td><td class=\"death-source\">");
+        if (!string.IsNullOrEmpty(entry.Source))
+        {
+          context.Write("<strong>");
+          context.Text(entry.Source);
+          context.Write("</strong> ");
+        }
+        if (!string.IsNullOrEmpty(entry.Detail))
+        {
+          context.Write("<span>");
+          context.Text(entry.Detail);
+          context.Write("</span>");
+        }
+        context.Write("</td><td class=\"num\">");
+        if (entry.Amount is { } amount) context.Write(Number(amount));
+        context.Write("</td></tr>\n");
+      }
+      context.Write("</tbody></table>\n");
+    }
+    else context.Write("<p class=\"muted\">No preceding damage, healing or spell landings to show.</p>\n");
+    context.Write("</details></td></tr>\n");
+  }
+
   // ---------------------------------------------------------------- shared table furniture
 
   private static void OpenRow(string name, string? className, string? bandId, RenderContext context)
@@ -1077,6 +1170,9 @@ internal static class RaidReportHtmlWriter
     writer.Write("</th>");
   }
 
+  private const string SpecialsLegend = "6: Staunch Recovery, 7: Intensity, D: Dragon Glyph, G: Destruction Glyph, H: Harm Touch, "
+    + "L: Life Burn, M: Mana Burn, S: Arcane Secrets, X: Death.";
+
   private static string? ColumnHelp(string text) => text switch
   {
     "#" => "opening rank, unchanged by sorting.",
@@ -1090,6 +1186,7 @@ internal static class RaidReportHtmlWriter
     "Potential Heals" => "effective healing plus overhealing.",
     "% Over" => "the share of Potential Heals that was overhealing.",
     "% Crit" => "the share of hits or heals that were critical.",
+    "Specials" => SpecialsLegend,
     _ => null
   };
 
@@ -1339,6 +1436,7 @@ internal static class RaidReportHtmlWriter
 
     // Spell matrices name their actors and carry no player id, so a route from a matrix needs this second door.
     private readonly Dictionary<string, string> _keysByName = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _firstDeath = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Key, RaidReportLane Lane), bool> _boardRows = new();
     private readonly Dictionary<string, int> _styles = new(StringComparer.OrdinalIgnoreCase);
 
@@ -1346,6 +1444,8 @@ internal static class RaidReportHtmlWriter
     {
       Writer = writer;
       Stop = stop;
+
+      for (var i = 0; i < data.Deaths.Count; i++) _firstDeath.TryAdd(RaidReportId.PlayerKey(data.Deaths[i].Name), DeathId(i));
 
       foreach (var lane in new[] { RaidReportLane.Damage, RaidReportLane.Healing, RaidReportLane.Tanking })
       {
@@ -1383,6 +1483,14 @@ internal static class RaidReportHtmlWriter
     internal RaidPlayerReport? PageOf(string? key) => key is not null && _pages.TryGetValue(key, out var page) ? page : null;
 
     internal bool HasBoardRow(string key, RaidReportLane lane) => _boardRows.ContainsKey((key, lane));
+
+    internal void DeathLink(string? key)
+    {
+      if (key is null || !_firstDeath.TryGetValue(key, out var id)) return;
+      Write(" <a class=\"group-action\" href=\"#");
+      Attribute(id);
+      Write("\">Death Log</a>");
+    }
 
     internal int StyleOf(RaidReportSeries entry)
     {
@@ -1534,7 +1642,14 @@ internal static class RaidReportHtmlWriter
         // A pane link selects the pane; only a link to a disclosure or its contents opens it.
         var detail = target.closest('details');
         if (detail) detail.open = true;
-        target.scrollIntoView({ block: 'start' });
+        if (pane.id === 'deaths' && owner) {
+          // Bring the victim row below the sticky headers without pushing the Death Log toolbar offscreen.
+          var scroll = owner.closest('.scroll');
+          scroll.scrollTop += owner.getBoundingClientRect().top - scroll.getBoundingClientRect().top
+            - scroll.clientTop - owner.closest('table').tHead.offsetHeight;
+          window.scrollTo(0, 0);
+          owner.querySelector('.expander').focus({ preventScroll: true });
+        } else target.scrollIntoView({ block: 'start' });
       }
 
       // A link to the current fragment will not raise hashchange, even if its band was closed since the last visit.

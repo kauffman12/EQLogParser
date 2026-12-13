@@ -61,7 +61,7 @@ public sealed class RaidReportHtmlWriterTest
                     Rank = 1, Name = HostileName, ClassName = "Wizard", IsPlayer = true,
                     PlayerKey = RaidReportId.PlayerKey(HostileName), Total = 1234567890123L,
                     Seconds = 60, Rate = 20576131502, RaidRate = 3429355250, PercentOfRaid = 100f,
-                    Hits = 42, Max = 98765, Average = 29394473574, CritRate = 23.81f
+                    Hits = 42, Max = 98765, Average = 29394473574, CritRate = 23.81f, Specials = "DX"
                 },
                 new RaidReportRow { Rank = 2, Name = "A stone sentinel", Total = 10, Seconds = 5, Rate = 2, RaidRate = 1, PercentOfRaid = 0f }
             ],
@@ -126,6 +126,11 @@ public sealed class RaidReportHtmlWriterTest
                 }
             ]
         },
+        Deaths =
+        [
+            new RaidReportDeath(100, HostileName, QuotedName, $"{HostileName} has been slain!",
+                [new RaidDeathActivity(99, RaidDeathEventType.Damage, QuotedName, AmpersandSpell, 98765)])
+        ],
         SpellClasses = spellClasses ??
         [
             new RaidSpellClassGroup
@@ -254,11 +259,11 @@ public sealed class RaidReportHtmlWriterTest
     {
         var damage = new MeterDamageFilter(true, false, false, true, false, true);
         var html = Render(Sample(options: new RaidReportOptions(tanking, damage, true, false)));
-        var disclosure = Regex.Match(html, "<details class=\"raid-details\">[\\s\\S]*?</details>");
-        Assert.IsTrue(disclosure.Success);
-        StringAssert.Contains(disclosure.Value, "filters applied");
-        Assert.IsFalse(Regex.IsMatch(disclosure.Value, @"\bkinds?\b", RegexOptions.IgnoreCase));
-        var panel = XElement.Parse(disclosure.Value.Replace(" hidden>", " hidden=\"hidden\">", StringComparison.Ordinal));
+        var header = Regex.Match(html, "<header class=\"report\">[\\s\\S]*?</header>");
+        Assert.IsTrue(header.Success);
+        StringAssert.Contains(header.Value, "filters applied");
+        Assert.IsFalse(Regex.IsMatch(header.Value, @"\bkinds?\b", RegexOptions.IgnoreCase));
+        var panel = XElement.Parse(header.Value.Replace(" hidden>", " hidden=\"hidden\">", StringComparison.Ordinal));
         var groups = panel.Descendants("section").ToList();
         CollectionAssert.AreEqual(new[] { "Damage", "Healing", "Tanking" }, groups.Select(group => group.Element("h3")?.Value).ToArray());
 
@@ -437,11 +442,11 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     [TestMethod]
-    [DataRow("damage", "#|Name|DPS|Damage|Sec|Class|% Total|SDPS|# Hits|Av Hit|Max Hit|% Crit", "DPS",
+    [DataRow("damage", "#|Name|DPS|Damage|Sec|Class|% Total|SDPS|# Hits|Av Hit|Max Hit|% Crit|Specials", "DPS",
         "1|20576131502|1234567890123|60|10000|3429355250|42|29394473574|98765|2381")]
-    [DataRow("healing", "#|Name|HPS|Healing|Over Healed|% Over|Potential Heals|Sec|Class|% Total|SHPS|# Heals|Av Heal|Max Heal|% Crit",
+    [DataRow("healing", "#|Name|HPS|Healing|Over Healed|% Over|Potential Heals|Sec|Class|% Total|SHPS|# Heals|Av Heal|Max Heal|% Crit|Specials",
         "Healing", "1|133|4000|1500|2727|5500|30|10000|11|8|500|1500|3750")]
-    [DataRow("tanking", "#|Name|DPS|Damaged|Healed|Sec|Class|% Total|SDPS|# Hits|Av Hit|Max Hit", "Damaged",
+    [DataRow("tanking", "#|Name|DPS|Damaged|Healed|Sec|Class|% Total|SDPS|# Hits|Av Hit|Max Hit|Specials", "Damaged",
         "1|30|900|4000|30|10000|2|9|100|300")]
     public void Write_SummaryUsesDesktopValuesWithRateFirst(string paneId, string expectedColumns,
         string sortedBy, string expectedSortKeys)
@@ -540,6 +545,19 @@ public sealed class RaidReportHtmlWriterTest
         Assert.IsFalse(Pane(html, "tanking").Contains(received, StringComparison.Ordinal), "the tanking pane has no row of theirs to expand");
         Assert.IsFalse(players.Contains("id=\"" + hostile + "-damage\"", StringComparison.Ordinal),
             "the Players pane repeated a breakdown a board row already hosts");
+    }
+
+    [TestMethod]
+    public void Write_SpecialsLinksToTheExactDeathBand()
+    {
+        var html = Render(Sample());
+        var specials = Regex.Matches(Pane(html, "damage"), "<td class=\"specials\">(.*?)</td>");
+        StringAssert.Contains(specials[0].Groups[1].Value, "DX <a class=\"group-action\" href=\"#death-1\">Death Log</a>");
+        Assert.AreEqual(string.Empty, specials[1].Groups[1].Value, "a row with no deaths offers no link");
+        var log = Pane(html, "deaths");
+        StringAssert.Contains(log, "<tr class=\"detail\" id=\"death-1\">");
+        StringAssert.Contains(log, "&lt;img src=x onerror=alert(1)&gt; has been slain!");
+        StringAssert.Contains(log, "Hurricane of &#x27;Blades&#x27; &amp; Sleet");
     }
 
     [TestMethod]
@@ -755,6 +773,7 @@ public sealed class RaidReportHtmlWriterTest
         StringAssert.Contains(html, "Nothing healed inside this window.");
         StringAssert.Contains(html, "No casts or landings fell inside these fights");
         StringAssert.Contains(html, "No participant had numbers inside this selection.");
+        Assert.DoesNotContain("href=\"#deaths\"", Rail(html));
 
         // Sections and headings still exist: an absent heading reads as a broken export, an empty one reads as an answer.
         foreach (var heading in new[] { ">DPS Summary<", ">Healing<", ">Tanking<", ">Spell Counts by Class<", ">Players<" })
@@ -851,7 +870,7 @@ public sealed class RaidReportHtmlWriterTest
         var start = html.IndexOf("id=\"" + paneId + "\"", StringComparison.Ordinal);
         Assert.IsTrue(start >= 0, $"the report has no #{paneId} pane");
         var end = html.Length;
-        foreach (var other in new[] { "damage", "healing", "tanking", "spells", "fights", "players" })
+        foreach (var other in new[] { "damage", "healing", "tanking", "spells", "fights", "players", "deaths" })
         {
             var at = html.IndexOf("id=\"" + other + "\"", start + 1, StringComparison.Ordinal);
             if (at > 0 && at < end) end = at;

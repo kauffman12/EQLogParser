@@ -20003,8 +20003,8 @@ clearing and All Fights isolation (Windows-only). It does not exercise nonempty 
 ## The HTML raid report is one file, and its numbers are the boards' own
 
 **Selected Fights → As HTML Raid Report** writes one offline `.html`. The table is the first thing to read: compact raid
-context, **DPS Summary · Healing · Tanking**, then the supporting views (Spell Counts · Fight List · Players, under **More**
-on narrow screens). One pane is visible at a time; without script the ordinary links reach all panes in document order.
+context, **DPS Summary · Healing · Tanking**, then the supporting views (Spell Counts · Fight List · Players · Death Log,
+under **More** on narrow screens). One pane is visible at a time; without script the ordinary links reach all panes in document order.
 Exact timestamps and the read-only Damage, Healing and Tanking settings live in **Raid details**. Each setting says
 *Included* or *Excluded* in words; the header flags exclusions using those same statuses.
 The writer encodes user text and ships inline CSS, SVG and fixed script; nothing reaches for the network. Summary Tables as
@@ -20062,8 +20062,18 @@ session equality alone is not enough. Under `DeriveQuiescent` it materializes ex
 linked hidden charm credit, the heal union, and bounded spell occurrences; `RaidReportScope` copies the applicable
 class histories and identity/owner/membership answers. Hidden custody rows affect accounting, never the selected-life
 count or the visible envelope. Scoped board builds take those lookups and validators explicitly and skip live
-resist/death/special decorations the report does not show. Raid details takes its status rows from the frozen options the
-builders used, never from settings read at write time. Tanking lists both Melee and Non-Melee as included for All Damage.
+live resist and annotation walks. Raid details takes its status rows from the frozen options the builders used, never from
+settings read at write time. Tanking lists both Melee and Non-Melee as included for All Damage.
+
+**Specials and Death Log share one frozen answer.** Apply the desktop windows to the selection's accounting ranges:
+specials from 15 seconds before through the end; deaths from the start through 15 seconds after. Overlapping windows keep
+an occurrence once, not one per span; separate same-second records survive. Specials follow the original player name, not
+its displayed `+Pets` label. The Death Log is offered only when a Player or Mercenary has a captured death, even with no
+summary row. Its link opens the exact first death for the named player. Its inline context shows the last 20 seconds,
+including the death second: incoming damage from selected fights, plus captured heals and spell landings on that player.
+Same-second order is not inferred; an ambiguous landing does not acquire a guessed spell name. Export the slain sentence,
+not the untyped prior log line. `Report_SpecialsAndDeathContextDoNotReadTheLiveStoresAfterFreeze` pins the window edges and
+snapshot isolation.
 
 **One recipient index feeds two surfaces.** `HealingStatsBuilder.CollectReceived` supplies the tanking *Healed* column
 and the by-healer/by-spell recipient pages, even for someone who took no damage. Outgoing healing has by-spell and
