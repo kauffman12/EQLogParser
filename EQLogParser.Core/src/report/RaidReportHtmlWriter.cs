@@ -87,7 +87,6 @@ internal static class RaidReportHtmlWriter
     if (data.Deaths.Count > 0) DeathLog(data.Deaths, context);
     context.Write("</main>\n");
 
-    context.Write("<footer>EQLogParser</footer>\n");
     context.Write("<script>\n");
     context.Write(Script);
     context.Write("\n</script>\n</body>\n</html>\n");

@@ -231,7 +231,6 @@ internal static class RaidReportStyle
     .charts > summary { display: inline-block; border: 1px solid var(--control-line); border-radius: .3rem; padding: .3rem .6rem; }
     .charts > summary::after { content: " \25BE"; }
     .charts[open] > summary::after { content: " \25B4"; }
-    footer { margin: 1rem 0 0; padding: .65rem .15rem; color: var(--muted); font-size: .85rem; }
 
     @media screen and (max-width: 900px) {
       nav.rail > ul.support { display: none; }
