@@ -95,6 +95,11 @@ internal static class RaidReportStyle
     .board-toolbar, .tools, .matrix-search:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
     .board-toolbar { min-height: 52px; padding: .35rem 0; box-sizing: border-box; font-size: 13px; }
     .board-toolbar > .tools { flex: 1; }
+    .dps-views { display: inline-flex; border: 1px solid var(--control-line); border-radius: 4px; }
+    .dps-views a { padding: .34rem .58rem; text-decoration: none; font-weight: 600; }
+    .dps-views a + a { border-inline-start: 1px solid var(--control-line); }
+    .dps-views a:hover, .dps-views a[aria-current] { background: var(--selected); }
+    .dps-views a[aria-current] { box-shadow: inset 0 -2px var(--accent); }
     .tools input[type="search"] { margin-inline-start: auto; width: min(100%, 198px); }
     .tools .count, .sort-note { white-space: nowrap; }
     .sort-note { color: var(--muted); }
@@ -271,6 +276,7 @@ internal static class RaidReportStyle
     }
 
     @media screen and (max-width: 640px) {
+      .dps-views ~ .tools { flex-basis: 100%; }
       figure.chart { grid-template-columns: minmax(0, 1fr); }
       ul.legend { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
     }
@@ -288,7 +294,9 @@ internal static class RaidReportStyle
       .raid-setting-group { break-inside: avoid; }
       .raid-details::details-content { content-visibility: visible; }
       body.js .board-heading { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
-      .theme-toggle, nav.rail, .tools, .matrix-search, .group-action, .summary-details, .icon, .expander-icon { display: none !important; }
+      .theme-toggle, nav.rail, .dps-views, .tools, .matrix-search, .group-action, .summary-details, .icon, .expander-icon {
+        display: none !important;
+      }
       button.expander, button.swatch { border: 0; padding: 0; color: inherit; }
       thead th, table.matrix th[scope="row"] { position: static; }
       .scroll, .summary-scroll, .summary-scroll.wide-table, .death-log tr.detail details { max-height: none; overflow: visible; }

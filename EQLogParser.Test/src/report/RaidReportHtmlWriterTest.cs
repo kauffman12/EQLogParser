@@ -106,7 +106,7 @@ public sealed class RaidReportHtmlWriterTest
         },
         GroupView = groupView ? new RaidSummarySection
         {
-            Lane = RaidReportLane.Damage, Title = Labels.ByGroupOption, GrandTotal = 1234567890123L,
+            Lane = RaidReportLane.Damage, Title = "DPS Group View", GrandTotal = 1234567890123L,
             Rows =
             [
                 new RaidReportRow
@@ -642,13 +642,27 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     [TestMethod]
+    public void Write_GroupSwitchBelongsToDpsAndKeepsBothAnchors()
+    {
+        Assert.DoesNotContain("class=\"dps-views\"", Render(Sample()), "no groups, no switch");
+        var html = Render(Sample(groupView: true));
+        Assert.DoesNotContain("href=\"#groups\"", Rail(html));
+        StringAssert.Contains(html, "id=\"groups\" data-rail=\"damage\"");
+        foreach (var (pane, active) in new[] { ("damage", "Players"), ("groups", "Groups") })
+        {
+            var toolbar = Regex.Match(Pane(html, pane), "<div class=\"board-toolbar\">(<nav class=\"dps-views\".*?</nav>)");
+            var links = XElement.Parse(toolbar.Groups[1].Value).Elements("a").ToArray();
+            CollectionAssert.AreEqual(new[] { "#damage", "#groups" }, links.Attributes("href").Select(attr => attr.Value).ToArray());
+            Assert.AreEqual(active, links.Single(link => link.Attribute("aria-current") is not null).Value);
+        }
+    }
+
+    [TestMethod]
     public void Write_GroupMembersLinkToTheDpsBoardInsteadOfRepeatingTheirBreakdowns()
     {
-        const string href = "href=\"#groups\">Group View";
-        Assert.DoesNotContain(href, Rail(Render(Sample())));
         var html = Render(Sample(folded: true, groupView: true));
-        StringAssert.Contains(Rail(html), href);
         var view = Pane(html, "groups");
+        StringAssert.Contains(view, ">DPS Group View</h2>");
         var id = RaidReportId.PlayerKey(HostileName) + "-damage-band";
         StringAssert.Contains(view, "href=\"#" + id + "\"");
         Assert.DoesNotContain("id=\"" + id + "\"", view);

@@ -292,7 +292,7 @@ internal static class RaidReportBuilder
     return new RaidSummarySection
     {
       Lane = RaidReportLane.Damage,
-      Title = Labels.ByGroupOption,
+      Title = "DPS Group View",
       GrandTotal = damage.GrandTotal,
       Rows = [.. groups.OrderByDescending(row => row.Total).ThenBy(row => row.Group)
         .Select((row, index) => row with { Rank = index + 1 })]

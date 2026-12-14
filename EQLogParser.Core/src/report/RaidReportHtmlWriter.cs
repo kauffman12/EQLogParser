@@ -74,13 +74,13 @@ internal static class RaidReportHtmlWriter
     context.Write(IconDefs + "\n");
 
     ReportHeader(data, context);
-    Rail(context, hasDeaths: data.Deaths.Count > 0, hasGroups: data.GroupView is not null);
+    Rail(context, hasDeaths: data.Deaths.Count > 0);
 
     context.Write("<main>\n");
-    Lane(data.Damage, context);
+    Lane(data.Damage, context, data.GroupView is null ? DpsView.None : DpsView.Players);
+    if (data.GroupView is { } groups) Lane(groups, context, DpsView.Groups);
     Lane(data.Healing, context);
     Lane(data.Tanking, context);
-    if (data.GroupView is { } groups) Lane(groups, context, groupView: true);
     Spells(data, context);
     Fights(data, context);
     People(data, context);
@@ -162,7 +162,7 @@ internal static class RaidReportHtmlWriter
     context.Write("\" aria-pressed=\"false\" hidden>Dark mode</button>\n");
   }
 
-  private static void Rail(RenderContext context, bool hasDeaths, bool hasGroups)
+  private static void Rail(RenderContext context, bool hasDeaths)
   {
     var writer = context.Writer;
     writer.Write("<nav class=\"rail\" aria-label=\"Report boards\">\n<ul>");
@@ -170,15 +170,14 @@ internal static class RaidReportHtmlWriter
     RailLink("Healing", HealingPaneId, context);
     RailLink("Tanking", TankingPaneId, context);
     writer.Write("</ul><ul class=\"support\" aria-label=\"Supporting views\">");
-    SupportingLinks(context, hasDeaths, hasGroups);
+    SupportingLinks(context, hasDeaths);
     writer.Write("</ul><details class=\"more\"><summary>More</summary><ul aria-label=\"Supporting views\">");
-    SupportingLinks(context, hasDeaths, hasGroups);
+    SupportingLinks(context, hasDeaths);
     writer.Write("</ul></details></nav>\n");
   }
 
-  private static void SupportingLinks(RenderContext context, bool hasDeaths, bool hasGroups)
+  private static void SupportingLinks(RenderContext context, bool hasDeaths)
   {
-    if (hasGroups) RailLink(Labels.ByGroupOption, GroupPaneId, context);
     RailLink("Spell Counts", SpellPaneId, context);
     RailLink("Fight List", FightPaneId, context);
     RailLink("Players", PlayerPaneId, context);
@@ -208,14 +207,24 @@ internal static class RaidReportHtmlWriter
   private const string DeathPaneId = "deaths";
   private const string GroupPaneId = "groups";
 
-  private static void Lane(RaidSummarySection section, RenderContext context, bool groupView = false)
+  private enum DpsView { None, Players, Groups }
+
+  private static void Lane(RaidSummarySection section, RenderContext context, DpsView dpsView = DpsView.None)
   {
     var writer = context.Writer;
+    var groupView = dpsView == DpsView.Groups;
     var anchor = groupView ? GroupPaneId : PaneId(section);
     var title = section.Lane == RaidReportLane.Damage && !groupView ? DamagePaneTitle : section.Title;
     writer.Write("<section class=\"pane\" id=\"");
     context.Attribute(anchor);
-    writer.Write("\">\n<h2 class=\"board-heading\">");
+    writer.Write('"');
+    if (groupView)
+    {
+      writer.Write(" data-rail=\"");
+      context.Attribute(DamagePaneId);
+      writer.Write('"');
+    }
+    writer.Write(">\n<h2 class=\"board-heading\">");
     context.Text(title);
     writer.Write("</h2>\n");
 
@@ -231,7 +240,9 @@ internal static class RaidReportHtmlWriter
     var hasClasses = groupView ? section.Rows.Any(row => row.Contributors.Any(member => member.ClassName is not null)) : classes.Count > 0;
     var columns = LaneColumns(section.Lane, hasClasses);
     var chartId = section.Chart is not null || section.RaidChart is not null ? anchor + "-charts" : null;
-    writer.Write("<div class=\"board-toolbar\"><p id=\"");
+    writer.Write("<div class=\"board-toolbar\">");
+    if (dpsView != DpsView.None) DpsViewSwitch(context, groupView);
+    writer.Write("<p id=\"");
     context.Attribute(anchor + "-note");
     writer.Write("\" class=\"total\">Total ");
     context.Text(section.Lane switch
@@ -263,6 +274,23 @@ internal static class RaidReportHtmlWriter
     }
 
     writer.Write("</tbody>\n</table>\n</div>\n</section>\n");
+  }
+
+  private static void DpsViewSwitch(RenderContext context, bool groupView)
+  {
+    context.Write("<nav class=\"dps-views\" aria-label=\"DPS Summary view\">");
+    Link(DamagePaneId, "Players", !groupView);
+    Link(GroupPaneId, "Groups", groupView);
+    context.Write("</nav>");
+
+    void Link(string id, string label, bool current)
+    {
+      context.Write("<a href=\"#");
+      context.Attribute(id);
+      context.Write(current ? "\" aria-current=\"true\">" : "\">");
+      context.Text(label);
+      context.Write("</a>");
+    }
   }
 
   private enum SummaryField
@@ -1731,6 +1759,7 @@ internal static class RaidReportHtmlWriter
       var panes = document.querySelectorAll('main > .pane');
       var rail = document.querySelectorAll('.rail a');
       var resetFilters = new Map();
+      var focusDpsSwitch = false;
 
       var themes = document.querySelectorAll('.theme-toggle');
       each(themes, function (theme) {
@@ -1761,8 +1790,9 @@ internal static class RaidReportHtmlWriter
 
       function show(pane) {
         each(panes, function (other) { other.hidden = other !== pane; });
+        var destination = '#' + (pane.dataset.rail || pane.id);
         each(rail, function (link) {
-          var on = link.getAttribute('href') === '#' + pane.id;
+          var on = link.getAttribute('href') === destination;
           if (on) { link.setAttribute('aria-current', 'page'); } else { link.removeAttribute('aria-current'); }
         });
         more.classList.toggle('current', !!more.querySelector('[aria-current]'));
@@ -1793,8 +1823,12 @@ internal static class RaidReportHtmlWriter
         var target = document.getElementById(location.hash.slice(1));
         var pane = target && target.closest('.pane');
         show(pane || panes[0]);
+        // The switch that was clicked is now hidden; keep focus in the visible switch instead.
+        var activeSwitch = focusDpsSwitch && pane && pane.querySelector('.dps-views [aria-current]');
+        focusDpsSwitch = false;
         if (!pane || target === pane) {
           window.scrollTo(0, 0);
+          if (activeSwitch) activeSwitch.focus({ preventScroll: true });
           return;
         }
 
@@ -1824,7 +1858,9 @@ internal static class RaidReportHtmlWriter
       document.addEventListener('click', function (event) {
         if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         var link = event.target.closest('a[href^="#"]');
-        if (!link || link.hash !== location.hash) return;
+        if (!link) return;
+        if (link.closest('.dps-views')) focusDpsSwitch = true;
+        if (link.hash !== location.hash) return;
         event.preventDefault();
         fromHash();
       });
