@@ -19708,15 +19708,18 @@ one covered span is still removed (`Sec 21`, `Busy 2`); a mark outside every spa
 the same row Sec reports as zero. If a builder's marks come from ground its range did not measure, fix the hand-off — never paper over it with a
 `Math.Min` against Sec, which hides that while making the two columns disagree about which seconds exist.
 
-**Each summary measures its own lane** — damage dealt, healing done, incoming attempts — and only rows whose *role* is an entity are stamped:
-spell/proc/damage-type breakdowns, healed-target detail, `PopulateHealing`'s received-healing pass, raid totals and synthetic group-view headers
-read **0**, the way every other unearned total does. Keep `BusySeconds` a plain `double` beside `TotalSeconds`: a `double?` reopens blank versus
-zero in every grid, sort and CSV to say what `0` already says. Nothing in this column runs a classification or a visibility rule.
+**Each summary measures its own lane** — damage dealt, healing done, incoming attempts. Spell/proc/damage-type breakdowns, healed-target detail,
+`PopulateHealing`'s received-healing pass and raid totals are not measured and read **0**. Keep `BusySeconds` a plain `double` beside
+`TotalSeconds`: a `double?` reopens blank versus zero in every grid, sort and CSV to say what `0` already says.
 
 **Aggregate (`X +Pets`) rows union their members' marks**, collected at the walk site that already decides which owner receives each amount —
-timed charm ownership included, so a mark lands with the row its amount lands on — cut against the union of those children's ranges. A pair can
-exceed the sum of its children (owner `{0}` plus pet `{3}` is one second each and four for the row, because their spans merge and Sec counts 0-3
-as active too) and never further than those ranges reach (`{0}` plus `{10}` is `2`).
+timed charm ownership included, so a mark lands with the row its amount lands on — cut against the union of those children's ranges. Copy
+spans into that union so a pet cannot extend the owner's own coverage on a later re-slice (`DamageBoardGoldenTest`). A pair can exceed the sum
+of its children (owner `{0}` plus pet `{3}` is one second each and four for the row, because Sec includes 0–3) and never further than their
+combined ranges reach (`{0}` plus `{10}` is `2`).
+**Group View** applies the same rule to its current members: the seconds already kept for Best Sec also carry marks for accepted misses.
+Union the members' *windowed* coverage, including `+Pets`, for group Sec, and weld the combined marks inside that union for Busy.
+Never sum member Busy or use it as a rate denominator. `RaidGroupStatsTest` pins exclusions, regrouping, re-slicing and gaps outside coverage.
 
 **Marks follow the question, not the capture:** whatever the existing selection, ordinal slicing, time window and lane filters accept supplies
 them and everything else supplies none — excluded damage buys no seconds while a valid zero-amount attempt (a miss, a fully-overhealed heal) buys
@@ -20064,11 +20067,12 @@ click, including an explicitly cleared roster; if the pane is closed, use the ne
 original names so a `+Pets` row keeps its player's group. A report without any assigned DPS rows has no Group View; otherwise
 **Unassigned Group** retains the rest of the damage. Both surfaces use `CalculateRaidGroup`: union member time, sum member
 damage, and retain the largest individual hit for **Max Hit**. **Best Sec** is the peak of the members' combined damage in one
-logged second, not the largest member peak or the sum of those peaks. The damage builder keeps one amount per active second on
+logged second, not the largest member peak or the sum of those peaks. The damage builder keeps one amount per accepted second on
 each credited top-level row, after windowing and exclusions and with pets folded in once. Roster edits and class filters regroup
 those amounts without rereading hits. Time-window changes rebuild them with the board; meter builds and reports without group
-assignments don't collect them. `RaidGroupBestSecondTest` pins simultaneous hits across fights, pet credit, exclusions and regrouping.
-Expand groups to see members; their Details actions open the canonical DPS breakdown instead of making another copy.
+assignments don't collect them. The desktop also reads these seconds for **Busy**; the report's columns are unchanged.
+`RaidGroupStatsTest` pins simultaneous hits across fights, pet credit and group duration parity. Expand groups to see members; their
+Details actions open the canonical DPS breakdown instead of making another copy.
 
 **Freeze first, compute outside the gate.** The UI captures the dials and selection; `DeriveEngine.PrepareReport` accepts
 only member rows of the still-current published projection. Continued passes can grow old row and index references, so

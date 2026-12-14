@@ -1054,9 +1054,10 @@ namespace EQLogParser
     internal static void CalculateRaidGroup(GroupEntry group, PlayerStats raidTotals)
     {
       ResetPlayerStats(group);
-      group.TotalSeconds = MergeMemberRanges(group.Members).GetTotal();
       foreach (var member in group.Members) MergeStats(group, member);
-      group.BestSec = DamageSecondTotals.GroupPeak(group.Members);
+      var covered = MergeMemberRanges(group.Members);
+      group.TotalSeconds = covered.GetTotal();
+      (group.BestSec, group.BusySeconds) = DamageSecondTotals.MeasureGroup(group.Members, covered);
       CalculateRates(group, raidTotals, null);
       CalculatePercentOfRaid(group, raidTotals);
     }

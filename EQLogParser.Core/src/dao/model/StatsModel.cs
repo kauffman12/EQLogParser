@@ -195,8 +195,7 @@ namespace EQLogParser
     public string Type { get; set; }
     public double TotalSeconds { get; set; }
 
-    /* Mark-based active seconds (BusyTimePolicy): the seconds this lane carried accepted records in. A row whose role is not an
-       entity is never stamped and so reads 0, exactly like TotalSeconds beside it - no surface here binds a nullable numeric. */
+    // Active seconds within this row's coverage, measured from accepted records by BusyTimePolicy.
     public double BusySeconds { get; set; }
 
     public long Dps { get; set; }

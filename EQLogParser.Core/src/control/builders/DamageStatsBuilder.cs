@@ -508,10 +508,10 @@ namespace EQLogParser
                         stats.IsTopLevel = false;
                       }
 
-                      // Group View reads only top-level credit: an owner and their pets count once, on the same row.
-                      if (collectDamageSeconds && record.Total > 0)
+                      // Group View reads top-level credit, including zero-damage attempts for Busy.
+                      if (collectDamageSeconds)
                       {
-                        (creditedStats.DamageSeconds ??= new()).Add(block.BeginTime, record.Total);
+                        (creditedStats.DamageSeconds ??= new()).Add((long)block.BeginTime, record.Total);
                       }
 
                       var subStats = stats.SubStatOf(record.SubType, record.Type);
@@ -564,8 +564,7 @@ namespace EQLogParser
 
                     if (_playerTimeRanges.TryGetValue(child.Name, out var range))
                     {
-                      timeRange.Add(range.TimeSegments);
-                      // Store time segments on player for Group View and other view modes
+                      timeRange.Add(range);
                       child.Ranges = new TimeRange(range.TimeSegments);
                     }
 
@@ -593,12 +592,10 @@ namespace EQLogParser
                 {
                   expandedStats.Add(stats);
                   covered = StatsUtil.UpdateAllStatsTimeRanges(stats, _playerTimeRanges, _playerSubTimeRanges, startTime, stopTime);
-                  // Store time segments on player for Group View and other view modes
-                  if (_playerTimeRanges.TryGetValue(stats.Name, out var range))
-                  {
-                    stats.Ranges = new TimeRange(range.TimeSegments);
-                  }
                 }
+
+                // Group View unions the same coverage used for this row's Sec and Busy.
+                if (covered is not null) stats.Ranges = covered;
 
                 _raidTotals.ResistCounts.TryGetValue(stats.Name, out var resists);
                 StatsUtil.UpdateCalculations(stats, _raidTotals, resists);

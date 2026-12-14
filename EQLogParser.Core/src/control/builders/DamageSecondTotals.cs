@@ -2,12 +2,12 @@ using System.Runtime.InteropServices;
 
 namespace EQLogParser;
 
-/// <summary>Sparse damage totals for one credited summary row, written in log-second order by the damage builder.</summary>
+/// <summary>Damage and activity for one credited summary row; a logged attempt can mark a second with zero damage.</summary>
 internal sealed class DamageSecondTotals
 {
-  private readonly List<(double Time, long Damage)> _seconds = [];
+  private readonly List<(long Time, long Damage)> _seconds = [];
 
-  internal void Add(double time, long damage)
+  internal void Add(long time, long damage)
   {
     var seconds = CollectionsMarshal.AsSpan(_seconds);
     if (!seconds.IsEmpty && seconds[^1].Time == time)
@@ -20,10 +20,10 @@ internal sealed class DamageSecondTotals
     }
   }
 
-  internal static long GroupPeak(List<PlayerStats> members)
+  internal static (long BestSec, long BusySeconds) MeasureGroup(List<PlayerStats> members, TimeRange covered)
   {
     var best = 0L;
-    var bySecond = new Dictionary<double, long>();
+    var bySecond = new Dictionary<long, long>();
     foreach (var member in members)
     {
       if (member.DamageSeconds is not { } totals) continue;
@@ -35,6 +35,6 @@ internal sealed class DamageSecondTotals
       }
     }
 
-    return best;
+    return (best, BusyTimePolicy.Weld(bySecond.Keys, covered));
   }
 }

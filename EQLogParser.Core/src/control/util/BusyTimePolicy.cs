@@ -42,7 +42,7 @@ namespace EQLogParser
      * ever come out smaller than the coverage it was cut from. Covered spans are ascending and disjoint — the invariant TimeRange.Add
      * keeps — which lets one cursor walk marks and spans together instead of searching per mark.
      */
-    internal static long Weld(HashSet<long> marks, TimeRange covered, int gapSeconds = GapSeconds)
+    internal static long Weld(ICollection<long> marks, TimeRange covered, int gapSeconds = GapSeconds)
     {
       if (gapSeconds < 1)
         throw new ArgumentOutOfRangeException(nameof(gapSeconds), "A weld needs a positive gap.");
@@ -55,7 +55,7 @@ namespace EQLogParser
         return 0;
 
       var sorted = new long[marks.Count];
-      marks.CopyTo(sorted);
+      marks.CopyTo(sorted, 0);
       Array.Sort(sorted);
 
       long total = 0;
