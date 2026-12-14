@@ -219,7 +219,8 @@ internal static class RaidReportStyle
     .icon { width: .85em; height: .85em; fill: currentColor; vertical-align: -.02em; margin-inline-end: .3rem; }
     line.grid { stroke: var(--line); stroke-width: 1; }
     text.axis { font-size: 9px; fill: var(--muted); }
-    path.series { stroke-width: 1.4; }
+    text.chart-empty { font-size: 16px; fill: var(--muted); }
+    path.series { stroke-width: 1.4; vector-effect: non-scaling-stroke; }
     path.series.aggregate { stroke-width: 2.2; }
     ul.legend { grid-area: 2 / 1; list-style: none; display: grid; gap: .24rem .65rem; padding: 0; margin: 0; }
     .swatch { display: grid; grid-template-columns: 1rem 12px minmax(0, 1fr) max-content; align-items: center; gap: .35rem;

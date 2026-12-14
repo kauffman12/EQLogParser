@@ -409,6 +409,28 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     [TestMethod]
+    public void Write_ChartFitsTheInitiallyCheckedLinesAndKeepsEachSeriesScale()
+    {
+        const long hiddenPeak = 1_000_000_000_000_000L;
+        var lines = new[] { 300L, 600L, 1200L, hiddenPeak }.Select(peak => new RaidReportSeries
+        {
+            Name = "Raider " + peak, TotalAmount = peak * 6,
+            Points = [new RaidReportPoint(100, peak * 6, peak), new RaidReportPoint(106, peak * 3, peak / 2)]
+        }).ToArray();
+        var svg = XDocument.Parse(SvgElements(Render(Sample(chartSeries: lines))).Single());
+        var axis = svg.Descendants().Single(node => node.Attribute("class")?.Value == "rate-axis");
+        Assert.AreEqual(StatsUtil.FormatTotals(1200), axis.Elements().Last().Value, "a hidden spike must not set the opening maximum");
+        var paths = svg.Descendants().Where(node => node.Name.LocalName == "path").ToArray();
+        Assert.AreEqual("scale(1 0.25)", paths[0].Attribute("transform")?.Value);
+        Assert.AreEqual("scale(1 0.5)", paths[1].Attribute("transform")?.Value);
+        Assert.AreEqual(paths[0].Attribute("d")?.Value, paths[3].Attribute("d")?.Value,
+            "both paths retain their shape at their own peak, even when one is much larger");
+        Assert.AreEqual("1000000000000000", paths[3].Attribute("data-peak")?.Value);
+        Assert.AreEqual(StatsUtil.FormatTotals(hiddenPeak), paths[3].Attribute("data-tick-4")?.Value,
+            "the browser can switch to the new maximum without recalculating points or rounding the tick to another locale");
+    }
+
+    [TestMethod]
     public void Write_ReducedChartBreaksEvenWhenTheFirstPointOfARunWasDropped()
     {
         // The 100-second buckets thin this continuous run without inserting breaks between its kept samples.

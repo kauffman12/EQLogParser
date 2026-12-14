@@ -46,6 +46,7 @@ internal static class RaidReportHtmlWriter
   private const double PlotBottom = 34;
 
   private const int InitiallyVisibleSeries = 3;
+  private const int RateIntervals = 4;
 
   /*
    * Points per drawn series. A whole raid night is thousands of seconds; past this the browser is handed path coordinates
@@ -629,10 +630,17 @@ internal static class RaidReportHtmlWriter
     var to = chart.ToTime;
     if (!(to > from)) to = from + 1;
 
-    var maxValue = 1L;
-    foreach (var entry in series)
+    var plotted = new (IReadOnlyList<RaidReportPoint> Points, long Peak)[series.Count];
+    var axisPeak = 1L;
+    for (var i = 0; i < series.Count; i++)
     {
-      foreach (var point in entry.Points) maxValue = Math.Max(maxValue, point.PerSecond);
+      context.Stop.ThrowIfCancellationRequested();
+      var points = Reduce(series[i].Points, from, to);
+      var peak = 1L;
+      foreach (var point in points)
+        if (point.Time >= from && point.Time <= to) peak = Math.Max(peak, point.PerSecond);
+      plotted[i] = (points, peak);
+      if (chart.Aggregate || StartsVisible(i)) axisPeak = Math.Max(axisPeak, peak);
     }
 
     writer.Write("<figure class=\"chart\">\n<figcaption><strong>");
@@ -656,11 +664,10 @@ internal static class RaidReportHtmlWriter
     var plotWidth = ChartWidth - PlotLeft - PlotRight;
     var plotHeight = ChartHeight - PlotTop - PlotBottom;
 
-    // Gridlines and the y scale, in the report's own compact number words.
-    for (var line = 0; line <= 4; line++)
+    writer.Write("<g class=\"rate-axis\">\n");
+    for (var line = 0; line <= RateIntervals; line++)
     {
-      var value = maxValue * (line / 4.0);
-      var y = PlotTop + plotHeight - plotHeight * line / 4.0;
+      var y = PlotTop + plotHeight - plotHeight * line / RateIntervals;
       writer.Write("<line class=\"grid\" x1=\"");
       writer.Write(Invariant(PlotLeft));
       writer.Write("\" y1=\"");
@@ -676,9 +683,10 @@ internal static class RaidReportHtmlWriter
       writer.Write("\" y=\"");
       writer.Write(Invariant(y + 4));
       writer.Write("\" text-anchor=\"end\">");
-      context.Text(StatsUtil.FormatTotals((long)value));
+      context.Text(ChartTick(axisPeak, line));
       writer.Write("</text>\n");
     }
+    writer.Write("</g>\n");
 
     // Full clock stamps need room for the inward-facing endpoints as well as the centred labels.
     const int intervals = 3;
@@ -707,28 +715,68 @@ internal static class RaidReportHtmlWriter
       writer.Write("</text>\n");
     }
 
+    // Store each path at its own scale, relative to the baseline. Changing the visible peak then only scales Y.
+    writer.Write("<g transform=\"translate(0 ");
+    writer.Write(Invariant(PlotTop + plotHeight));
+    writer.Write(")\">\n");
     for (var index = 0; index < series.Count; index++)
     {
       var entry = series[index];
+      var (points, peak) = plotted[index];
       context.Stop.ThrowIfCancellationRequested();
-      var points = Reduce(entry.Points, from, to);
+      var visible = chart.Aggregate || StartsVisible(index);
 
       writer.Write(chart.Aggregate ? "<path class=\"series aggregate\" data-series=\"" : "<path class=\"series\" data-series=\"");
       context.Attribute(index.ToString(CultureInfo.InvariantCulture));
       writer.Write("\" fill=\"none\" stroke=\"");
       writer.Write(ChartColour(chart.Aggregate, index));
       writer.Write('"');
-      if (!chart.Aggregate && !StartsVisible(index)) writer.Write(" visibility=\"hidden\"");
+      if (!chart.Aggregate) ChartScaleData(peak, context);
+      if (!visible) writer.Write(" visibility=\"hidden\"");
+      else if (peak != axisPeak)
+      {
+        writer.Write(" transform=\"scale(1 ");
+        writer.Write((peak / (double)axisPeak).ToString("R", CultureInfo.InvariantCulture));
+        writer.Write(")\"");
+      }
       writer.Write(" stroke-linecap=\"round\" d=\"");
-      context.Attribute(Line(points, from, to, maxValue, plotWidth, plotHeight, ReferenceEquals(points, entry.Points)));
+      context.Attribute(Line(points, from, to, peak, plotWidth, plotHeight, ReferenceEquals(points, entry.Points)));
       writer.Write("\">\n<title>");
       context.Text(entry.Name + ": " + Number(entry.TotalAmount) + " total in this window");
       writer.Write("</title>\n</path>\n");
     }
+    writer.Write("</g>\n");
 
+    if (!chart.Aggregate)
+    {
+      writer.Write("<text class=\"chart-empty\" x=\"");
+      writer.Write(Invariant(PlotLeft + plotWidth / 2));
+      writer.Write("\" y=\"");
+      writer.Write(Invariant(PlotTop + plotHeight / 2));
+      writer.Write("\" text-anchor=\"middle\" visibility=\"hidden\">Select a line to plot</text>\n");
+    }
     writer.Write("</svg>\n");
     ChartLegend(series, chart.Aggregate, context);
     writer.Write("</figure>\n");
+  }
+
+  private static string ChartTick(long peak, int tick) => StatsUtil.FormatTotals((long)((Int128)peak * tick / RateIntervals));
+
+  private static void ChartScaleData(long peak, RenderContext context)
+  {
+    var writer = context.Writer;
+    writer.Write(" data-peak=\"");
+    writer.Write(peak.ToString(CultureInfo.InvariantCulture));
+    writer.Write('"');
+    // Every possible maximum is one of these peaks; keep the report's own formatting when the active peak changes.
+    for (var tick = 0; tick <= RateIntervals; tick++)
+    {
+      writer.Write(" data-tick-");
+      writer.Write(tick.ToString(CultureInfo.InvariantCulture));
+      writer.Write("=\"");
+      context.Attribute(ChartTick(peak, tick));
+      writer.Write('"');
+    }
   }
 
   private static void ChartLegend(List<RaidReportSeries> series, bool aggregate, RenderContext context)
@@ -767,7 +815,7 @@ internal static class RaidReportHtmlWriter
     : $"var(--chart-{(index + 1).ToString(CultureInfo.InvariantCulture)})";
 
   /// <summary>One `d` attribute: a subpath per continuous run, broken where this lane has no samples for a while.</summary>
-  private static string Line(IReadOnlyList<RaidReportPoint> points, double from, double to, long maxValue,
+  private static string Line(IReadOnlyList<RaidReportPoint> points, double from, double to, long peak,
     double plotWidth, double plotHeight, bool detectSilence)
   {
     var builder = new StringBuilder(points.Count * 16);
@@ -786,7 +834,7 @@ internal static class RaidReportHtmlWriter
       previousTime = point.Time;
 
       var x = PlotLeft + plotWidth * ((point.Time - from) / (to - from));
-      var y = PlotTop + plotHeight - plotHeight * Math.Clamp(point.PerSecond / (double)maxValue, 0d, 1d);
+      var y = -plotHeight * Math.Clamp(point.PerSecond / (double)peak, 0d, 1d);
 
       builder.Append(runLength++ == 0 ? 'M' : 'L');
       builder.Append(Invariant(x));
@@ -2064,13 +2112,35 @@ internal static class RaidReportHtmlWriter
         });
       });
 
-      each(document.querySelectorAll('.series-toggle'), function (toggle) {
-        var figure = toggle.closest('figure');
-        var path = figure.querySelector('path.series[data-series="' + toggle.dataset.series + '"]');
-        if (!path) return;
-        toggle.disabled = false;
-        toggle.addEventListener('change', function () {
-          path.setAttribute('visibility', toggle.checked ? 'visible' : 'hidden');
+      each(document.querySelectorAll('figure.chart'), function (figure) {
+        var lines = [];
+        each(figure.querySelectorAll('.series-toggle'), function (toggle) {
+          var path = figure.querySelector('path.series[data-series="' + toggle.dataset.series + '"]');
+          if (!path) return;
+          lines.push({ toggle: toggle, path: path, peak: BigInt(path.dataset.peak) });
+          toggle.disabled = false;
+        });
+        if (!lines.length) return;
+
+        var axis = figure.querySelector('.rate-axis');
+        var ticks = axis.querySelectorAll('text');
+        var empty = figure.querySelector('.chart-empty');
+        figure.addEventListener('change', function () {
+          var highest = null;
+          lines.forEach(function (line) {
+            line.path.setAttribute('visibility', line.toggle.checked ? 'visible' : 'hidden');
+            if (line.toggle.checked && (!highest || line.peak > highest.peak)) highest = line;
+          });
+          axis.setAttribute('visibility', highest ? 'visible' : 'hidden');
+          empty.setAttribute('visibility', highest ? 'hidden' : 'visible');
+          if (!highest) return;
+
+          each(ticks, function (label, tick) { label.textContent = highest.path.getAttribute('data-tick-' + tick); });
+          lines.forEach(function (line) {
+            if (!line.toggle.checked) return;
+            var scale = Number(line.peak) / Number(highest.peak);
+            line.path.setAttribute('transform', 'scale(1 ' + scale + ')');
+          });
         });
       });
 

@@ -20113,11 +20113,12 @@ two-persona actor; `RaidReportHtmlWriterTest` pins the inline display and numeri
 
 **One clock, exact credit.** Take each lane's first 15 in opening rank order, and use the builders' accepted records
 with `ChartSeriesBuilder` and `ChartRollingSeries` on a shared log-time axis. The ranked chart lists every available line on the
-left (below the plot on phones), with only the first three boxes checked. The SVG and checkbox defaults agree without script;
-checking a name only changes its own line's visibility and never rescales the axis or changes the raid chart. The palette restarts
-for each chart so no two lines share a colour. The damage walk must ask the private damage
-builder for the exact credited row: a later pet owner may not override a timed record. A series total that disagrees with
-its row aborts the report. Alongside it the lane draws one **aggregate line over every name**, which means a second walk over
+left (below the plot on phones), with only the first three boxes checked. The Y-axis fits the checked lines only, even without
+script. Each path uses its own peak and a shared baseline, so toggling rescales just the visible paths and uses the highest
+checked peak's preformatted tick labels. It does not rebuild points or change the raid chart. The palette restarts for each
+chart so no two lines share a colour. The damage walk must ask the private damage builder for the exact credited row: a later
+pet owner may not override a timed record. A series total that disagrees with its row aborts the report. Alongside it the lane
+draws one **aggregate line over every name**, which means a second walk over
 the same groups (a `RecordGroupCollection` carries its own cursor) and its own agreement check: that line must equal the lane's
 headline, and it has no person to link. Display reduction keeps at most 600 samples per series: bucket edges and extrema
 carry their original run, so dropping a run's first point never joins it to another pull or invents a gap within a continuous
