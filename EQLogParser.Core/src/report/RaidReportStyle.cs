@@ -177,7 +177,6 @@ internal static class RaidReportStyle
     .group-action:hover { background: var(--selected); }
     .group-action { display: inline-block; line-height: 1; }
     .to-band::after { content: "\2197"; margin-inline-start: .22rem; }
-    table.matrix th .group-action { font-size: .78em; padding: .04rem .24rem; margin-inline-start: .3rem; }
     tr.detail > td { background: var(--alt-row); box-shadow: inset 3px 0 var(--accent); padding: .1rem .75rem .55rem; }
     body.js tr.detail:not(.open) { display: none; }
     body.js tr.detail > td > details > summary { display: none; }

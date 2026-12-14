@@ -20035,19 +20035,19 @@ while ranks and row counts ignore its children. The Players pane hosts groups le
 preserve their group order. Charts are closed by default and open from the table toolbar; labelled legend toggles
 say whether a series is shown. The ordinary summary tables use page scrolling and sticky headers. Back to a URL with no fragment
 returns to DPS Summary. A rail link selects its pane without opening a disclosure, and does not reset its sort or filters. A breakdown link opens its exact band even if the fragment did not change, whether the reader
-clicks its word or arrow. If the target is filtered out, only the destination pane's filters are cleared. In a spell matrix, the
-`Numbers` link never activates its header's sort, and the actor filter reads the actor's name, not the link label. Name/class
+clicks its word or arrow. If the target is filtered out, only the destination pane's filters are cleared. Spell matrix headers
+just sort; the actor filter reads the actor's name. Name/class
 filters walk only the board; matrix searches stay in their matrix. The markup tests do not execute the browser controls.
 Collapsed bands hide by class; `hidden` marks filtered rows and hidden columns. Sorting takes the row body **out of the
 document**, re-orders it and re-attaches once: appended to an attached `tbody` a 12,807-row Fight List cost 2.8 s, detached 6 ms.
 Print shows only unfiltered bands and contributor rows, using each row's own `hidden` state rather than its adjacency to the owner.
 It opens disclosures and restores all columns, then puts the reader's view back without undoing a filter.
 
-**Words carry meaning; marks only decorate.** An action's label is text inside the link (`Breakdown`, `Healers`, `Numbers`), never
+**Words carry meaning; marks only decorate.** An action's label is text inside the link (`Breakdown`, `Healers`), never
 a lone icon whose words hide in `title` and `aria-label` — a reader scanning a column cannot see an attribute, and a bare mark beside
 a number reads as part of the measurement. **An empty answer gets no action**: a control on a zero teaches people to distrust the
 controls. Cross-pane actions name the board they land on in their accessible name and appear only when that exact table is in the
-file, so a mob in a Received column silently offers nothing and a forwarded file carries no dead link. A column definition
+file, so a forwarded file carries no dead link. A column definition
 rides as a native tooltip on a dotted header word: an inline `<details>` in a `<th>` costs a second line box (measured 52 px against
 32 px plain), which drops the sort arrow under the word and lets any number of them open on top of each other. Inline `<symbol>`
 marks echo the app's meteor, heart and shield for breakdowns and calculator for Spell Counts. They use `currentColor` in both

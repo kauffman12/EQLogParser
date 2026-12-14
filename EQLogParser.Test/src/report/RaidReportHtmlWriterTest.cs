@@ -881,30 +881,13 @@ public sealed class RaidReportHtmlWriterTest
         }
     }
 
-    /*
-     * A spell matrix holds counts and nothing behind them, so it must offer a way to the numbers - but only for an actor whose
-     * breakdown is actually in this file. A mob standing in a landings column gets no dead link.
-     */
     [TestMethod]
-    public void Write_ASpellMatrixNamesItsActorsWayToTheirNumbers()
+    public void Write_SpellMatrixActorHeadersOnlySort()
     {
-        var html = Render(Sample());
-        var spells = Pane(html, "spells");
-
-        StringAssert.Contains(spells, ">Numbers<span class=\"to-band\"");
-        StringAssert.Contains(spells, "<span class=\"actor-name\">Bob &quot;The&quot; Smith</span> <a class=\"group-action\"",
-            "the name filter must not read the text of the adjacent Numbers link");
-        /*
-         * A spell class block is the only place these counts live, so it carries an anchor of its own and one route to real numbers -
-         * the block's heading, not just the pane behind it.
-         */
-        var heading = System.Text.RegularExpressions.Regex.Match(spells,
-            "<h3 id=\"spell-head-([^\"]+)\">([^<]+) <a class=\"group-action\"");
-        Assert.IsTrue(heading.Success, "no spell class block offers a route to the numbers behind its counts");
-        StringAssert.Contains(spells, "id=\"spell-" + heading.Groups[1].Value + "\"",
-            "the block's anchor and its heading are keyed apart, so a forwarded link cannot find it");
-        Assert.IsTrue(Regex.Matches(html, "href=\"#[^\"]*\"><span aria-hidden=\"true\">[^<]{1,3}</a>").Count == 0,
-            "an action whose only words live in an attribute is invisible to the eye");
+        var spells = Pane(Render(Sample()), "spells");
+        StringAssert.Contains(spells, "class=\"num actor sort\"><span class=\"actor-name\">Bob &quot;The&quot; Smith</span></th>");
+        Assert.DoesNotContain("class=\"group-action\"", spells, "Spell Counts is not a route to a player's breakdown");
+        StringAssert.Contains(spells, "id=\"spell-" + RaidReportId.SectionKey("Wizard") + "\"");
     }
 
     [TestMethod]

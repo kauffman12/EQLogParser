@@ -886,17 +886,12 @@ internal static class RaidReportHtmlWriter
       writer.Write(Number(group.ReceivedTotal));
       writer.Write(" received</summary>\n");
 
-      /*
-       * The block's own anchor and its one route back to real numbers: a spell matrix counts casts, so whoever wants the damage
-       * behind them leaves Spell Counts from here. The first actor of the class is a stable choice - the columns are in that order.
-       */
       if (group.Players.Count > 0)
       {
         writer.Write("<h3 id=\"spell-head-");
         context.Attribute(RaidReportId.SectionKey(group.ClassName));
         writer.Write("\">");
         context.Text(group.ClassName);
-        context.FirstGroupActionNamed(group.Players[0].Name, "Numbers");
         writer.Write("</h3>\n");
       }
 
@@ -936,15 +931,7 @@ internal static class RaidReportHtmlWriter
     {
       writer.Write("<th scope=\"col\" class=\"num actor sort\"><span class=\"actor-name\">");
       context.Text(column.Name);
-      writer.Write("</span>");
-
-      /*
-       * A matrix holds counts, never the numbers behind them, so each actor gets one explicit way back to their board. The word is
-       * the whole affordance (the heading itself sorts, so it must not double as a link) and the tooltip names the destination. An
-       * actor with no breakdown of their own - a mob in a Received column - silently gets nothing.
-       */
-      context.FirstGroupActionNamed(column.Name, "Numbers");
-      writer.Write("</th>");
+      writer.Write("</span></th>");
     }
 
     writer.Write("</tr></thead>\n<tbody>\n");
@@ -1605,8 +1592,6 @@ internal static class RaidReportHtmlWriter
     private readonly Dictionary<string, List<string>> _anchors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, RaidPlayerReport> _pages = new(StringComparer.Ordinal);
 
-    // Spell matrices name their actors and carry no player id, so a route from a matrix needs this second door.
-    private readonly Dictionary<string, string> _keysByName = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<string>> _deathIdsByPlayer = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Key, RaidReportLane Lane), bool> _boardRows = new();
 
@@ -1634,7 +1619,6 @@ internal static class RaidReportHtmlWriter
       foreach (var page in data.Players)
       {
         _pages[page.Key] = page;
-        _keysByName[page.Name] = page.Key;
 
         /*
          * Every non-empty breakdown this name has, so an action can refuse to link at a table that is not in the file.
@@ -1708,17 +1692,6 @@ internal static class RaidReportHtmlWriter
 
       // The travelling mark rides on CSS, so print drops it with the rest of the decoration and it cannot read as a value.
       Writer.Write("<span class=\"to-band\" aria-hidden=\"true\"></span></a>");
-    }
-
-    /*
-     * A route to whichever breakdown this name has first, for a surface that names an actor but holds none of their numbers - a
-     * spell matrix, whose columns are names. An actor nobody has a page for (a mob in a Received column) gets nothing, silently.
-     */
-    internal void FirstGroupActionNamed(string name, string label)
-    {
-      if (!_keysByName.TryGetValue(name, out var key)) return;
-      if (!_anchors.TryGetValue(key, out var suffixes) || suffixes.Count == 0) return;
-      GroupAction(key, suffixes[0], label);
     }
 
     /// <summary>Fixed markup from this file only. Data NEVER goes through here — it goes through <see cref="Text"/>.</summary>
