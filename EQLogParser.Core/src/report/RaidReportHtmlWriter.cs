@@ -77,10 +77,9 @@ internal static class RaidReportHtmlWriter
     Rail(context, hasDeaths: data.Deaths.Count > 0);
 
     context.Write("<main>\n");
-    Lane(data.Damage, context, data.GroupView is null ? DpsView.None : DpsView.Players);
-    if (data.GroupView is { } groups) Lane(groups, context, DpsView.Groups);
-    Lane(data.Healing, context);
-    Lane(data.Tanking, context);
+    Board(data.Damage, context, data.GroupView);
+    Board(data.Healing, context);
+    Board(data.Tanking, context);
     Spells(data, context);
     Fights(data, context);
     People(data, context);
@@ -207,26 +206,26 @@ internal static class RaidReportHtmlWriter
   private const string DeathPaneId = "deaths";
   private const string GroupPaneId = "groups";
 
-  private enum DpsView { None, Players, Groups }
+  private readonly record struct BoardViews(string Id, string Title, bool HasGroups, bool HasCharts)
+  {
+    internal string ChartsId => Id + "-charts";
+  }
 
-  private static void Lane(RaidSummarySection section, RenderContext context, DpsView dpsView = DpsView.None)
+  private static void Board(RaidSummarySection section, RenderContext context, RaidSummarySection? groups = null)
+  {
+    var title = section.Lane == RaidReportLane.Damage ? DamagePaneTitle : section.Title;
+    var views = new BoardViews(PaneId(section), title, groups is not null, section.Chart is not null || section.RaidChart is not null);
+    Lane(section, views.Id, views, context);
+    if (groups is not null) Lane(groups, GroupPaneId, views, context);
+    if (views.HasCharts) Charts(section, views, context);
+  }
+
+  private static void Lane(RaidSummarySection section, string anchor, BoardViews views, RenderContext context)
   {
     var writer = context.Writer;
-    var groupView = dpsView == DpsView.Groups;
-    var anchor = groupView ? GroupPaneId : PaneId(section);
-    var title = section.Lane == RaidReportLane.Damage && !groupView ? DamagePaneTitle : section.Title;
-    writer.Write("<section class=\"pane\" id=\"");
-    context.Attribute(anchor);
-    writer.Write('"');
-    if (groupView)
-    {
-      writer.Write(" data-rail=\"");
-      context.Attribute(DamagePaneId);
-      writer.Write('"');
-    }
-    writer.Write(">\n<h2 class=\"board-heading\">");
-    context.Text(title);
-    writer.Write("</h2>\n");
+    var groupView = anchor == GroupPaneId;
+    var title = groupView ? section.Title : views.Title;
+    OpenBoardPane(anchor, views.Id, title, context);
 
     if (section.Rows.Count == 0)
     {
@@ -239,9 +238,8 @@ internal static class RaidReportHtmlWriter
     var classes = groupView ? [] : ClassOptions(section.Rows.Select(row => row.ClassName));
     var hasClasses = groupView ? section.Rows.Any(row => row.Contributors.Any(member => member.ClassName is not null)) : classes.Count > 0;
     var columns = LaneColumns(section.Lane, hasClasses);
-    var chartId = section.Chart is not null || section.RaidChart is not null ? anchor + "-charts" : null;
     writer.Write("<div class=\"board-toolbar\">");
-    if (dpsView != DpsView.None) DpsViewSwitch(context, groupView);
+    BoardViewSwitch(views, anchor, context);
     writer.Write("<p id=\"");
     context.Attribute(anchor + "-note");
     writer.Write("\" class=\"total\">Total ");
@@ -254,9 +252,8 @@ internal static class RaidReportHtmlWriter
     writer.Write(" <strong>");
     writer.Write(Number(section.GrandTotal));
     writer.Write("</strong></p>\n");
-    Tools(context, groupView ? "Find group" : "Find player", section.Rows.Count, classes, columns, chartId);
+    Tools(context, groupView ? "Find group" : "Find player", section.Rows.Count, classes, columns);
     writer.Write("</div>\n");
-    if (chartId is not null) Charts(section, chartId, context);
 
     writer.Write("<div class=\"summary-scroll\">\n<table class=\"board sortable summary-board\" aria-label=\"");
     context.Attribute(title);
@@ -276,18 +273,36 @@ internal static class RaidReportHtmlWriter
     writer.Write("</tbody>\n</table>\n</div>\n</section>\n");
   }
 
-  private static void DpsViewSwitch(RenderContext context, bool groupView)
+  private static void OpenBoardPane(string id, string railId, string title, RenderContext context)
   {
-    context.Write("<nav class=\"dps-views\" aria-label=\"DPS Summary view\">");
-    Link(DamagePaneId, "Players", !groupView);
-    Link(GroupPaneId, "Groups", groupView);
+    context.Write("<section class=\"pane\" id=\"");
+    context.Attribute(id);
+    if (id != railId)
+    {
+      context.Write("\" data-rail=\"");
+      context.Attribute(railId);
+    }
+    context.Write("\">\n<h2 class=\"board-heading\">");
+    context.Text(title);
+    context.Write("</h2>\n");
+  }
+
+  private static void BoardViewSwitch(BoardViews views, string active, RenderContext context)
+  {
+    if (!views.HasGroups && !views.HasCharts) return;
+    context.Write("<nav class=\"board-views\" aria-label=\"");
+    context.Attribute(views.Title + " view");
+    context.Write("\">");
+    Link(views.Id, views.Id == DamagePaneId ? "Players" : "Summary");
+    if (views.HasGroups) Link(GroupPaneId, "Groups");
+    if (views.HasCharts) Link(views.ChartsId, "Charts");
     context.Write("</nav>");
 
-    void Link(string id, string label, bool current)
+    void Link(string id, string label)
     {
       context.Write("<a href=\"#");
       context.Attribute(id);
-      context.Write(current ? "\" aria-current=\"true\">" : "\">");
+      context.Write(active == id ? "\" aria-current=\"true\">" : "\">");
       context.Text(label);
       context.Write("</a>");
     }
@@ -590,19 +605,17 @@ internal static class RaidReportHtmlWriter
 
   // ---------------------------------------------------------------- charts
 
-  /*
-   * Two figures per lane, both behind one disclosure so the table stays the first thing on screen: the top-ranked names, and
-   * the lane summed over every name. They share nothing but the axis rules — a raid total next to individuals would flatten
-   * those individuals against the floor, which is why the totals get their own scale and their own figure.
-   */
-  private static void Charts(RaidSummarySection section, string id, RenderContext context)
+  // Keep the raid line on its own scale so it doesn't flatten player lines.
+  private static void Charts(RaidSummarySection section, BoardViews views, RenderContext context)
   {
-    context.Write("<details class=\"charts\" id=\"");
-    context.Attribute(id);
-    context.Write("\">\n<summary>Charts</summary>\n");
+    var id = views.ChartsId;
+    OpenBoardPane(id, views.Id, views.Title + " Charts", context);
+    context.Write("<div class=\"board-toolbar\">");
+    BoardViewSwitch(views, id, context);
+    context.Write("</div>\n");
     if (section.Chart is { } top) Chart(top, context);
     if (section.RaidChart is { } raid) Chart(raid, context);
-    context.Write("</details>\n");
+    context.Write("</section>\n");
   }
 
   // The inline SVG lifts its pen across silence; the legend toggles its own figure's paths.
@@ -634,8 +647,6 @@ internal static class RaidReportHtmlWriter
       context.Text(note);
     }
     writer.Write("</figcaption>\n");
-    ChartLegend(series, chart.Aggregate, context);
-
     writer.Write("<svg viewBox=\"0 0 ");
     writer.Write(Invariant(ChartWidth));
     writer.Write(' ');
@@ -707,7 +718,7 @@ internal static class RaidReportHtmlWriter
       writer.Write("\" fill=\"none\" stroke=\"");
       writer.Write(ChartColour(chart.Aggregate, index));
       writer.Write('"');
-      if (!StartsVisible(chart.Aggregate, index)) writer.Write(" visibility=\"hidden\"");
+      if (!chart.Aggregate && !StartsVisible(index)) writer.Write(" visibility=\"hidden\"");
       writer.Write(" stroke-linecap=\"round\" d=\"");
       context.Attribute(Line(points, from, to, maxValue, plotWidth, plotHeight, ReferenceEquals(points, entry.Points)));
       writer.Write("\">\n<title>");
@@ -715,37 +726,42 @@ internal static class RaidReportHtmlWriter
       writer.Write("</title>\n</path>\n");
     }
 
-    writer.Write("</svg>\n</figure>\n");
+    writer.Write("</svg>\n");
+    ChartLegend(series, chart.Aggregate, context);
+    writer.Write("</figure>\n");
   }
 
   private static void ChartLegend(List<RaidReportSeries> series, bool aggregate, RenderContext context)
   {
     var writer = context.Writer;
-    writer.Write("<ul class=\"legend\">\n");
+    writer.Write(aggregate ? "<ul class=\"legend\">\n" : "<ul class=\"legend\" aria-label=\"Lines to plot\">\n");
     for (var index = 0; index < series.Count; index++)
     {
       var entry = series[index];
-      var visible = StartsVisible(aggregate, index);
-      writer.Write(visible ? "<li><button type=\"button\" class=\"swatch\" data-series=\""
-        : "<li><button type=\"button\" class=\"swatch off\" data-series=\"");
-      context.Attribute(index.ToString(CultureInfo.InvariantCulture));
-      writer.Write(visible ? "\" aria-pressed=\"true\" disabled aria-label=\"" : "\" aria-pressed=\"false\" disabled aria-label=\"");
-      context.Attribute(entry.Name + " chart line");
-      writer.Write("\" title=\"");
+      writer.Write(aggregate ? "<li><div class=\"swatch aggregate\" title=\"" : "<li><label class=\"swatch\" title=\"");
       context.Attribute(entry.Name + ": " + Number(entry.TotalAmount) + " total in this window");
-      writer.Write("\"><span class=\"swatch-colour\" aria-hidden=\"true\" style=\"background:");
+      writer.Write("\">");
+      if (!aggregate)
+      {
+        writer.Write("<input type=\"checkbox\" class=\"series-toggle\" autocomplete=\"off\" disabled=\"disabled\" data-series=\"");
+        context.Attribute(index.ToString(CultureInfo.InvariantCulture));
+        writer.Write("\" aria-label=\"");
+        context.Attribute("Plot " + entry.Name);
+        writer.Write(StartsVisible(index) ? "\" checked=\"checked\">" : "\">");
+      }
+      writer.Write("<span class=\"swatch-colour\" aria-hidden=\"true\" style=\"background:");
       writer.Write(ChartColour(aggregate, index));
       writer.Write("\"></span><span class=\"swatch-name\">");
       NameText(entry.Name, context);
       writer.Write("</span><span class=\"swatch-total\">");
       context.Text(StatsUtil.FormatTotals(entry.TotalAmount));
-      writer.Write("</span></button></li>\n");
+      writer.Write(aggregate ? "</span></div></li>\n" : "</span></label></li>\n");
     }
 
     writer.Write("</ul>\n");
   }
 
-  private static bool StartsVisible(bool aggregate, int index) => aggregate || index < InitiallyVisibleSeries;
+  private static bool StartsVisible(int index) => index < InitiallyVisibleSeries;
 
   private static string ChartColour(bool aggregate, int index) => aggregate ? "var(--chart-raid)"
     : $"var(--chart-{(index + 1).ToString(CultureInfo.InvariantCulture)})";
@@ -1355,7 +1371,7 @@ internal static class RaidReportHtmlWriter
 
   // Without the script these controls can do nothing; the table and native chart disclosure still work.
   private static void Tools(RenderContext context, string prompt, int total, List<string> classes,
-    IReadOnlyList<SummaryColumn>? columns = null, string? chartId = null)
+    IReadOnlyList<SummaryColumn>? columns = null)
   {
     var writer = context.Writer;
     writer.Write("<div class=\"tools\" hidden><span class=\"count\" data-role=\"filter-count\" aria-live=\"polite\">");
@@ -1384,12 +1400,6 @@ internal static class RaidReportHtmlWriter
     {
       writer.Write("<span class=\"sort-note\" role=\"status\" hidden></span>");
       ColumnPicker(columns, context);
-    }
-    if (chartId is not null)
-    {
-      writer.Write("<button type=\"button\" class=\"chart-toggle\" aria-expanded=\"false\" aria-controls=\"");
-      context.Attribute(chartId);
-      writer.Write("\">Charts</button>");
     }
     writer.Write("</div>\n");
   }
@@ -1731,7 +1741,7 @@ internal static class RaidReportHtmlWriter
       var panes = document.querySelectorAll('main > .pane');
       var rail = document.querySelectorAll('.rail a');
       var resetFilters = new Map();
-      var focusDpsSwitch = false;
+      var focusBoardSwitch = false;
 
       var themes = document.querySelectorAll('.theme-toggle');
       each(themes, function (theme) {
@@ -1796,8 +1806,8 @@ internal static class RaidReportHtmlWriter
         var pane = target && target.closest('.pane');
         show(pane || panes[0]);
         // The switch that was clicked is now hidden; keep focus in the visible switch instead.
-        var activeSwitch = focusDpsSwitch && pane && pane.querySelector('.dps-views [aria-current]');
-        focusDpsSwitch = false;
+        var activeSwitch = focusBoardSwitch && pane && pane.querySelector('.board-views [aria-current]');
+        focusBoardSwitch = false;
         if (!pane || target === pane) {
           window.scrollTo(0, 0);
           if (activeSwitch) activeSwitch.focus({ preventScroll: true });
@@ -1831,7 +1841,7 @@ internal static class RaidReportHtmlWriter
         if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         var link = event.target.closest('a[href^="#"]');
         if (!link) return;
-        if (link.closest('.dps-views')) focusDpsSwitch = true;
+        if (link.closest('.board-views')) focusBoardSwitch = true;
         if (link.hash !== location.hash) return;
         event.preventDefault();
         fromHash();
@@ -1854,12 +1864,6 @@ internal static class RaidReportHtmlWriter
           var row = button.closest('tr.row');
           openBand(row, !row.classList.contains('expanded'));
         });
-      });
-
-      each(document.querySelectorAll('.chart-toggle'), function (button) {
-        var charts = document.getElementById(button.getAttribute('aria-controls'));
-        button.addEventListener('click', function () { charts.open = !charts.open; });
-        charts.addEventListener('toggle', function () { button.setAttribute('aria-expanded', String(charts.open)); });
       });
 
       // Sorting moves a row together with its contributors and breakdown.
@@ -2060,16 +2064,13 @@ internal static class RaidReportHtmlWriter
         });
       });
 
-      each(document.querySelectorAll('button.swatch'), function (button) {
-        button.disabled = false;
-        button.addEventListener('click', function () {
-          var figure = button.closest('figure');
-          var path = figure.querySelector('path.series[data-series="' + button.getAttribute('data-series') + '"]');
-          if (!path) return;
-          var hidden = path.getAttribute('visibility') === 'hidden';
-          path.setAttribute('visibility', hidden ? 'visible' : 'hidden');
-          button.classList.toggle('off', !hidden);
-          button.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+      each(document.querySelectorAll('.series-toggle'), function (toggle) {
+        var figure = toggle.closest('figure');
+        var path = figure.querySelector('path.series[data-series="' + toggle.dataset.series + '"]');
+        if (!path) return;
+        toggle.disabled = false;
+        toggle.addEventListener('change', function () {
+          path.setAttribute('visibility', toggle.checked ? 'visible' : 'hidden');
         });
       });
 

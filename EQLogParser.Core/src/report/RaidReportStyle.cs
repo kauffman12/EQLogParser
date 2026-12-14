@@ -13,6 +13,7 @@ internal static class RaidReportStyle
       --included: #216342; --excluded: #9b3734;
       --chart-1: #236ba6; --chart-2: #a65300; --chart-3: #257249; --chart-4: #ad3960; --chart-5: #7045a4;
       --chart-6: #08756e; --chart-7: #896500; --chart-8: #aa4835; --chart-9: #496c93; --chart-10: #5c761e;
+      --chart-11: #b31f71; --chart-12: #3949ab; --chart-13: #00779b; --chart-14: #7b4221; --chart-15: #546466;
       --chart-raid: #455366;
     }
 
@@ -25,6 +26,7 @@ internal static class RaidReportStyle
         --included: #a5dcb7; --excluded: #ffa9a5;
         --chart-1: #65b4f6; --chart-2: #ffb454; --chart-3: #7fd88f; --chart-4: #f47b9c; --chart-5: #b995fa;
         --chart-6: #5fdcd2; --chart-7: #ffd166; --chart-8: #ff8a5c; --chart-9: #9ecbff; --chart-10: #c2e59c;
+        --chart-11: #ff8fda; --chart-12: #9f9bff; --chart-13: #68defd; --chart-14: #d3a07c; --chart-15: #a0b6bf;
         --chart-raid: #c3cbd5;
       }
     }
@@ -88,18 +90,18 @@ internal static class RaidReportStyle
     nav.rail .more ul { position: absolute; top: 100%; right: 0; display: block; }
     .more a:hover { background: var(--selected); }
     main > .pane { padding-top: .65rem; }
-    main > .pane:has(.summary-board) { padding-top: 0; }
+    main > .pane:has(.board-toolbar) { padding-top: 0; }
     body.js .board-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .pane, details.band, details.charts { scroll-margin-top: .4rem; }
+    .pane, details.band { scroll-margin-top: .4rem; }
 
     .board-toolbar, .tools, .matrix-search:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
     .board-toolbar { min-height: 52px; padding: .35rem 0; box-sizing: border-box; font-size: 13px; }
     .board-toolbar > .tools { flex: 1; }
-    .dps-views { display: inline-flex; border: 1px solid var(--control-line); border-radius: 4px; }
-    .dps-views a { padding: .34rem .58rem; text-decoration: none; font-weight: 600; }
-    .dps-views a + a { border-inline-start: 1px solid var(--control-line); }
-    .dps-views a:hover, .dps-views a[aria-current] { background: var(--selected); }
-    .dps-views a[aria-current] { box-shadow: inset 0 -2px var(--accent); }
+    .board-views { display: inline-flex; border: 1px solid var(--control-line); border-radius: 4px; }
+    .board-views a { padding: .34rem .58rem; text-decoration: none; font-weight: 600; }
+    .board-views a + a { border-inline-start: 1px solid var(--control-line); }
+    .board-views a:hover, .board-views a[aria-current] { background: var(--selected); }
+    .board-views a[aria-current] { box-shadow: inset 0 -2px var(--accent); }
     .tools input[type="search"] { margin-inline-start: auto; width: min(100%, 198px); }
     .tools .count, .sort-note { white-space: nowrap; }
     .sort-note { color: var(--muted); }
@@ -108,7 +110,7 @@ internal static class RaidReportStyle
     input, select, .tools button, .columns > summary { font: inherit; max-width: 100%; padding: 6px 9px; color: var(--ink);
       background: var(--surface); border: 1px solid var(--control-line); border-radius: 4px; box-sizing: border-box; }
     .tools button, .columns > summary { color: var(--link); font-weight: 600; cursor: pointer; white-space: nowrap; }
-    .tools button:hover, .columns > summary:hover, .chart-toggle[aria-expanded="true"] { background: var(--selected); }
+    .tools button:hover, .columns > summary:hover { background: var(--selected); }
     .columns { position: relative; margin: 0; }
     .columns > summary, .raid-details > summary { display: block; }
     :is(.columns, .more) > summary::after { content: "\25BE"; margin-inline-start: .3em; }
@@ -206,14 +208,12 @@ internal static class RaidReportStyle
     details.band { margin-top: .75rem; border: 1px solid var(--line); border-radius: .4rem; padding: .35rem .5rem .55rem; }
     details.band > summary { padding: .28rem .4rem; border-radius: .3rem; }
     details.band > summary:hover { background: var(--selected); }
-    details.charts { margin-top: .6rem; border: 0; padding: 0; }
-    body.js details.charts:not([open]), body.js details.charts > summary { display: none; }
-    details.charts[open] { border: 1px solid var(--line); border-radius: .4rem; padding: .5rem .65rem; }
-    details.charts > summary, details.band > summary { color: var(--link); }
+    details.band > summary { color: var(--link); }
     figure.chart { display: grid; grid-template-columns: clamp(10rem, 20vw, 15rem) minmax(0, 1fr);
       align-items: start; gap: .45rem .9rem; margin: .65rem 0 1rem; }
     figure.chart > figcaption { grid-column: 1 / -1; }
-    figure.chart svg { width: 100%; height: auto; display: block; background: var(--surface); outline: 1px solid var(--line); border-radius: .35rem; }
+    figure.chart svg { grid-area: 2 / 2; width: 100%; height: auto; display: block; background: var(--surface);
+      outline: 1px solid var(--line); border-radius: .35rem; }
     /* Both palettes recolour the inline SVG marks through currentColor. */
     .icon-defs { display: none; }
     .icon { width: .85em; height: .85em; fill: currentColor; vertical-align: -.02em; margin-inline-end: .3rem; }
@@ -221,19 +221,16 @@ internal static class RaidReportStyle
     text.axis { font-size: 9px; fill: var(--muted); }
     path.series { stroke-width: 1.4; }
     path.series.aggregate { stroke-width: 2.2; }
-    ul.legend { list-style: none; display: grid; gap: .28rem .65rem; padding: 0; margin: 0; }
-    button.swatch { display: grid; grid-template-columns: 12px minmax(0, 1fr) max-content; align-items: center; gap: .35rem;
-      width: 100%; text-align: left; border: 1px solid var(--line); border-radius: .3rem; color: var(--ink);
-      background: var(--surface); padding: .2rem .4rem; cursor: pointer; font: inherit; overflow-wrap: anywhere; }
+    ul.legend { grid-area: 2 / 1; list-style: none; display: grid; gap: .24rem .65rem; padding: 0; margin: 0; }
+    .swatch { display: grid; grid-template-columns: 1rem 12px minmax(0, 1fr) max-content; align-items: center; gap: .35rem;
+      border: 1px solid var(--line); border-radius: .3rem; background: var(--surface); padding: .2rem .4rem; overflow-wrap: anywhere; }
+    label.swatch { cursor: pointer; }
+    label.swatch:hover { border-color: var(--control-line); }
+    .swatch.aggregate { grid-template-columns: 12px minmax(0, 1fr) max-content; }
+    .swatch input { margin: 0; inline-size: .95rem; block-size: .95rem; accent-color: var(--link); }
+    .swatch:has(:checked) { background: var(--header); }
     .swatch-colour { height: 12px; border-radius: 3px; }
     .swatch-total { color: var(--muted); font-size: .85em; font-variant-numeric: tabular-nums; }
-    button.swatch[aria-pressed="true"] { background: var(--header); }
-    button.swatch.off .swatch-colour { opacity: .5; }
-    button.swatch.off .swatch-name { color: var(--muted); text-decoration: line-through; }
-    body:not(.js) button.swatch { pointer-events: none; }
-    .charts > summary { display: inline-block; border: 1px solid var(--control-line); border-radius: .3rem; padding: .3rem .6rem; }
-    .charts > summary::after { content: " \25BE"; }
-    .charts[open] > summary::after { content: " \25B4"; }
 
     @media screen and (max-width: 900px) {
       nav.rail > ul.support { display: none; }
@@ -275,8 +272,9 @@ internal static class RaidReportStyle
     }
 
     @media screen and (max-width: 640px) {
-      .dps-views ~ .tools { flex-basis: 100%; }
+      .board-views ~ .tools { flex-basis: 100%; }
       figure.chart { grid-template-columns: minmax(0, 1fr); }
+      figure.chart svg, ul.legend { grid-area: auto; }
       ul.legend { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
     }
 
@@ -293,10 +291,11 @@ internal static class RaidReportStyle
       .raid-setting-group { break-inside: avoid; }
       .raid-details::details-content { content-visibility: visible; }
       body.js .board-heading { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
-      .theme-toggle, nav.rail, .dps-views, .tools, .matrix-search, .group-action, .summary-details, .icon, .expander-icon {
+      .board-toolbar:has(> .board-views:only-child) { display: none; }
+      .theme-toggle, nav.rail, .board-views, .tools, .matrix-search, .group-action, .summary-details, .icon, .expander-icon {
         display: none !important;
       }
-      button.expander, button.swatch { border: 0; padding: 0; color: inherit; }
+      button.expander { border: 0; padding: 0; color: inherit; }
       thead th, table.matrix th[scope="row"] { position: static; }
       .scroll, .summary-scroll, .summary-scroll.wide-table, .death-log tr.detail details { max-height: none; overflow: visible; }
       svg { break-inside: avoid; }

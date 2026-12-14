@@ -20032,12 +20032,12 @@ chevron reveals the desktop builder's `CombinedStats.Children` in the same colum
 other summary names are plain text. **Details** opens the breakdown wherever one exists; a contributor's Details points into
 that same table at its own spell groups. Sorting moves the entire bundle; filtering and column visibility apply to the bundle,
 while ranks and row counts ignore its children. The Players pane hosts groups left over from the boards. Breakdown tables
-preserve their group order. Charts are closed by default and open from the table toolbar; labelled legend toggles
-say whether a series is shown. The ordinary summary tables use page scrolling and sticky headers. Back to a URL with no fragment
-returns to DPS Summary. A rail link selects its pane without opening a disclosure, and does not reset its sort or filters. A breakdown link opens its exact band even if the fragment did not change, whether the reader
-clicks its word or arrow. If the target is filtered out, only the destination pane's filters are cleared. Spell matrix headers
-just sort; the actor filter reads the actor's name. Name/class
-filters walk only the board; matrix searches stay in their matrix. The markup tests do not execute the browser controls.
+preserve their group order. **Charts** is a separate view in each summary's toolbar, not an inserted disclosure. Its fragment
+belongs to the same rail item; switching views keeps the table's filters, sort and breakdowns. Ordinary summary tables use page
+scrolling and sticky headers. A URL with no fragment opens DPS Summary. A breakdown link opens its exact band even if the fragment
+did not change; if filtered out, only the destination pane's filters are cleared. Spell matrix headers just sort; the actor filter
+reads the actor's name. Name/class filters walk only the board; matrix searches stay in their matrix. The markup tests do not
+execute the browser controls.
 Collapsed bands hide by class; `hidden` marks filtered rows and hidden columns. Sorting takes the row body **out of the
 document**, re-orders it and re-attaches once: appended to an attached `tbody` a 12,807-row Fight List cost 2.8 s, detached 6 ms.
 Print shows only unfiltered bands and contributor rows, using each row's own `hidden` state rather than its adjacency to the owner.
@@ -20111,11 +20111,11 @@ cast cell shows completed casts with the interrupt count in parentheses (`3 (1)`
 **Received** has no interrupt suffix. `RaidReportBuilderTest` pins the counts against the desktop builder, an overlap, and a
 two-persona actor; `RaidReportHtmlWriterTest` pins the inline display and numeric sort keys.
 
-**One clock, exact credit.** Take each lane's first ten in opening rank order, and use the builders' accepted records
-with `ChartSeriesBuilder` and `ChartRollingSeries` on a shared log-time axis. The ranked chart offers every plotted name in its
-legend, but only the first three lines start visible. SVG visibility and the buttons' pressed state agree before script runs;
-toggles don't recalculate the axis or affect the raid chart. The palette restarts for each chart so no two of its lines share
-one colour or legend marker. The damage walk must ask the private damage
+**One clock, exact credit.** Take each lane's first 15 in opening rank order, and use the builders' accepted records
+with `ChartSeriesBuilder` and `ChartRollingSeries` on a shared log-time axis. The ranked chart lists every available line on the
+left (below the plot on phones), with only the first three boxes checked. The SVG and checkbox defaults agree without script;
+checking a name only changes its own line's visibility and never rescales the axis or changes the raid chart. The palette restarts
+for each chart so no two lines share a colour. The damage walk must ask the private damage
 builder for the exact credited row: a later pet owner may not override a timed record. A series total that disagrees with
 its row aborts the report. Alongside it the lane draws one **aggregate line over every name**, which means a second walk over
 the same groups (a `RecordGroupCollection` carries its own cursor) and its own agreement check: that line must equal the lane's

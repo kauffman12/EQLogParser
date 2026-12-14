@@ -9,10 +9,10 @@ internal sealed record RaidReportRequest(RaidReportScope Scope, string Title = "
 
 internal static class RaidReportBuilder
 {
-  // The ranked chart offers ten choices, matching the stylesheet's ten distinct line colours.
-  internal const int ChartSeriesLimit = 10;
+  // Keep the ranked limit in step with the stylesheet's line colours.
+  internal const int ChartSeriesLimit = 15;
 
-  /// <summary>The one chart line that is not a name: this lane's total, so pull timing is visible without adding ten lines by eye.</summary>
+  /// <summary>The lane's total on its own scale, so pull timing is visible without adding lines by eye.</summary>
   private static string AggregateWord(RaidReportLane lane) => lane switch
   {
     RaidReportLane.Healing => "Raid healing done",
@@ -130,13 +130,13 @@ internal static class RaidReportBuilder
     Func<RecordGroupCollection> tankingWalk = () => new TankGroupCollection(tanking.Groups, scope.Options.TankDamageType);
 
     damageSection = WithCharts(damageSection,
-      Chart("Top 10 by damage dealt", "Damage dealt per second", damageSection, damageWalk(), chartWindows, request.Stop),
+      Chart($"Top {ChartSeriesLimit} by damage dealt", "Damage dealt per second", damageSection, damageWalk(), chartWindows, request.Stop),
       Chart(AggregateWord(RaidReportLane.Damage), "Damage dealt per second by every name", damageSection, damageWalk(), chartWindows, request.Stop, aggregate: true));
     healingSection = WithCharts(healingSection,
-      Chart("Top 10 by healing done", "Effective healing per second", healingSection, healingWalk(), chartWindows, request.Stop),
+      Chart($"Top {ChartSeriesLimit} by healing done", "Effective healing per second", healingSection, healingWalk(), chartWindows, request.Stop),
       Chart(AggregateWord(RaidReportLane.Healing), "Effective healing per second by every name", healingSection, healingWalk(), chartWindows, request.Stop, aggregate: true));
     tankingSection = WithCharts(tankingSection,
-      Chart("Top 10 by damage taken", "Damage taken per second", tankingSection, tankingWalk(), chartWindows, request.Stop),
+      Chart($"Top {ChartSeriesLimit} by damage taken", "Damage taken per second", tankingSection, tankingWalk(), chartWindows, request.Stop),
       Chart(AggregateWord(RaidReportLane.Tanking), "Damage taken per second by every name", tankingSection, tankingWalk(), chartWindows, request.Stop, aggregate: true));
 
     var spellResult = SpellGroups(request);

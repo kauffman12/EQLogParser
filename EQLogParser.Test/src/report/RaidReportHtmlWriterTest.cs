@@ -79,7 +79,7 @@ public sealed class RaidReportHtmlWriterTest
             ],
             Chart = new RaidReportChart
             {
-                Title = "Top 10 by damage dealt",
+                Title = "Top 15 by damage dealt",
                 UnitWord = "Damage dealt per second",
                 FromTime = 100,
                 ToTime = chartPoints is null ? 360 : chartPoints[^1].Time,
@@ -158,7 +158,7 @@ public sealed class RaidReportHtmlWriterTest
             ],
             Chart = tankChartSeries is null ? null : new RaidReportChart
             {
-                Title = "Top 10 by damage taken", UnitWord = "Damage taken per second", WindowSeconds = 6,
+                Title = "Top 15 by damage taken", UnitWord = "Damage taken per second", WindowSeconds = 6,
                 FromTime = 100, ToTime = 360, Series = tankChartSeries
             }
         },
@@ -371,9 +371,9 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     [TestMethod]
-    public void Write_RankedChartHasTenTogglesWithOnlyTheFirstThreeOn()
+    public void Write_RankedChartsHaveFifteenCheckboxesWithOnlyTheFirstThreeChecked()
     {
-        var lines = Enumerable.Range(1, 10).Select(rank => new RaidReportSeries
+        var lines = Enumerable.Range(1, 15).Select(rank => new RaidReportSeries
         {
             Name = $"Raider {rank}", TotalAmount = 1000 - rank,
             Points = [new RaidReportPoint(100, 500, 83), new RaidReportPoint(106, 480, 80)]
@@ -387,23 +387,24 @@ public sealed class RaidReportHtmlWriterTest
         Assert.AreEqual(2, charts.Count);
         var svg = charts[0];
         var paths = svg.Descendants().Where(node => node.Name.LocalName == "path").ToList();
-        var toggles = Regex.Matches(Pane(html, "damage"),
-            "<button type=\"button\" class=\"swatch(?<off> off)?\" data-series=\"(?<id>\\d+)\" aria-pressed=\"(?<pressed>true|false)\"");
-        Assert.AreEqual(10, paths.Count);
-        Assert.AreEqual(10, toggles.Count);
+        var toggles = Regex.Matches(Pane(html, "damage-charts"), "<input[^>]+class=\"series-toggle\"[^>]+>")
+            .Select(match => XElement.Parse(match.Value[..^1] + "/>")).ToArray();
+        Assert.HasCount(15, paths);
+        Assert.HasCount(15, toggles);
         foreach (var chart in charts)
         {
-            Assert.AreEqual(10, chart.Descendants().Where(node => node.Name.LocalName == "path")
+            Assert.AreEqual(15, chart.Descendants().Where(node => node.Name.LocalName == "path")
                 .Attributes("stroke").Select(attribute => attribute.Value).Distinct().Count(),
                 "the shared name cannot collide with a new name in the second chart");
         }
         for (var i = 0; i < paths.Count; i++)
         {
-            var off = i >= 3;
-            Assert.AreEqual(toggles[i].Groups["id"].Value, paths[i].Attribute("data-series")?.Value);
-            Assert.AreEqual(off, toggles[i].Groups["off"].Success);
-            Assert.AreEqual(off ? "false" : "true", toggles[i].Groups["pressed"].Value);
-            Assert.AreEqual(off, paths[i].Attribute("visibility")?.Value == "hidden");
+            var visible = i < 3;
+            Assert.AreEqual(paths[i].Attribute("data-series")?.Value, toggles[i].Attribute("data-series")?.Value);
+            Assert.AreEqual("checkbox", toggles[i].Attribute("type")?.Value);
+            Assert.AreEqual(visible, toggles[i].Attribute("checked") is not null);
+            Assert.AreEqual(visible, paths[i].Attribute("visibility")?.Value != "hidden");
+            Assert.AreEqual(2, Regex.Matches(html, $"--chart-{i + 1}:").Count, "each colour exists in both palettes");
         }
     }
 
@@ -679,15 +680,15 @@ public sealed class RaidReportHtmlWriterTest
     [TestMethod]
     public void Write_GroupSwitchBelongsToDpsAndKeepsBothAnchors()
     {
-        Assert.DoesNotContain("class=\"dps-views\"", Render(Sample()), "no groups, no switch");
+        Assert.DoesNotContain("href=\"#groups\"", Render(Sample()), "no group assignments, no Groups link");
         var html = Render(Sample(groupView: true));
         Assert.DoesNotContain("href=\"#groups\"", Rail(html));
         StringAssert.Contains(html, "id=\"groups\" data-rail=\"damage\"");
-        foreach (var (pane, active) in new[] { ("damage", "Players"), ("groups", "Groups") })
+        foreach (var (pane, active) in new[] { ("damage", "Players"), ("groups", "Groups"), ("damage-charts", "Charts") })
         {
-            var toolbar = Regex.Match(Pane(html, pane), "<div class=\"board-toolbar\">(<nav class=\"dps-views\".*?</nav>)");
+            var toolbar = Regex.Match(Pane(html, pane), "<div class=\"board-toolbar\">(<nav class=\"board-views\".*?</nav>)");
             var links = XElement.Parse(toolbar.Groups[1].Value).Elements("a").ToArray();
-            CollectionAssert.AreEqual(new[] { "#damage", "#groups" }, links.Attributes("href").Select(attr => attr.Value).ToArray());
+            CollectionAssert.AreEqual(new[] { "#damage", "#groups", "#damage-charts" }, links.Attributes("href").Select(attr => attr.Value).ToArray());
             Assert.AreEqual(active, links.Single(link => link.Attribute("aria-current") is not null).Value);
         }
     }
@@ -811,13 +812,17 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     [TestMethod]
-    public void Write_ChartsHaveExplicitControls()
+    public void Write_ChartsHaveTheirOwnViewInsteadOfExpandingTheTable()
     {
         var html = Render(Sample());
         var damage = Pane(html, "damage");
-        StringAssert.Contains(damage, "aria-controls=\"damage-charts\">Charts</button>");
-        StringAssert.Contains(damage, "<details class=\"charts\" id=\"damage-charts\">");
-        StringAssert.Contains(damage, "class=\"swatch\" data-series=\"0\" aria-pressed=\"true\" disabled");
+        var charts = Pane(html, "damage-charts");
+        StringAssert.Contains(damage, "href=\"#damage-charts\">Charts</a>");
+        Assert.DoesNotContain("<figure class=\"chart\">", damage);
+        StringAssert.Contains(charts, "id=\"damage-charts\" data-rail=\"damage\"");
+        StringAssert.Contains(charts, "href=\"#damage\">Players</a>");
+        StringAssert.Contains(charts, "<figure class=\"chart\">");
+        Assert.DoesNotContain("class=\"board-views\"", Pane(html, "healing"), "a board with no chart has no switch");
 
         /*
          * A column definition is a tooltip on the header cell, not a control inside it: an inline disclosure in a <th> costs the
@@ -1098,7 +1103,8 @@ public sealed class RaidReportHtmlWriterTest
         var start = html.IndexOf("id=\"" + paneId + "\"", StringComparison.Ordinal);
         Assert.IsTrue(start >= 0, $"the report has no #{paneId} pane");
         var end = html.Length;
-        foreach (var other in new[] { "damage", "healing", "tanking", "groups", "spells", "fights", "players", "deaths" })
+        foreach (var other in new[] { "damage", "healing", "tanking", "groups", "damage-charts", "healing-charts", "tanking-charts",
+            "spells", "fights", "players", "deaths" })
         {
             var at = html.IndexOf("id=\"" + other + "\"", start + 1, StringComparison.Ordinal);
             if (at > 0 && at < end) end = at;

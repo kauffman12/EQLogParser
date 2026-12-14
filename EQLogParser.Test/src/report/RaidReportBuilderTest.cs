@@ -629,9 +629,7 @@ public sealed class RaidReportBuilderTest
     }
 
     /*
-     * Eleven tied names cross the chart cutoff: the cutoff must fall on the same name in the table and the line set
-     * (rank ties settle on name, so "the fifth" is determined, not arbitrary). The raid line is the other half of the chart
-     * pair and must sum to what the eleven-row table says, not to the ten names it can show.
+     * Tied names cross the chart cutoff in table rank order, not ingest order. The raid line still sums every row.
      */
     [TestMethod]
     public void Report_TiesAtTheChartCutoffUseTheSameRankInTableAndChart()
@@ -642,27 +640,27 @@ public sealed class RaidReportBuilderTest
         var boss = facts.InternName("Raid Target");
         timeline.SetIdentity("Raid Target", IdentityKind.Npc, RuleStrength.Certain, "test");
         // Reverse name order so the last actor ingested actually ranks first.
-        for (var i = 10; i >= 0; --i)
+        for (var i = 15; i >= 0; --i)
         {
             var name = $"Raider{(char)('a' + i)}";
             timeline.SetIdentity(name, IdentityKind.Player, RuleStrength.Certain, "test");
-            facts.AddFact(new DamageFact(10 - i, start, facts.InternName(name), boss, 100, LabelTypes.Melee, 0, 0,
+            facts.AddFact(new DamageFact(15 - i, start, facts.InternName(name), boss, 100, LabelTypes.Melee, 0, 0,
                 DamageFactTable.NoSubtype));
         }
 
         var index = new FightFactIndex(timeline);
         var fights = FightProjection.Build(facts, timeline, index.OnFact);
         var report = Report(FightSummarySource.Build(fights, index, facts));
-        Assert.AreEqual(11, report.Damage.Rows.Count);
+        Assert.AreEqual(16, report.Damage.Rows.Count);
         Assert.AreEqual("Raidera", report.Damage.Rows[0].Name);
-        Assert.AreEqual("Raiderk", report.Damage.Rows[^1].Name);
+        Assert.AreEqual("Raiderp", report.Damage.Rows[^1].Name);
         Assert.IsNotNull(report.Damage.Chart);
-        Assert.AreEqual(10, report.Damage.Chart.Series.Count);
+        Assert.AreEqual(15, report.Damage.Chart.Series.Count);
         CollectionAssert.AreEqual(report.Damage.Rows.Take(RaidReportBuilder.ChartSeriesLimit).Select(row => row.Name).ToArray(),
             report.Damage.Chart.Series.Select(line => line.Name).ToArray());
 
         var raid = report.Damage.RaidChart ?? throw new AssertFailedException("the lane has damage, so it has a raid line");
-        Assert.IsTrue(raid.Aggregate, "a lane total is drawn as the lane total, not as an eleventh name");
+        Assert.IsTrue(raid.Aggregate, "the raid total is not another ranked name");
         Assert.AreEqual(1, raid.Series.Count, "one line: the selection summed");
         Assert.AreEqual(report.Damage.GrandTotal, raid.Series[0].TotalAmount, "the raid line is every name in the table");
         Assert.IsNull(raid.Series[0].PlayerKey, "a lane total has no person to link to");
