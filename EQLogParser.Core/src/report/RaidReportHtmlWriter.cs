@@ -1141,46 +1141,74 @@ internal static class RaidReportHtmlWriter
   {
     context.Write("<tr class=\"detail\" id=\"");
     context.Attribute(id);
-    context.Write("\"><td colspan=\"3\"><details><summary>Death details</summary><p class=\"death-message\">");
-    context.Text(string.IsNullOrEmpty(death.Message) ? death.Name + " died." : death.Message);
-    context.Write("</p>");
+    context.Write("\"><td colspan=\"3\"><details><summary>Death details</summary>\n");
     if (death.Activity.Count > 0)
     {
-      context.Write("<p class=\"muted\">Last ");
+      context.Write("<p class=\"muted\">");
       context.Write(Number(RaidReportAnnotations.DeathLookback));
-      context.Write(" seconds through the death timestamp. Damage is from selected fights. "
-        + "Order within a second is not known.</p>\n"
-        + "<table class=\"compact death-activity\"><thead><tr><th scope=\"col\">Time</th><th scope=\"col\">Event</th>"
-        + "<th scope=\"col\">Source / Spell</th><th scope=\"col\" class=\"num\">Amount</th>"
-        + "</tr></thead><tbody>\n");
-      foreach (var entry in death.Activity)
-      {
-        context.Stop.ThrowIfCancellationRequested();
-        context.Write("<tr><td class=\"death-time\">");
-        context.Text(DateUtil.FromDotNetSeconds(entry.Time).ToString("HH:mm:ss", CultureInfo.InvariantCulture));
-        context.Write("</td><td>");
-        context.Text(entry.Type.ToString());
-        context.Write("</td><td class=\"death-source\">");
-        if (!string.IsNullOrEmpty(entry.Source))
-        {
-          context.Write("<strong>");
-          context.Text(entry.Source);
-          context.Write("</strong> ");
-        }
-        if (!string.IsNullOrEmpty(entry.Detail))
-        {
-          context.Write("<span>");
-          context.Text(entry.Detail);
-          context.Write("</span>");
-        }
-        context.Write("</td><td class=\"num\">");
-        if (entry.Amount is { } amount) context.Write(Number(amount));
-        context.Write("</td></tr>\n");
-      }
-      context.Write("</tbody></table>\n");
+      context.Write("-second lookback. Damage is from selected fights. "
+        + "Events in the death second may have happened before or after the death.</p>\n");
     }
-    else context.Write("<p class=\"muted\">No preceding damage, healing or received spells to show.</p>\n");
-    context.Write("</details></td></tr>\n");
+
+    context.Write("<table class=\"compact death-activity\"><thead><tr><th scope=\"col\">Time</th>"
+      + "<th scope=\"col\">Received Damage</th><th scope=\"col\">Received Healing</th>"
+      + "<th scope=\"col\">Received Spells</th></tr></thead><tbody>\n");
+    var activity = death.Activity;
+    for (var first = 0; first < activity.Count;)
+    {
+      var time = activity[first].Time;
+      var end = first + 1;
+      while (end < activity.Count && activity[end].Time == time) end++;
+
+      context.Write("<tr>");
+      DeathTimeCell(time, context);
+      DeathActivityCell(activity, first, end, RaidDeathEventType.Damage, context);
+      DeathActivityCell(activity, first, end, RaidDeathEventType.Healing, context);
+      DeathActivityCell(activity, first, end, RaidDeathEventType.Spell, context);
+      context.Write("</tr>\n");
+      first = end;
+    }
+
+    context.Write("<tr class=\"death-result\">");
+    DeathTimeCell(death.Time, context);
+    context.Write("<td colspan=\"3\" class=\"death-message\">");
+    context.Text(string.IsNullOrEmpty(death.Message) ? death.Name + " died." : death.Message);
+    context.Write("</td></tr>\n</tbody></table>\n</details></td></tr>\n");
+  }
+
+  private static void DeathTimeCell(double time, RenderContext context)
+  {
+    context.Write("<td class=\"death-time\">");
+    context.Text(DateUtil.FromDotNetSeconds(time).ToString("HH:mm:ss", CultureInfo.InvariantCulture));
+    context.Write("</td>");
+  }
+
+  private static void DeathActivityCell(IReadOnlyList<RaidDeathActivity> activity, int start, int end,
+    RaidDeathEventType type, RenderContext context)
+  {
+    context.Write("<td>");
+    for (var i = start; i < end; i++)
+    {
+      var entry = activity[i];
+      if (entry.Type != type) continue;
+      context.Stop.ThrowIfCancellationRequested();
+      context.Write("<div class=\"death-entry\">");
+      if (!string.IsNullOrEmpty(entry.Source))
+      {
+        context.Write("<strong>");
+        context.Text(entry.Source);
+        context.Write("</strong> ");
+      }
+      if (entry.Amount is { } amount) context.Write(Number(amount));
+      if (!string.IsNullOrEmpty(entry.Detail))
+      {
+        if (entry.Amount is not null) context.Write(" <span class=\"muted\">(");
+        context.Text(entry.Detail);
+        if (entry.Amount is not null) context.Write(")</span>");
+      }
+      context.Write("</div>");
+    }
+    context.Write("</td>");
   }
 
   // ---------------------------------------------------------------- shared table furniture

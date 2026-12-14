@@ -695,6 +695,7 @@ public sealed class RaidReportBuilderTest
         var landing = new SpellData { NameAbbrv = "Test Ward" };
         store.Add(new ReceivedSpell { Receiver = "Akira", SpellData = landing }, time - 1);
         store.Add(new ReceivedSpell { Receiver = "Akira", SpellData = landing, IsWearOff = true }, time - 1);
+        store.Add(new ReceivedSpell { Receiver = "Akira", SpellData = new SpellData { NameAbbrv = "Too late" } }, time + 1);
 
         // The capture can hold heals before the selected fights; the death window can see them, the healing board cannot.
         var healNames = new DamageFactTable();
@@ -703,7 +704,8 @@ public sealed class RaidReportBuilderTest
         var target = healNames.InternName("Akira");
         heals.AddHeal(new HealFact(1, (long)(time - 21), healer, target, 50, 0, LabelTypes.Heal, 0, 0, HealFact.NoSpell));
         heals.AddHeal(new HealFact(2, (long)(time - 20), healer, target, 321, 0, LabelTypes.Heal, 0, 0, HealFact.NoSpell));
-        heals.AddHeal(new HealFact(3, (long)(time + 1), healer, target, 70, 0, LabelTypes.Heal, 0, 0, HealFact.NoSpell));
+        heals.AddHeal(new HealFact(3, (long)time, healer, target, 70, 0, LabelTypes.Heal, 0, 0, HealFact.NoSpell));
+        heals.AddHeal(new HealFact(4, (long)(time + 1), healer, target, 80, 0, LabelTypes.Heal, 0, 0, HealFact.NoSpell));
         var timeline = new EntityTimeline();
         timeline.SetIdentity("Akira", IdentityKind.Player, RuleStrength.Certain, "test");
         timeline.SetIdentity("A training dummy", IdentityKind.Npc, RuleStrength.Certain, "test");
@@ -720,11 +722,12 @@ public sealed class RaidReportBuilderTest
         CollectionAssert.AreEqual(new[] { "Akira was slain.", "An equal-second death is a separate event." },
             report.Deaths.Select(entry => entry.Message).ToArray());
         var activity = report.Deaths[0].Activity;
-        CollectionAssert.AreEqual(new[] { RaidDeathEventType.Healing, RaidDeathEventType.Damage, RaidDeathEventType.Spell },
+        CollectionAssert.AreEqual(new[] { RaidDeathEventType.Healing, RaidDeathEventType.Damage, RaidDeathEventType.Spell, RaidDeathEventType.Healing },
             activity.Select(entry => entry.Type).ToArray());
         Assert.AreEqual(321L, activity[0].Amount, "the exact start of the lead-in is included");
         Assert.AreEqual(900L, activity[1].Amount, "incoming damage from the selected fight");
         Assert.AreEqual("Test Ward", activity[2].Detail, "freeze the spell before any live change");
+        Assert.AreEqual(70L, activity[3].Amount, "include the death second, but not any later second");
     }
 
     [TestMethod]

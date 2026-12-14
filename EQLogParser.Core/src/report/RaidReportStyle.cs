@@ -183,8 +183,13 @@ internal static class RaidReportStyle
     td.specials { overflow-wrap: anywhere; }
     .specials .group-action { white-space: nowrap; }
     .death-time { white-space: nowrap; }
+    .death-activity { table-layout: fixed; }
+    .death-activity thead th { white-space: normal; }
+    .death-activity thead th:first-child { width: 5rem; }
+    .death-activity td { overflow-wrap: anywhere; }
+    .death-result { background: var(--selected); }
     .death-message { font-weight: 650; }
-    .death-source strong + span::before { content: "\00B7"; margin-inline: .25em; color: var(--muted); }
+    .death-entry + .death-entry { margin-top: .25rem; }
     .death-log tr.detail details { overflow-x: auto; }
 
     ul.toc { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; padding: 0; margin: .6rem 0; }
@@ -264,9 +269,7 @@ internal static class RaidReportStyle
       .death-log .board { table-layout: fixed; }
       .death-log .board > tbody > tr.row > td { white-space: normal; overflow-wrap: anywhere; }
       .death-activity :is(th,td) { padding-inline: .3rem; overflow-wrap: anywhere; font-size: 13px; }
-      .death-activity td:nth-child(2) { white-space: nowrap; }
-      .death-source strong + span { display: block; }
-      .death-source strong + span::before { content: none; }
+      .death-activity thead th:first-child { width: 4rem; }
     }
 
     @media screen and (max-width: 640px) {

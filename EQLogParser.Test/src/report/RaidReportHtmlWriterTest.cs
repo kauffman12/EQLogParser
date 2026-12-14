@@ -38,7 +38,7 @@ public sealed class RaidReportHtmlWriterTest
     private static RaidReportData Sample(IReadOnlyList<RaidReportPoint>? chartPoints = null,
         IReadOnlyList<RaidSpellClassGroup>? spellClasses = null, RaidReportOptions? options = null, bool folded = false,
         IReadOnlyList<RaidReportSeries>? chartSeries = null, IReadOnlyList<RaidReportSeries>? tankChartSeries = null,
-        bool groupView = false) => new()
+        bool groupView = false, IReadOnlyList<RaidReportDeath>? deaths = null) => new()
     {
         Title = HostileTitle,
         FightCount = 2,
@@ -162,7 +162,7 @@ public sealed class RaidReportHtmlWriterTest
                 FromTime = 100, ToTime = 360, Series = tankChartSeries
             }
         },
-        Deaths =
+        Deaths = deaths ??
         [
             new RaidReportDeath(100, HostileName, QuotedName, $"{HostileName} has been slain!",
                 [new RaidDeathActivity(99, RaidDeathEventType.Damage, QuotedName, AmpersandSpell, 98765)])
@@ -677,6 +677,40 @@ public sealed class RaidReportHtmlWriterTest
         StringAssert.Contains(log, "<tr class=\"detail\" id=\"death-1\">");
         StringAssert.Contains(log, "&lt;img src=x onerror=alert(1)&gt; has been slain!");
         StringAssert.Contains(log, "Hurricane of &#x27;Blades&#x27; &amp; Sleet");
+    }
+
+    [TestMethod]
+    public void Write_DeathActivityKeepsSameSecondEventsTogetherAndEndsWithTheDeath()
+    {
+        var deaths = new RaidReportDeath[]
+        {
+            new(100, HostileName, QuotedName, $"{HostileName} was slain.",
+            [
+                new(99, RaidDeathEventType.Damage, QuotedName, "Slashes", 99),
+                new(100, RaidDeathEventType.Healing, "First healer", null, 180),
+                new(100, RaidDeathEventType.Healing, "Second healer", null, 220),
+                new(100, RaidDeathEventType.Spell, null, AmpersandSpell, null),
+                new(100, RaidDeathEventType.Spell, null, "Second spell", null)
+            ]),
+            new(101, QuotedName, null, null, [])
+        };
+        var pane = Pane(Render(Sample(deaths: deaths)), "deaths");
+        var details = Regex.Matches(pane, "<table class=\"compact death-activity\">.*?</table>", RegexOptions.Singleline)
+            .Select(match => XElement.Parse(match.Value)).ToArray();
+        Assert.HasCount(2, details);
+        var rows = details[0].Descendants("tbody").Elements("tr").ToArray();
+        Assert.HasCount(3, rows, "one row per activity second, then a standalone death line");
+        var sameSecond = rows[1].Elements("td").ToArray();
+        Assert.AreEqual("00:01:40", sameSecond[0].Value);
+        CollectionAssert.AreEqual(new[] { "First healer 180", "Second healer 220" },
+            sameSecond[2].Elements("div").Select(item => item.Value).ToArray());
+        CollectionAssert.AreEqual(new[] { AmpersandSpell, "Second spell" },
+            sameSecond[3].Elements("div").Select(item => item.Value).ToArray());
+        Assert.AreEqual("death-result", rows[^1].Attribute("class")?.Value);
+        CollectionAssert.AreEqual(new[] { "00:01:40", $"{HostileName} was slain." },
+            rows[^1].Elements("td").Select(cell => cell.Value).ToArray());
+        Assert.AreEqual($"{QuotedName} died.", details[1].Descendants("tbody").Elements("tr").Single().Elements("td").Last().Value,
+            "even without any activity or source sentence, the death is shown");
     }
 
     [TestMethod]

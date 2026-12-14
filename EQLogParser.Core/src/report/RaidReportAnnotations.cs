@@ -8,6 +8,7 @@ internal enum RaidDeathEventType { Damage, Healing, Spell }
 
 internal readonly record struct RaidDeathActivity(double Time, RaidDeathEventType Type, string? Source, string? Detail, long? Amount);
 
+/// <summary>A captured death and its timestamp-ordered activity.</summary>
 internal sealed record RaidReportDeath(double Time, string Name, string? Killer, string? Message,
   IReadOnlyList<RaidDeathActivity> Activity);
 
