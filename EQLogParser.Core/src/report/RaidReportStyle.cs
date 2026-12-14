@@ -181,7 +181,6 @@ internal static class RaidReportStyle
     .depth1 { padding-left: 1rem; } .depth2 { padding-left: 2rem; } .depth3 { padding-left: 3rem; }
     table.matrix th[scope="row"] { position: sticky; left: 0; background: var(--surface); white-space: nowrap; }
     td.specials { overflow-wrap: anywhere; }
-    .specials .group-action { white-space: nowrap; }
     .death-time { white-space: nowrap; }
     .death-activity { table-layout: fixed; }
     .death-activity thead th { white-space: normal; }

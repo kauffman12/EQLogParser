@@ -417,8 +417,7 @@ internal static class RaidReportHtmlWriter
           break;
         case SummaryField.Specials:
           writer.Write("<td class=\"specials\">");
-          context.Text(row.Specials ?? string.Empty);
-          context.DeathLink(row.PlayerKey);
+          context.WriteSpecials(row);
           writer.Write("</td>");
           break;
         default:
@@ -1581,7 +1580,7 @@ internal static class RaidReportHtmlWriter
 
     // Spell matrices name their actors and carry no player id, so a route from a matrix needs this second door.
     private readonly Dictionary<string, string> _keysByName = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, string> _firstDeath = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _deathIdsByPlayer = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Key, RaidReportLane Lane), bool> _boardRows = new();
 
     internal RenderContext(TextWriter writer, RaidReportData data, CancellationToken stop)
@@ -1589,7 +1588,12 @@ internal static class RaidReportHtmlWriter
       Writer = writer;
       Stop = stop;
 
-      for (var i = 0; i < data.Deaths.Count; i++) _firstDeath.TryAdd(RaidReportId.PlayerKey(data.Deaths[i].Name), DeathId(i));
+      for (var i = 0; i < data.Deaths.Count; i++)
+      {
+        var key = RaidReportId.PlayerKey(data.Deaths[i].Name);
+        if (!_deathIdsByPlayer.TryGetValue(key, out var ids)) _deathIdsByPlayer[key] = ids = [];
+        ids.Add(DeathId(i));
+      }
 
       foreach (var lane in new[] { RaidReportLane.Damage, RaidReportLane.Healing, RaidReportLane.Tanking })
       {
@@ -1631,12 +1635,29 @@ internal static class RaidReportHtmlWriter
     internal string? DamageBandOf(string? key) => key is not null && HasBoardRow(key, RaidReportLane.Damage)
       && _anchors.TryGetValue(key, out var anchors) && anchors.Contains("-damage") ? BandId(key, RaidReportLane.Damage) : null;
 
-    internal void DeathLink(string? key)
+    internal void WriteSpecials(RaidReportRow row)
     {
-      if (key is null || !_firstDeath.TryGetValue(key, out var id)) return;
-      Write(" <a class=\"group-action\" href=\"#");
-      Attribute(id);
-      Write("\">Death Log</a>");
+      if (row.Specials is not { Length: > 0 } codes) return;
+      if (row.PlayerKey is null || !_deathIdsByPlayer.TryGetValue(row.PlayerKey, out var ids))
+      {
+        Text(codes);
+        return;
+      }
+
+      var start = 0;
+      for (var i = 0; i < ids.Count; i++)
+      {
+        var next = codes.IndexOf('X', start);
+        if (next < 0) break;
+        Text(codes[start..next]);
+        Write("<a href=\"#");
+        Attribute(ids[i]);
+        Write("\" title=\"Open Death Log\" aria-label=\"");
+        Attribute($"X: Death {i + 1} for {row.Name}");
+        Write("\">X</a>");
+        start = next + 1;
+      }
+      Text(codes[start..]);
     }
 
     /*

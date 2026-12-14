@@ -20087,12 +20087,12 @@ settings read at write time. Tanking lists both Melee and Non-Melee as included 
 specials from 15 seconds before through the end; deaths from the start through 15 seconds after. Overlapping windows keep
 an occurrence once, not one per span; separate same-second records survive. Specials follow the original player name, not
 its displayed `+Pets` label. The Death Log is offered only when a Player or Mercenary has a captured death, even with no
-summary row. Its link opens the exact first death for the named player. Context uses a 20-second lookback through the death
-second: incoming damage from selected fights, plus captured heals and received spells on that player. Show one row per second
-with the desktop's three activity columns, retaining every event even when multiple heals or spells share a second. The final
-row is the slain sentence, never the untyped prior log line. Events from the death second may have happened on either side of
-it; no same-second order or ambiguous spell rank is inferred. `RaidReportBuilderTest` pins window edges and snapshot isolation;
-`RaidReportHtmlWriterTest` pins the grouped rows and final death sentence.
+summary row. Each linked **X** in Specials opens the player's corresponding death in capture order; an unmatched X stays text.
+Context uses a 20-second lookback through the death second: incoming damage from selected fights, plus captured heals and
+received spells on that player. Show one row per second with the desktop's three activity columns, keeping every event even
+when multiple heals or spells share a second. The final row is the slain sentence, never the untyped prior log line. Events
+from the death second may have happened on either side of it; no same-second order or ambiguous spell rank is inferred.
+`RaidReportBuilderTest` pins window edges and snapshot isolation; `RaidReportHtmlWriterTest` pins the links and activity layout.
 
 **One recipient index feeds two surfaces.** `HealingStatsBuilder.CollectReceived` supplies the tanking *Healed* column
 and the by-healer/by-spell recipient pages, even for someone who took no damage. Outgoing healing has by-spell and

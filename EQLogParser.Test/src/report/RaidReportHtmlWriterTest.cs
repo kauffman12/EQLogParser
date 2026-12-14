@@ -38,7 +38,7 @@ public sealed class RaidReportHtmlWriterTest
     private static RaidReportData Sample(IReadOnlyList<RaidReportPoint>? chartPoints = null,
         IReadOnlyList<RaidSpellClassGroup>? spellClasses = null, RaidReportOptions? options = null, bool folded = false,
         IReadOnlyList<RaidReportSeries>? chartSeries = null, IReadOnlyList<RaidReportSeries>? tankChartSeries = null,
-        bool groupView = false, IReadOnlyList<RaidReportDeath>? deaths = null) => new()
+        bool groupView = false, IReadOnlyList<RaidReportDeath>? deaths = null, string specials = "DX") => new()
     {
         Title = HostileTitle,
         FightCount = 2,
@@ -67,7 +67,7 @@ public sealed class RaidReportHtmlWriterTest
                     Rank = 1, Name = folded ? HostileName + " +Pets" : HostileName, ClassName = "Wizard", IsPlayer = true,
                     PlayerKey = RaidReportId.PlayerKey(HostileName), Total = 1234567890123L,
                     Seconds = 60, Rate = 20576131502, RaidRate = 3429355250, PercentOfRaid = 100f,
-                    Hits = 42, Max = 98765, BestSec = 43210, Average = 29394473574, CritRate = 23.81f, Specials = "DX",
+                    Hits = 42, Max = 98765, BestSec = 43210, Average = 29394473574, CritRate = 23.81f, Specials = specials,
                     Group = groupView ? 4 : 0,
                     Contributors = folded ?
                     [
@@ -670,13 +670,35 @@ public sealed class RaidReportHtmlWriterTest
     public void Write_SpecialsLinksToTheExactDeathBand()
     {
         var html = Render(Sample());
-        var specials = Regex.Matches(Pane(html, "damage"), "<td class=\"specials\">(.*?)</td>");
-        StringAssert.Contains(specials[0].Groups[1].Value, "DX <a class=\"group-action\" href=\"#death-1\">Death Log</a>");
-        Assert.AreEqual(string.Empty, specials[1].Groups[1].Value, "a row with no deaths offers no link");
+        var cells = Regex.Matches(Pane(html, "damage"), "<td class=\"specials\">.*?</td>")
+            .Select(match => XElement.Parse(match.Value)).ToArray();
+        Assert.AreEqual("DX", cells[0].Value, "the link is the code itself, not an extra control");
+        var link = cells[0].Elements("a").Single();
+        Assert.AreEqual("X", link.Value);
+        Assert.AreEqual("#death-1", link.Attribute("href")?.Value);
+        Assert.AreEqual($"X: Death 1 for {HostileName}", link.Attribute("aria-label")?.Value);
+        Assert.AreEqual(string.Empty, cells[1].Value, "a row with no deaths offers no link");
         var log = Pane(html, "deaths");
         StringAssert.Contains(log, "<tr class=\"detail\" id=\"death-1\">");
         StringAssert.Contains(log, "&lt;img src=x onerror=alert(1)&gt; has been slain!");
         StringAssert.Contains(log, "Hurricane of &#x27;Blades&#x27; &amp; Sleet");
+    }
+
+    [TestMethod]
+    public void Write_EachXLinksToThatPlayersCorrespondingDeathWhenPresent()
+    {
+        var deaths = new RaidReportDeath[]
+        {
+            new(100, HostileName, null, null, []),
+            new(101, QuotedName, null, null, []),
+            new(102, HostileName, null, null, [])
+        };
+        var damage = Pane(Render(Sample(deaths: deaths, specials: "DXGXMX")), "damage");
+        var cell = XElement.Parse(Regex.Match(damage, "<td class=\"specials\">.*?</td>").Value);
+        Assert.AreEqual("DXGXMX", cell.Value);
+        CollectionAssert.AreEqual(new[] { "#death-1", "#death-3" },
+            cell.Elements("a").Attributes("href").Select(href => href.Value).ToArray(),
+            "skip other players' deaths and leave an unmatched X as text");
     }
 
     [TestMethod]
