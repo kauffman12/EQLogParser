@@ -476,6 +476,41 @@ public sealed class RaidReportHtmlWriterTest
     }
 
     [TestMethod]
+    public void Write_SpellCountsShowInterruptionsInThePlayerCastCellOnly()
+    {
+        var group = new RaidSpellClassGroup
+        {
+            ClassName = "Wizard",
+            Players = [new RaidSpellColumn(HostileName, "Wizard")],
+            Casts =
+            [
+                new RaidSpellRow
+                {
+                    Spell = "Completed", Total = 3, Interrupted = 1, ByPlayer = new Dictionary<string, uint> { [HostileName] = 3 },
+                    InterruptedByPlayer = new Dictionary<string, uint> { [HostileName] = 1 }
+                },
+                new RaidSpellRow
+                {
+                    Spell = "Interrupted only", Interrupted = 2, ByPlayer = new Dictionary<string, uint>(),
+                    InterruptedByPlayer = new Dictionary<string, uint> { [HostileName] = 2 }
+                }
+            ],
+            Received = [new RaidSpellRow { Spell = "Completed", Total = 4, ByPlayer = new Dictionary<string, uint> { [HostileName] = 4 } }],
+            CastTotal = 3, ReceivedTotal = 4, InterruptedTotal = 3
+        };
+        var spells = Pane(Render(Sample(spellClasses: [group])), "spells");
+        var matrices = Regex.Matches(spells, "<table class=\"matrix sortable\">.*?</table>", RegexOptions.Singleline)
+            .Select(match => XElement.Parse(match.Value)).ToArray();
+        Assert.HasCount(2, matrices);
+        Assert.HasCount(3, matrices[0].Descendants("thead").Descendants("th"), "only Spell, Total and the player column");
+        var casts = matrices[0].Descendants("tbody").Elements("tr").Select(row => row.Elements("td").ToArray()).ToArray();
+        CollectionAssert.AreEqual(new[] { "3", "3 (1)" }, casts[0].Select(cell => cell.Value).ToArray());
+        CollectionAssert.AreEqual(new[] { "0", "0 (2)" }, casts[1].Select(cell => cell.Value).ToArray());
+        Assert.AreEqual("3", casts[0][1].Attribute("data-sort")?.Value, "sort by completed casts, not interruptions");
+        Assert.AreEqual("4", matrices[1].Descendants("tbody").Descendants("td").Last().Value, "received counts have no suffix");
+    }
+
+    [TestMethod]
     public void Write_EachLargeSpellMatrixKeepsItsOwnSearchControls()
     {
         var many = Enumerable.Range(0, 32).Select(i => new RaidSpellRow

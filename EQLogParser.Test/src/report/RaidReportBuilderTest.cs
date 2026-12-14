@@ -488,19 +488,28 @@ public sealed class RaidReportBuilderTest
         var landingSpell = Spell("Shieldwall");
 
         RecordsStore.Instance.Add(new SpellCast { Caster = "Marek", Spell = castSpell.Name, SpellData = castSpell }, time);
+        RecordsStore.Instance.Add(new SpellCast { Caster = "Marek", Spell = castSpell.Name, SpellData = castSpell, Interrupted = true }, time + 1);
         RecordsStore.Instance.Add(new ReceivedSpell { Receiver = "Ysolde", SpellData = landingSpell }, time + 1);
 
+        var desktop = SpellCountBuilder.GetSpellCounts(["Marek", "Ysolde"], new PlayerStats
+        {
+            AllRanges = input.AllRanges, MinBeginTime = double.NaN, MaxBeginTime = double.NaN
+        });
         var groups = Report(input).SpellClasses;
 
         var castRows = groups.SelectMany(group => group.Casts).ToList();
-        Assert.IsTrue(castRows.Any(row => row.Spell == castSpell.NameAbbrv && row.ByPlayer["Marek"] == 1u), "the cast is in the cast matrix");
+        var castRow = castRows.Single(row => row.Spell == castSpell.NameAbbrv);
+        Assert.AreEqual(desktop.PlayerCastCounts["Marek"][castSpell.Id], castRow.ByPlayer["Marek"]);
+        Assert.AreEqual(desktop.PlayerInterruptedCounts["Marek"][castSpell.NameAbbrv], castRow.InterruptedByPlayer["Marek"]);
         Assert.IsFalse(castRows.Any(row => row.Spell == landingSpell.NameAbbrv), "a landing never appears as a cast");
 
         var receivedRows = groups.SelectMany(group => group.Received).ToList();
-        Assert.IsTrue(receivedRows.Any(row => row.Spell == landingSpell.NameAbbrv && row.ByPlayer["Ysolde"] == 1u), "the landing is in the received matrix");
+        var receivedRow = receivedRows.Single(row => row.Spell == landingSpell.NameAbbrv);
+        Assert.AreEqual(desktop.PlayerReceivedCounts["Ysolde"][landingSpell.Id], receivedRow.ByPlayer["Ysolde"]);
         Assert.IsFalse(receivedRows.Any(row => row.Spell == castSpell.NameAbbrv), "and a cast never appears as a landing");
 
-        Assert.AreEqual(1L, groups.Sum(group => group.CastTotal), "the cast total counts one cast");
+        Assert.AreEqual(1L, groups.Sum(group => group.CastTotal), "a completed cast is not an interruption");
+        Assert.AreEqual(1L, groups.Sum(group => group.InterruptedTotal), "an interruption stays separate from the cast total");
         Assert.AreEqual(1L, groups.Sum(group => group.ReceivedTotal), "and the received total counts one landing, not two events");
     }
 

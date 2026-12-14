@@ -20106,9 +20106,10 @@ windows, and preserves distinct same-second casts. Copy the bounded store slice 
 covers appends and interruption marks. An ingest cast match is already resolved; still-ambiguous landings carry ordered
 candidates and resolve from frozen class at window end, ignoring any live pane's cached fallback. Grouping is a separate
 answer at the event's own second, with columns per (class, actor), including Mercenaries and Unknown Class. Casts,
-interrupts and received spells stay separate, including interrupt-only rows; wear-offs stay out. The report uses the desktop
-label **Received**. `RaidReportBuilderTest` pins
-these rules, including an overlap and a two-persona actor.
+interrupts and received spells stay separate, including interrupt-only rows; wear-offs stay out. As on the desktop, a player's
+cast cell shows completed casts with the interrupt count in parentheses (`3 (1)`); **Total** counts only completions, and
+**Received** has no interrupt suffix. `RaidReportBuilderTest` pins the counts against the desktop builder, an overlap, and a
+two-persona actor; `RaidReportHtmlWriterTest` pins the inline display and numeric sort keys.
 
 **One clock, exact credit.** Take each lane's first ten in opening rank order, and use the builders' accepted records
 with `ChartSeriesBuilder` and `ChartRollingSeries` on a shared log-time axis. The ranked chart offers every plotted name in its

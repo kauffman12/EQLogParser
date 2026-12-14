@@ -856,7 +856,8 @@ internal static class RaidReportHtmlWriter
     writer.Write("\">\n<h2>Spell Counts by Class</h2>\n");
     writer.Write("<details class=\"help-block\"><summary>About spell counts</summary><p>Beneficial spells may qualify in the "
       + "lead-in or tail of an included fight. Blank cells mean no eligible event was observed. Casts and spells received are counted "
-      + "separately; class is determined at the event's time.</p></details>\n");
+      + "separately; class is determined at the event's time. In Casts, interruptions are shown in parentheses beside the completed "
+      + "cast count.</p></details>\n");
 
     if (groups.Count == 0)
     {
@@ -931,7 +932,6 @@ internal static class RaidReportHtmlWriter
 
     writer.Write("<div class=\"scroll\">\n<table class=\"matrix sortable\">\n");
     writer.Write("<thead><tr><th scope=\"col\">Spell</th><th scope=\"col\" class=\"num sort\">Total</th>");
-    if (!received) writer.Write("<th scope=\"col\" class=\"num sort\">Interrupted</th>");
     foreach (var column in group.Players)
     {
       writer.Write("<th scope=\"col\" class=\"num actor sort\"><span class=\"actor-name\">");
@@ -956,7 +956,6 @@ internal static class RaidReportHtmlWriter
       context.Text(row.Spell);
       writer.Write("</th>");
       Cell(context, row.Total, Number(row.Total));
-      if (!received) Cell(context, row.Interrupted, row.Interrupted > 0 ? Number(row.Interrupted) : string.Empty);
 
       foreach (var column in group.Players)
       {
@@ -966,14 +965,14 @@ internal static class RaidReportHtmlWriter
          * operator can order a column without blanks scattering through it.
          */
         var has = row.ByPlayer.TryGetValue(column.Name, out var count);
-        var interrupts = row.InterruptedByPlayer.GetValueOrDefault(column.Name);
+        var interrupts = received ? 0u : row.InterruptedByPlayer.GetValueOrDefault(column.Name);
         if (!has && interrupts == 0)
         {
           writer.Write("<td class=\"num blank\" data-sort=\"0\"></td>");
         }
         else
         {
-          Cell(context, count, interrupts == 0 ? Number(count) : $"{Number(count)} ({Number(interrupts)} interrupted)");
+          Cell(context, count, interrupts == 0 ? Number(count) : $"{Number(count)} ({Number(interrupts)})");
         }
       }
 
