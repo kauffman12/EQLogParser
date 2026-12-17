@@ -329,6 +329,16 @@ namespace EQLogParser
       });
     }
 
+    internal (SpellCountData Counts, double Begin, double End)? PrepareNpcSpellCounts(DerivedSnapshot snapshot, DerivedFight fight)
+    {
+      return _capture.DeriveQuiescent<(SpellCountData, double, double)?>(() =>
+      {
+        if (_disposed || snapshot.SessionId != SessionId || snapshot.Timeline.Identity(fight.Name) != IdentityKind.Npc)
+          return null;
+        return SpellCountBuilder.GetNpcFightCounts(fight);
+      });
+    }
+
     /// <summary>Freezes selection, prefixes and identity before the export worker starts.</summary>
     internal CaptureExport.Options PrepareExport(DerivedSnapshot snapshot, IReadOnlyList<DerivedFight> selected,
       string title, string sourceFile, string localPlayer)

@@ -20003,6 +20003,18 @@ blocks, and returns an empty list when no host exists. No new worker, cache or p
 `FightStatsSelectionTest` exercises both panes' actual Loaded/Hide subscriptions, repeated Loaded events, selected-scope
 clearing and All Fights isolation (Windows-only). It does not exercise nonempty fight materialization or realized grids.
 
+## NPC Spell Counts belongs to the fight under the pointer
+
+**Fight List → NPC Spell Counts** opens the ordinary Spell Counts table for the clicked NPC row (keyboard: current row),
+without changing the selection. Count named casts and received spell messages for that name, without case, from the first
+fight second through its observed death or last activity. Do not borrow the player board's padded windows, count wear-offs,
+or infer a cast from a damage tick. Two same-named NPCs in a window cannot be distinguished by a name-only spell line.
+
+Read the bounded spell-store window on a worker under the capture gate, then publish only if the same capture is open.
+Interruptions match the most recent recorded caster and full spell name, including multi-word NPC names. A received message
+without a resolved spell uses the ordinary no-class fallback without rewriting its record. `SpellCountBuilderTest` pins the
+parser-to-count path and both window edges; the WPF menu route is not exercised by it.
+
 ## The HTML raid report is one file, and its numbers are the boards' own
 
 **File → Export Selected Fights → As HTML Raid Report** writes one offline `.html`. The table is the first thing to read: compact raid

@@ -31,7 +31,6 @@ namespace EQLogParser
           string player = null;
           string spellName = null;
           var isCasting = false;
-          var isInterrupted = false;
           var isYou = false;
 
           // [Sat Mar 14 19:57:48 2020] You activate Venon's Vindication.
@@ -103,72 +102,27 @@ namespace EQLogParser
           }
           else if (split.Length > 4 && split[^1] == "interrupted." && split[^2] == "is" && split[^3] == "spell")
           {
-            isInterrupted = true;
-            spellName = split.JoinRaw(1, split.Length - 4);
-
-            if (split[0] == "Your")
-            {
-              player = ConfigUtil.PlayerName;
-            }
-            else if (split[0].Length > 3 && split[0][^1] == 's' && split[0][^2] == '\'')
-            {
-              player = split.StringAt(0)[..^2];
-            }
+            return MarkInterrupted(split, lineData.BeginTime);
           }
 
           if (!string.IsNullOrEmpty(player) && !string.IsNullOrEmpty(spellName))
           {
             var currentTime = lineData.BeginTime;
+            var specialKey = isCasting ? CheckForSpecial(SpecialCastCodes, spellName, player, currentTime) : null;
+            var spellData = EQDataStore.Instance.GetSpellByName(spellName) ?? EQDataStore.Instance.AddUnknownSpell(spellName);
+            var cast = new SpellCast { Caster = StringCache.GetOrAdd(player), Spell = StringCache.GetOrAdd(spellName), SpellData = spellData };
+            RecordsStore.Instance.Add(cast, currentTime);
+            ParseLane.Current.CharmCasts.Add(cast, currentTime);
+            ParseLane.Current.CastEvidence?.Invoke(player, spellName, currentTime);
 
-            if (!isInterrupted)
+            if (!spellData.IsUnknown && EQDataStore.Instance.GetSpellClass(spellData.Name) is { } theClass)
             {
-              string specialKey = null;
-
-              if (isCasting)
-              {
-                // For some reason Glyphs don't show up for current player so this special case should limit the checks
-                // and allow glyph to work
-                if (CheckForSpecial(SpecialCastCodes, spellName, player, currentTime) is { } found && isYou)
-                {
-                  specialKey = found;
-                }
-              }
-
-              var spellData = EQDataStore.Instance.GetSpellByName(spellName);
-
-              if (spellData is null)
-              {
-                // unknown spell
-                spellData = EQDataStore.Instance.AddUnknownSpell(spellName);
-              }
-
-              var cast = new SpellCast { Caster = StringCache.GetOrAdd(player), Spell = StringCache.GetOrAdd(spellName), SpellData = spellData };
-              RecordsStore.Instance.Add(cast, currentTime);
-              ParseLane.Current.CharmCasts.Add(cast, currentTime);
-
-              // Mirror evidence (D8): fire-only, covers every non-interrupted cast verb form.
-              ParseLane.Current.CastEvidence?.Invoke(player, spellName, currentTime);
-
-              if (!spellData.IsUnknown && EQDataStore.Instance.GetSpellClass(spellData.Name) is { } theClass)
-              {
-                PlayerRegistry.Instance.SetActivePlayerClass(player, theClass, 2, currentTime);
-              }
-
-              if (specialKey is not null && spellData is not null)
-              {
-                AdpsTracker.Instance.UpdateAdps(spellData);
-              }
+              PlayerRegistry.Instance.SetActivePlayerClass(player, theClass, 2, currentTime);
             }
-            else
+
+            if (isYou && specialKey is not null)
             {
-              foreach (var (beginTime, action) in RecordsStore.Instance.GetSpellsDuring(currentTime - 10, currentTime, true))
-              {
-                if (action is SpellCast sc && sc.Spell == spellName && sc.Caster == player)
-                {
-                  RecordsStore.Instance.MarkInterrupted(sc);
-                  break;
-                }
-              }
+              AdpsTracker.Instance.UpdateAdps(spellData);
             }
 
             return true;
@@ -287,6 +241,31 @@ namespace EQLogParser
       }
 
       return false;
+    }
+
+    private static bool MarkInterrupted(LineWords split, double time)
+    {
+      const string possessive = "'s ";
+      var self = split[0] == "Your";
+      var subject = split.JoinRaw(0, split.Length - 3);
+      if (!self && !subject.Contains(possessive, StringComparison.Ordinal)) return false;
+
+      foreach (var (_, action) in RecordsStore.Instance.GetSpellsDuring(time - 10, time, reverse: true))
+      {
+        if (action is not SpellCast { Caster: { Length: > 0 } name } cast) continue;
+        // Match the recorded caster as a whole; an NPC's name can contain spaces or its own possessive.
+        if (self)
+        {
+          if (!string.Equals(name, ConfigUtil.PlayerName, StringComparison.OrdinalIgnoreCase)
+            || !subject.AsSpan("Your ".Length).SequenceEqual(cast.Spell)) continue;
+        }
+        else if (!subject.StartsWith(name, StringComparison.OrdinalIgnoreCase)
+          || !subject.AsSpan(name.Length).StartsWith(possessive, StringComparison.Ordinal)
+          || !subject.AsSpan(name.Length + possessive.Length).SequenceEqual(cast.Spell)) continue;
+        RecordsStore.Instance.MarkInterrupted(cast);
+        break;
+      }
+      return true;
     }
 
     private static string CheckForSpecial(Dictionary<string, string> codes, string spellName, string player, double currentTime)

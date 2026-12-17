@@ -105,6 +105,40 @@ namespace EQLogParser
         "a cast five minutes outside every fight must not reach the count table");
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void NpcFightCountsOnlyItsNamedCastsAndReceivedSpells(bool slain)
+    {
+      const string npc = "A mechanized tidebot";
+      const string cast = "Reckoning";
+      var fight = new DerivedFight
+      {
+        Name = npc, BeginTime = 100, LastTime = slain ? 101 : 103, DeathTime = slain ? 103 : double.NaN
+      };
+      Parse($"{npc} begins casting {cast}.", 99);
+      Parse($"{npc.ToLowerInvariant()} begins casting {cast}.", 100);
+      Parse("Testcaster begins casting Augmentation.", 100);
+      Parse($"{npc} begins casting {cast}.", 101);
+      Parse($"{npc.ToLowerInvariant()}'s {cast} spell is interrupted.", 102);
+      Parse($"{npc}'s body pulses with energy.", 103);
+      Parse("A different tidebot's body pulses with energy.", 103);
+      var augmentation = EQDataStore.Instance.GetSpellByName("Augmentation");
+      RecordsStore.Instance.Add(new ReceivedSpell { Receiver = npc, SpellData = augmentation, IsWearOff = true }, 103);
+      Parse($"{npc} begins casting {cast}.", 104);
+      Parse($"{npc}'s body pulses with energy.", 104);
+
+      var (counts, begin, end) = SpellCountBuilder.GetNpcFightCounts(fight);
+      Assert.AreEqual(100d, begin);
+      Assert.AreEqual(103d, end);
+      CollectionAssert.AreEqual(new[] { npc }, counts.UniquePlayers.Keys.ToArray());
+      Assert.AreEqual(1u, counts.PlayerCastCounts[npc].Values.Single(), "only the cast not marked interrupted counts here");
+      Assert.AreEqual(1u, counts.PlayerInterruptedCounts[npc][cast]);
+      Assert.AreEqual(1u, counts.PlayerReceivedCounts[npc][augmentation.Id], "count the landing, not its cast or wear-off");
+
+      static void Parse(string action, double time) => CastLineParser.Process(new LineData { Action = action, BeginTime = time });
+    }
+
     /* Interrupted casts add zero to the per-player count, and the table's default 'Any Frequency' filter is
      * maxCounts > 0 - so a spell whose casts were all interrupted never shows, which is easy to mistake for 'unknown
      * spells don't appear'. Pinned here because it applies to unknown spells exactly like known ones. */

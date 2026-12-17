@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -73,6 +74,7 @@ namespace EQLogParser
      * Cleared with the rows it belonged to (a snapshot swap replaces every instance).
      */
     private DerivedFightRow _menuRow;
+    private DerivedFightRow _spellCountRow;
 
     /// <summary>
     /// What was selected when the RIGHT button went down, or null. SfDataGrid treats a right-press as selection input and collapses an
@@ -522,6 +524,7 @@ namespace EQLogParser
       // Last night's pointer cannot name this capture's rows: the instance is gone, and a menu opened without a pointer
       // (keyboard) must not inherit a row from the log that just closed.
       _menuRow = null;
+      _spellCountRow = null;
 
       // A new session is a new load: the band may show again, its counters start from nothing, nothing has been read yet - and the jump to this
       // capture's newest row is owed again (RevealNewestRowIfOwed).
@@ -699,6 +702,7 @@ namespace EQLogParser
         // Every instance was just replaced. GroupSectionSelect's chain reads the cursor and the selection instead, both of
         // which RestoreSelection has put back by key; holding a discarded row would only name no section.
         _menuRow = null;
+        _spellCountRow = null;
 
         if (restorable) RestoreSelection(keep);
 
@@ -1167,6 +1171,31 @@ namespace EQLogParser
     private void RefreshClick(object sender, RoutedEventArgs e) => AnnounceSelection(BoardReason.Manual, "refresh button", force: true);
 
     // Greyed out unless the grid has a real fight selected - every item in this menu acts on the selection.
+    private DerivedFight SpellCountTarget() => _session is not null && _spellCountRow is { Fight: { } fight } row
+      && _rows.Contains(row) && _currentSnapshot?.Timeline?.Identity(fight.Name) == IdentityKind.Npc ? fight : null;
+
+    private async void NpcSpellCountsClick(object sender, RoutedEventArgs e)
+    {
+      if (SpellCountTarget() is not { } fight || _session is not { } session || _currentSnapshot is not { } snapshot) return;
+
+      try
+      {
+        var result = await Task.Run(() => session.PrepareNpcSpellCounts(snapshot, fight));
+        if (result is not { } spellCounts || !ReferenceEquals(DeriveEngine.Active, session)) return;
+        var title = $"{fight.Name} — {DateUtil.FormatDotNetDateSeconds(spellCounts.Begin)}";
+        if (spellCounts.Counts.UniquePlayers.Count == 0) title += " — No casts or received spells were recorded";
+        if (SyncFusionUtil.OpenWindow(out var window, typeof(SpellCountTable), "spellCountsWindow", "NPC Spell Counts")
+          && window.Content is SpellCountTable table)
+        {
+          table.Init(spellCounts.Counts, title, Math.Max(1, spellCounts.End - spellCounts.Begin + 1));
+        }
+      }
+      catch (Exception ex)
+      {
+        Log.Error("Problem reading NPC spell counts.", ex);
+      }
+    }
+
     private void GridContextMenuOpening(object sender, System.Windows.Controls.ContextMenuEventArgs e)
     {
       // Nothing is announced while the menu is up; whatever the opening itself selected waits for the close.
@@ -1196,6 +1225,10 @@ namespace EQLogParser
 
       _menuRow = RowUnderPointer(e.OriginalSource);
       if (_menuRow is { IsDivider: false }) fightGrid.CurrentItem = _menuRow;
+      // Keyboard menus use the current row; a pointer over a header or divider must not inherit a different NPC.
+      _spellCountRow = _menuRow ?? (e.CursorLeft < 0 && e.CursorTop < 0 && fightGrid.CurrentItem is DerivedFightRow current
+        ? current : null);
+      npcSpellCountsItem.IsEnabled = SpellCountTarget() is not null;
 
       var selected = GetSelectedFights();
       var hasFight = selected.Count > 0;

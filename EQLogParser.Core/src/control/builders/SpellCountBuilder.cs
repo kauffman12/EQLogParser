@@ -68,6 +68,37 @@ namespace EQLogParser
           }
         });
 
+    /// <summary>Count the clicked NPC's named casts and received spells within that life, without encounter padding.</summary>
+    internal static (SpellCountData Counts, double Begin, double End) GetNpcFightCounts(DerivedFight fight)
+    {
+      var begin = fight.BeginTime;
+      var end = double.IsFinite(fight.DeathTime) ? fight.DeathTime : fight.LastTime;
+      var counts = new SpellCountData();
+      RecordsStore.Instance.VisitSpellSnapshot([new TimeSegment(begin, end)], (_, action) =>
+      {
+        switch (action)
+        {
+          case SpellCast { SpellData: { } spell } cast when IsNpc(cast.Caster):
+            UpdateMaps(spell, fight.Name, counts.PlayerCastCounts, counts.PlayerInterruptedCounts, counts.MaxCastCounts,
+              counts.UniqueSpells, cast.Interrupted);
+            counts.UniquePlayers[fight.Name] = true;
+            break;
+          case ReceivedSpell { IsWearOff: false } received when IsNpc(received.Receiver):
+            // Resolve ambiguous messages as for a recipient with no class, without changing the shared record.
+            var data = received.HasAmbiguity ? EQDataStore.ResolveSpellCandidates(received.Ambiguity, null) : received.SpellData;
+            if (data is not null)
+            {
+              UpdateMaps(data, fight.Name, counts.PlayerReceivedCounts, null, counts.MaxReceivedCounts, counts.UniqueSpells);
+              counts.UniquePlayers[fight.Name] = true;
+            }
+            break;
+        }
+      });
+      return (counts, begin, end);
+
+      bool IsNpc(string name) => string.Equals(fight.Name, name, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>Copy each occurrence once, without taking a live cast or landing out of the store.</summary>
     internal static List<ReportSpellEvent> CaptureReportSpells(TimeRange scope, CancellationToken stop)
     {

@@ -175,6 +175,11 @@
             ("Set as Verified Player") for the same judgement.
           -->
           <MenuItem x:Name="overrideSetItem" Header="Set as"/>
+          <MenuItem x:Name="npcSpellCountsItem" Header="NPC Spell Counts" IsEnabled="False" Click="NpcSpellCountsClick">
+            <MenuItem.Icon>
+              <fa:ImageAwesome Style="{StaticResource EQIconStyle}" Icon="Solid_Calculator" />
+            </MenuItem.Icon>
+          </MenuItem>
           <Separator/>
           <!--
             Legacy's Refresh, back for its original reason: you selected the fights that are still going, you are reading the damage

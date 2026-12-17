@@ -58,19 +58,18 @@ namespace EQLogParser
 
     internal void Init(List<PlayerStats> selectedStats, CombinedStats currentStats)
     {
-      _title = currentStats?.ShortTitle ?? "";
-      if (currentStats != null)
-      {
-        _time = currentStats.RaidStats.TotalSeconds;
-        var raidStats = currentStats.RaidStats;
-        if (raidStats != null)
-        {
-          var selected = selectedStats?.Select(stats => stats.OrigName).Distinct().ToList();
-          _theSpellCounts = SpellCountBuilder.GetSpellCounts(selected, raidStats);
-          _playerList = [.. _theSpellCounts.UniquePlayers.Keys];
-          Display();
-        }
-      }
+      if (currentStats?.RaidStats is not { } raidStats) return;
+      var selected = selectedStats?.Select(stats => stats.OrigName).Distinct().ToList();
+      Init(SpellCountBuilder.GetSpellCounts(selected, raidStats), currentStats.ShortTitle, raidStats.TotalSeconds);
+    }
+
+    internal void Init(SpellCountData counts, string title, double seconds)
+    {
+      _theSpellCounts = counts;
+      _title = title;
+      _time = seconds;
+      _playerList = [.. counts.UniquePlayers.Keys];
+      Display();
     }
 
     private void Display()
