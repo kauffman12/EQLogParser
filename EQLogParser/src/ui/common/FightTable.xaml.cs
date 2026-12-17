@@ -1170,8 +1170,9 @@ namespace EQLogParser
      */
     private void RefreshClick(object sender, RoutedEventArgs e) => AnnounceSelection(BoardReason.Manual, "refresh button", force: true);
 
-    // Greyed out unless the grid has a real fight selected - every item in this menu acts on the selection.
-    private DerivedFight SpellCountTarget() => _session is not null && _spellCountRow is { Fight: { } fight } row
+    // Only a single-fight selection offers this action; the menu still names the NPC under the pointer.
+    private DerivedFight SpellCountTarget() => _session is not null && fightGrid.SelectedItems is { Count: 1 } selected
+      && selected[0] is DerivedFightRow { Fight: not null } && _spellCountRow is { Fight: { } fight } row
       && _rows.Contains(row) && _currentSnapshot?.Timeline?.Identity(fight.Name) == IdentityKind.Npc ? fight : null;
 
     private async void NpcSpellCountsClick(object sender, RoutedEventArgs e)
