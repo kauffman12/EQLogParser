@@ -18,14 +18,13 @@ internal sealed record RaidReportAnnotations(IReadOnlyDictionary<string, string>
   internal const int DeathLookback = 20;
   internal static readonly RaidReportAnnotations Empty = new(new Dictionary<string, string>(), []);
 
-  internal static RaidReportAnnotations Capture(SummaryInput input, HealFactTable? heals,
-    Func<string, double, bool> isPlayer, CancellationToken stop)
+  internal static RaidReportAnnotations Capture(TimeRange ranges, Func<string, double, bool> isPlayer, CancellationToken stop)
   {
     var codes = new Dictionary<string, StringBuilder>(StringComparer.OrdinalIgnoreCase);
     var deaths = new List<RaidReportDeath>();
     var seenSpecials = new HashSet<SpecialRecord>();
     var seenDeaths = new HashSet<DeathRecord>();
-    foreach (var segment in input.AllRanges.TimeSegments)
+    foreach (var segment in ranges.TimeSegments)
     {
       stop.ThrowIfCancellationRequested();
       // Match the desktop windows and code order, without re-reading overlapping occurrences on every board.
@@ -43,8 +42,8 @@ internal sealed record RaidReportAnnotations(IReadOnlyDictionary<string, string>
       }
     }
 
-    return new RaidReportAnnotations(codes.ToDictionary(pair => pair.Key, pair => pair.Value.ToString(), StringComparer.OrdinalIgnoreCase),
-      deaths.Count == 0 ? [] : CaptureContext(input, heals, deaths, stop));
+    return new RaidReportAnnotations(codes.ToDictionary(pair => pair.Key, pair => pair.Value.ToString(),
+      StringComparer.OrdinalIgnoreCase), deaths);
 
     void Append(string? name, string? code)
     {
@@ -54,9 +53,11 @@ internal sealed record RaidReportAnnotations(IReadOnlyDictionary<string, string>
     }
   }
 
-  private static RaidReportDeath[] CaptureContext(SummaryInput input, HealFactTable? heals,
-    List<RaidReportDeath> deaths, CancellationToken stop)
+  internal RaidReportAnnotations WithContext(SummaryInput input, HealFactTable? heals, int healCount,
+    IReadOnlyList<ReportSpellEvent> spells, CancellationToken stop)
   {
+    if (Deaths.Count == 0) return this;
+    var deaths = Deaths;
     var windows = new TimeRange();
     var targets = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
     var activity = new List<RaidDeathActivity>[deaths.Count];
@@ -88,26 +89,33 @@ internal sealed record RaidReportAnnotations(IReadOnlyDictionary<string, string>
       }
     }
 
-    using var healRead = heals?.RetainDecoded();
-    foreach (var (time, heal) in heals is null ? input.Heals ?? [] : HealSummarySource.Materialize(heals, windows))
+    var context = heals is null ? input.Heals ?? [] : HealSummarySource.Materialize(heals, windows, healCount, stop);
+    foreach (var (time, heal) in context)
     {
       stop.ThrowIfCancellationRequested();
       if (heal.Total > 0 && windows.Contains(time))
         Add(heal.Healed, new RaidDeathActivity(time, RaidDeathEventType.Healing, heal.Healer, heal.SubType, heal.Total));
     }
 
-    RecordsStore.Instance.VisitSpellSnapshot(windows.TimeSegments, (time, action) =>
+    // The report's padded spell window covers the full death lookback and tail. Never re-open the live store here.
+    foreach (var spell in spells)
     {
       stop.ThrowIfCancellationRequested();
-      if (action is not ReceivedSpell { IsWearOff: false } spell) return;
-      // An ambiguous landing can name the message, but not a guessed rank or a later live resolution.
-      var data = spell.HasAmbiguity ? spell.Ambiguity[0] : spell.SpellData;
-      var detail = data is null ? null : !spell.HasAmbiguity ? data.NameAbbrv
-        : string.IsNullOrEmpty(data.LandsOnOther) ? data.LandsOnYou : data.LandsOnOther;
-      if (!string.IsNullOrEmpty(detail)) Add(spell.Receiver, new RaidDeathActivity(time, RaidDeathEventType.Spell, null, detail, null));
-    });
+      if (!spell.Received || string.IsNullOrEmpty(spell.Actor) || !targets.ContainsKey(spell.Actor)) continue;
+      var detail = spell.Data?.NameAbbrv;
+      if (spell.Candidates is { Count: > 0 } candidates)
+      {
+        var data = candidates[0];
+        detail = string.IsNullOrEmpty(data.LandsOnOther) ? data.LandsOnYou : data.LandsOnOther;
+      }
+      if (!string.IsNullOrEmpty(detail))
+        Add(spell.Actor, new RaidDeathActivity(spell.Time, RaidDeathEventType.Spell, null, detail, null));
+    }
 
-    return [.. deaths.Select((death, index) => death with { Activity = [.. activity[index].OrderBy(entry => entry.Time)] })];
+    return this with
+    {
+      Deaths = [.. deaths.Select((death, index) => death with { Activity = [.. activity[index].OrderBy(entry => entry.Time)] })]
+    };
 
     void Add(string? target, RaidDeathActivity entry)
     {

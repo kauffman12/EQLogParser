@@ -373,12 +373,10 @@ public sealed class RaidReportBuilderTest
     {
         var report = Report(Scope(secondFightOnly: false));
 
-        foreach (var (section, series) in new[]
+        foreach (var section in new[] { report.Damage, report.Tanking, report.Healing })
         {
-            (report.Damage, report.Damage.Chart!), (report.Tanking, report.Tanking.Chart!), (report.Healing, report.Healing.Chart!)
-        })
-        {
-            foreach (var line in series.Series)
+            Assert.AreEqual(section.GrandTotal, section.RaidChart?.Series.Single().TotalAmount);
+            foreach (var line in section.Chart!.Series)
             {
                 var baseName = line.Name.EndsWith(" +Pets", StringComparison.Ordinal)
                     ? line.Name[..^" +Pets".Length] : line.Name;
@@ -530,6 +528,20 @@ public sealed class RaidReportBuilderTest
         var groups = Report(input).SpellClasses;
         Assert.AreEqual(2L, groups.SelectMany(group => group.Casts).Single().Total);
         Assert.AreEqual(1L, groups.SelectMany(group => group.Received).Single().Total);
+    }
+
+    [TestMethod]
+    public void Report_SpellFamilyHashUsesTheSameCaseEquivalenceAsTheMatrix()
+    {
+        var input = Scope(secondFightOnly: false);
+        var time = input.AllRanges.TimeSegments[0].BeginTime;
+        var upper = new SpellData { NameAbbrv = "Test Σ" };
+        var final = new SpellData { NameAbbrv = "Test ς" };
+        RecordsStore.Instance.Add(new SpellCast { Caster = "Marek", SpellData = upper }, time);
+        RecordsStore.Instance.Add(new SpellCast { Caster = "Marek", SpellData = final }, time);
+
+        var row = Report(input).SpellClasses.SelectMany(group => group.Casts).Single();
+        Assert.AreEqual(2L, row.Total);
     }
 
     [TestMethod]
@@ -697,8 +709,7 @@ public sealed class RaidReportBuilderTest
       {
         DamageGroups = new Dictionary<string, int> { ["Alice"] = 1, ["Bob"] = 2 }
       };
-      var summary = FightSummarySource.Build(fights, index, facts) with { Heals = [] };
-      var scope = RaidReportScope.Freeze(summary, [.. fights.Select(RaidReportFight.From)], options, timeline);
+      var scope = new RaidReportPreparation(fights, fights, index, facts, null, timeline, options, default).Materialize(default);
       var report = RaidReportBuilder.Build(new RaidReportRequest(scope))!;
       var board = Board(scope.Input, RaidReportLane.Damage)!;
       var expected = new[] { ("Alice +Pets", personal + 60L), ("Bob +Pets", 120L) };

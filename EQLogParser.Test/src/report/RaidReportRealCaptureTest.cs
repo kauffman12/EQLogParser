@@ -35,13 +35,15 @@ public sealed class RaidReportRealCaptureTest
         var selected = fights.Where(fight => !fight.RaidPet).OrderBy(fight => fight.BeginTime).ThenBy(fight => fight.Id).ToList();
         if (selected.Count == 0) Assert.Inconclusive("the capture derived no fight lives");
 
-        // The same selection the export door builds: visible lives, plus the hidden charm rows that carry accounting.
+        var freeze = Stopwatch.GetTimestamp();
+        var preparation = new RaidReportPreparation(selected, fights, index, run.Facts, run.HealFacts, run.Timeline,
+            RaidReportOptions.Capture(0), default);
+        var materialize = Stopwatch.GetTimestamp();
+        var scope = preparation.Materialize(default);
         var hidden = CharmPetRows.WithHiddenPets(selected, fights);
-        var input = FightSummarySource.Build(hidden, index, run.Facts);
-        input = input with { Heals = HealSummarySource.Materialize(run.HealFacts, input.AllRanges) };
-
-        var visible = selected.Select(RaidReportFight.From).ToArray();
-        var scope = RaidReportScope.Freeze(input, visible, RaidReportOptions.Capture(0), run.Timeline, run.HealFacts);
+        Assert.AreEqual(hidden.Count(fight => index.HasDamage(fight) || index.HasTanking(fight)), scope.Input.Fights.Count);
+        Console.WriteLine($"[report] freeze {Stopwatch.GetElapsedTime(freeze, materialize).TotalMilliseconds:N0} ms, "
+            + $"materialize {Stopwatch.GetElapsedTime(materialize).TotalMilliseconds:N0} ms");
 
         var prepare = Stopwatch.GetTimestamp();
         var data = RaidReportBuilder.Build(new RaidReportRequest(scope, "measurement"))

@@ -360,24 +360,23 @@ namespace EQLogParser
       });
     }
 
-    // Continued passes can append into an old snapshot's rows and index. Only freeze a still-current projection.
-    internal RaidReportScope? PrepareReport(DerivedSnapshot snapshot, IReadOnlyList<DerivedFight> selected,
-      RaidReportOptions options, CancellationToken stop)
+    // Rebind the click's life keys under the gate; a derive may have replaced the projection while the picker was open.
+    internal RaidReportScope? PrepareReport(RaidReportSelection selection, RaidReportOptions options, CancellationToken stop)
     {
-      return _capture.DeriveQuiescent(() =>
+      var preparation = _capture.DeriveQuiescent(() =>
       {
         stop.ThrowIfCancellationRequested();
-        if (_disposed || snapshot.SessionId != SessionId || !ReferenceEquals(snapshot, Volatile.Read(ref _meterSnapshot))
-          || selected.Count == 0) return null;
+        var snapshot = Volatile.Read(ref _meterSnapshot);
+        if (_disposed || snapshot is null || snapshot.SessionId != SessionId
+          || selection.Resolve(SessionId, snapshot.AllFights, stop) is not { } selected) return null;
 
-        var members = new HashSet<DerivedFight>(snapshot.AllFights);
-        if (selected.Any(fight => !members.Contains(fight) || fight.RaidPet)) return null;
-        var visible = selected.OrderBy(fight => fight.BeginTime).ThenBy(fight => fight.Id)
-          .Select(RaidReportFight.From).ToArray();
-        var input = BuildSummaryInput(snapshot, selected);
-        var report = RaidReportScope.Freeze(input, visible, options, snapshot.Timeline, snapshot.Heals, stop);
-        return _disposed ? null : report;
+        return new RaidReportPreparation(selected, snapshot.AllFights, snapshot.DamageIndex, snapshot.Facts,
+          snapshot.Heals, snapshot.Timeline, options, stop);
       });
+
+      if (_disposed || preparation is null) return null;
+      var report = preparation.Materialize(stop);
+      return _disposed ? null : report;
     }
 
     /*

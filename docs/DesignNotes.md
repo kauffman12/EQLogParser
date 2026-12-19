@@ -20126,13 +20126,17 @@ assignments don't collect them. The desktop also reads these seconds for **Busy*
 `RaidGroupStatsTest` pins simultaneous hits across fights, pet credit and group duration parity. Expand groups to see members; their
 Details actions open the canonical DPS breakdown instead of making another copy.
 
-**Freeze first, compute outside the gate.** The UI captures the dials and selection; `DeriveEngine.PrepareReport` accepts
-only member rows of the still-current published projection. Continued passes can grow old row and index references, so
-session equality alone is not enough. Under `DeriveQuiescent` it materializes exact damage/tanking membership with
-linked hidden charm credit, the heal union, and bounded spell occurrences; `RaidReportScope` copies the applicable
-class histories and identity/owner/membership answers. Hidden custody rows affect accounting, never the selected-life
-count or the visible envelope. Scoped board builds take those lookups and validators explicitly and skip live
-live resist and annotation walks. Raid details takes its status rows from the frozen options the builders used, never from
+**Freeze first, compute outside the gate.** The click captures the dials, session, and selected life keys (name + start, never
+fight ID). A derive while the Save picker is open is not a refusal: under `DeriveQuiescent`, `DeriveEngine.PrepareReport`
+resolves those keys in the current projection of the same capture. A missing or ambiguous visible life refuses the entire
+request; unrelated new rows are never added. `RaidReportPreparation` freezes life headers, damage/tanking ordinal counts,
+the heal prefix, class histories and identity answers, bounded spell occurrences, specials and deaths. Hidden custody rows
+affect accounting, never the selected-life count or visible envelope. **Materialize after releasing the gate**: the index
+copies bounded batches from each append-only prefix; the same heal limit and frozen spell occurrences supply death context.
+A later same-second append cannot join either the board or the death log (`LaterProjectionAndSameSecondAppendsCannotEnterTheFrozenReport`).
+Headless whole-log preparation on the 446 and 952 MiB captures went from 1,434 / 3,132 ms of work under the gate to
+73 / 190 ms; the 1,139 / 2,553 ms record walks now run outside it. Scoped board builds use frozen validators and skip live
+resist and annotation walks. Raid details takes its status rows from the frozen options the builders used, never from
 settings read at write time. Tanking lists both Melee and Non-Melee as included for All Damage.
 
 **Specials and Death Log share one frozen answer.** Apply the desktop windows to the selection's accounting ranges:
@@ -20199,10 +20203,9 @@ still appearing in **Players**, never **Pets**. Pets series are keyed by actor a
 its own generation's blocks, filter and credit answer, even after a newer build: `ADeferredChartAndReportKeepTheirRecordsCreditAndFilter`
 pins that seam, and `LineChartSelectionTest` drives it through the Windows chart. Only presentation formats `+Pets`.
 
-A series total that disagrees with its row aborts the report. Alongside it the lane
-draws one **aggregate line over every name**, which means a second walk over
-the same groups (a `RecordGroupCollection` carries its own cursor) and its own agreement check: that line must equal the lane's
-headline, and it has no person to link. Display reduction keeps at most 600 samples per series: bucket edges and extrema
+A single walk per lane feeds the **aggregate line over every name** and the ranked
+line when the credited row is in the top 15. A series total that disagrees with its row (or the lane headline for the aggregate)
+aborts the report. The aggregate has no person to link. Display reduction keeps at most 600 samples per series: bucket edges and extrema
 carry their original run, so dropping a run's first point never joins it to another pull or invents a gap within a continuous
 run. Short runs may be omitted, and a single retained sample is drawn as a dot. The clock axis prints four full timestamps.
 The first and last anchor **inward** to avoid clipping, and the middle labels leave room for both ends. None of this changes
@@ -20213,8 +20216,8 @@ Empty lanes still have a section, but no chart. `RaidReportBuilderTest` pins tim
 **Only a complete report replaces the destination.** `RaidReportFile` stages UTF-8 beside the target. An empty lane is
 valid; a failed builder, cancelled export or replaced capture may not publish. The final rename is ordered with capture
 changes on the dispatcher; materialization, builds and rendering stay off it. `RaidReportFileTest` pins cancellation and
-partial-write cleanup. `RaidReportPreparationTest` pins projection/session refusal (Windows-only); no automated test
-reaches the save picker, progress window or print layout.
+partial-write cleanup. `RaidReportSelectionTest` pins exact life matching; the WPF `RaidReportPreparationTest` pins rebinding and
+session refusal (Windows-only). No automated test reaches the save picker, progress window or print layout.
 
 `RaidReportRealCaptureTest` (gated on `EQLP_REPORT_CAPTURE=<log>`, `EQLP_EMU=1` for emu shapes) is what holds this together
 over data no fixture reaches: every lane's rows must add to its own headline and the raid chart line must equal it, which is

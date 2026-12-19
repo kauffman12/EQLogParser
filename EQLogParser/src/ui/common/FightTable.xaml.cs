@@ -221,15 +221,6 @@ namespace EQLogParser
     private bool _sessionPainted;
     private long _capturedFacts;
 
-    /*
-     * What a row IS, across derives. DerivedFight.Id cannot say that: FightProjection renumbers the list on every
-     * pass (Id = i + 1 over the rows of THAT pass), so one override - which removes rows on purpose - shifts
-     * every number after it, and restoring by id would highlight whatever fight moved into the old slot while
-     * showing its numbers underneath. A section of a name is identified by the name and the moment it began;
-     * both come out of the same facts on every pass.
-     */
-    private readonly record struct FightKey(string Name, double BeginTime);
-
     private DeriveEngine _session;
     private bool _currentShowBreaks;
     private bool _currentShowHp;
@@ -677,12 +668,12 @@ namespace EQLogParser
          * swap that dropped the selection would make the feature feel like it deleted the user's work: they set
          * `Dangle` to Pet, and the row they were looking at plus the board under it both vanish. Name and start
          * time are read off the same facts on every pass, so the fight (with this pass's numbers in it) is found
-         * again - see FightKey for why the row number cannot be that key.
+         * again - the row number can change on each pass, so remember the fight's life key.
          *
          * Restoration uses row objects, not positions, so sorting does not change which fights come back selected.
          */
-        var keep = new HashSet<FightKey>();
-        foreach (var fight in GetSelectedFights()) keep.Add(KeyOf(fight));
+        var keep = new HashSet<FightLifeKey>();
+        foreach (var fight in GetSelectedFights()) keep.Add(fight.LifeKey);
         var restorable = keep.Count > 0;
 
         /*
@@ -1690,22 +1681,19 @@ namespace EQLogParser
       return index >= 0 && index < _rows.Count ? _rows[index] : null;
     }
 
-    // Name and start time identify one life even when a derive renumbers fight ids.
-    private static FightKey KeyOf(DerivedFight fight) => new(fight.Name, fight.BeginTime);
-
     /*
      * Re-put a selection onto brand-new row objects. The key (name + the second it began) is what identifies a life across passes, because
      * FightProjection renumbers ids every pass — but the SELECT is by instance: `_rows` holds exactly what is on screen, so an object found by
      * key is added directly and no position has to be computed for it. A kept fight the dials hide is simply not in `_rows` to be found, which is
      * the right answer rather than a loss: the report cannot keep describing a row this list does not have.
      */
-    private void RestoreSelection(HashSet<FightKey> keepKeys)
+    private void RestoreSelection(HashSet<FightLifeKey> keepKeys)
     {
       if (fightGrid is not { } grid) return;
 
       foreach (var row in _rows)
       {
-        if (row.Fight is { } fight && keepKeys.Contains(KeyOf(fight)) && !grid.SelectedItems.Contains(row))
+        if (row.Fight is { } fight && keepKeys.Contains(fight.LifeKey) && !grid.SelectedItems.Contains(row))
           grid.SelectedItems.Add(row);
       }
     }

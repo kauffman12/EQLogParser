@@ -1138,7 +1138,7 @@ namespace EQLogParser
       var groups = SyncFusionUtil.GetOpenWindows(dockSite).TryGetValue("damageSummaryWindow", out var window)
         && window.Content is DamageSummary summary ? summary.SnapshotRaidGroups() : null;
       groups ??= RaidReportOptions.CopyGroups(RaidRosterStore.Instance.GetRosterRecords().FirstOrDefault());
-      await MainActions.ExportRaidReportAsync(snapshot, selected, customTitle, groups);
+      await MainActions.ExportRaidReportAsync(new RaidReportSelection(snapshot?.SessionId ?? 0, selected), customTitle, groups);
     }
 
     private void MenuItemExportNpcNamesClick(object sender, RoutedEventArgs e)

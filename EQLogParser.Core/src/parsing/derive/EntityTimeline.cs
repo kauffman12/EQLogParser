@@ -562,6 +562,14 @@ namespace EQLogParser
 
     public IReadOnlyCollection<string> NamesWithIdentity() => _identity.Keys;
 
+    // A report needs the class history of an owner even if only the pet appeared in combat.
+    internal void AddOwnerNames(HashSet<string> names)
+    {
+      foreach (var intervals in _affiliation.Values)
+        foreach (var interval in intervals)
+          if (!string.IsNullOrEmpty(interval.Owner)) names.Add(interval.Owner);
+    }
+
     /*
      * O(1) read of the answer digest described at the fields above: what this store's predicates would ANSWER, not a roll of what
      * was stored.

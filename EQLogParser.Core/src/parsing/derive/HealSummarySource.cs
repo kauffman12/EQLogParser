@@ -49,20 +49,24 @@ namespace EQLogParser
     /// range with no segments means nothing, which is what an empty selection's window is and keeps "empty means
     /// empty" true at the seam rather than quietly falling back to the record store.
     /// </summary>
-    internal static List<(double, HealRecord)> Materialize(HealFactTable heals, TimeRange range)
+    internal static List<(double, HealRecord)> Materialize(HealFactTable heals, TimeRange range,
+      int through = int.MaxValue, CancellationToken stop = default)
     {
-      var records = MaterializeInArrivalOrder(heals, range);
+      stop.ThrowIfCancellationRequested();
+      var records = MaterializeInArrivalOrder(heals, range, through, stop);
       // The builder carries a time cursor. Only an unordered capture needs a stable sort; ties keep arrival order.
       return heals is { AscendingTime: false } ? records.OrderBy(static row => row.Item1).ToList() : records;
     }
 
-    private static List<(double, HealRecord)> MaterializeInArrivalOrder(HealFactTable heals, TimeRange range)
+    private static List<(double, HealRecord)> MaterializeInArrivalOrder(HealFactTable heals, TimeRange range,
+      int through, CancellationToken stop)
     {
       List<(double, HealRecord)> records = [];
       if (heals is null) return records;
 
       var facts = heals.Heals;
-      if (facts.Length == 0) return records;
+      var count = Math.Min(through, facts.Length);
+      if (count == 0) return records;
 
       /*
        * Two different no's, both load-bearing (see the null/empty law above): no window object means "this capture", a window
@@ -70,8 +74,9 @@ namespace EQLogParser
        */
       if (range is null)
       {
-        for (var i = 0; i < facts.Length; i++)
+        for (var i = 0; i < count; i++)
         {
+          stop.ThrowIfCancellationRequested();
           ref readonly var heal = ref facts[i];
           records.Add(((double)heal.TimeS, RecordFrom(heal, heals)));
         }
@@ -100,8 +105,9 @@ namespace EQLogParser
         var lastEnd = segments[segments.Count - 1].EndTime;
         var span = 0;
 
-        for (var i = heals.FirstIndexAtOrAfter(segments[0].BeginTime); i < facts.Length; i++)
+        for (var i = heals.FirstIndexAtOrAfter(segments[0].BeginTime, count); i < count; i++)
         {
+          stop.ThrowIfCancellationRequested();
           ref readonly var heal = ref facts[i];
           var time = (double)heal.TimeS;
           if (time > lastEnd) break;
@@ -119,8 +125,9 @@ namespace EQLogParser
        * A store that is not ordered says so, and the fast path is gone: full walk, halved span test. Slower by the rows before
        * the window, correct by construction — which is the trade the `CastHistory.AscendingTime` law already makes for casts.
        */
-      for (var i = 0; i < facts.Length; i++)
+      for (var i = 0; i < count; i++)
       {
+        stop.ThrowIfCancellationRequested();
         ref readonly var heal = ref facts[i];
         var time = (double)heal.TimeS;
         if (range.Contains(time)) records.Add((time, RecordFrom(heal, heals)));

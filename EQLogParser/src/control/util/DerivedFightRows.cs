@@ -25,7 +25,7 @@ namespace EQLogParser
 
     /*
      * What identifies this row from one derive pass to the next. For a fight it is the pair the selection restore already
-     * trusted (name + start time - see FightTable.FightKey for why the row number cannot be it); for an inactivity divider it is
+     * trusted (name + start time, since fight ids can change on any pass); for an inactivity divider it is
      * where the gap starts, which is stable while its LABEL grows: "Inactivity > 5 minutes" becoming "> 7 minutes" is the same gap
      * measured against a newer fact, and keying on the text would count it as a row leaving and another arriving.
      *

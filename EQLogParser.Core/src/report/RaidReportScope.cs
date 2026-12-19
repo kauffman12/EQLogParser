@@ -64,12 +64,27 @@ internal sealed class RaidReportScope
   internal required Func<string, bool> IsSpellParticipant { get; init; }
   internal RaidReportAnnotations Annotations { get; init; } = RaidReportAnnotations.Empty;
 
+  internal sealed record Snapshot(IReadOnlyList<RaidReportFight> Selected, RaidReportOptions Options,
+    ScopedBoardInputs Board, IReadOnlyList<ReportSpellEvent> Spells, Func<string, bool> IsSpellParticipant,
+    RaidReportAnnotations Annotations)
+  {
+    internal RaidReportScope Complete(SummaryInput input, HealFactTable? heals, int healCount, CancellationToken stop) => new()
+    {
+      Input = input,
+      Selected = Selected,
+      Options = Options,
+      Board = Board,
+      Spells = Spells,
+      IsSpellParticipant = IsSpellParticipant,
+      Annotations = Annotations.WithContext(input, heals, healCount, Spells, stop)
+    };
+  }
+
+  // An already materialized selection may have no fact table or timeline.
   internal static RaidReportScope Freeze(SummaryInput input, IReadOnlyList<RaidReportFight> selected, RaidReportOptions options,
     EntityTimeline? timeline = null, HealFactTable? healFacts = null, CancellationToken stop = default)
   {
     var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-    var unresolvedAttackers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-    var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     foreach (var fight in input.Fights)
     {
       stop.ThrowIfCancellationRequested();
@@ -81,9 +96,7 @@ internal sealed class RaidReportScope
         {
           if (action is not DamageRecord record) continue;
           Add(names, record.Attacker);
-          var owner = record.AttackerOwner;
-          Add(names, owner);
-          if (HitOwnership.FromRecord(record).State == HitOwnershipState.Unresolved) Add(unresolvedAttackers, record.Attacker);
+          Add(names, record.AttackerOwner);
         }
       }
     }
@@ -92,47 +105,53 @@ internal sealed class RaidReportScope
     {
       stop.ThrowIfCancellationRequested();
       Add(names, heal.Healer);
-      Add(targets, heal.Healed);
+      Add(names, heal.Healed);
     }
 
-    var spells = SpellCountBuilder.CaptureReportSpells(input.AllRanges, stop);
-    foreach (var spell in spells) Add(names, spell.Actor);
-    names.UnionWith(targets);
+    var snapshot = Capture(input.AllRanges, selected, options, timeline, names, stop);
+    using var read = healFacts?.RetainDecoded();
+    return snapshot.Complete(input, healFacts, healFacts?.HealCount ?? 0, stop);
+  }
 
-    // Only inputs without a projected owner answer may use a name-only fallback.
-    var owners = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-    foreach (var attacker in unresolvedAttackers)
+  // Snapshot per name, not per hit. The damage and heal tables share a name pool; owners can also be line or interval text.
+  internal static Snapshot Capture(TimeRange ranges, IReadOnlyList<RaidReportFight> selected, RaidReportOptions options,
+    EntityTimeline? timeline, IEnumerable<string> pool, CancellationToken stop)
+  {
+    var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    var owners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    foreach (var name in pool)
     {
-      var owner = DamageOwnerEvidence.SavedLookup(attacker);
-      owners[attacker] = owner;
-      Add(names, owner);
+      stop.ThrowIfCancellationRequested();
+      if (string.IsNullOrEmpty(name)) continue;
+      names.Add(name);
+      Add(names, ClassificationRules.OwnerInName(name));
+      var owner = DamageOwnerEvidence.SavedLookup(name);
+      if (string.IsNullOrEmpty(owner)) continue;
+      owners[name] = owner;
+      names.Add(owner);
     }
+    timeline?.AddOwnerNames(names);
+    var spells = SpellCountBuilder.CaptureReportSpells(ranges, stop);
+    var actors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    foreach (var spell in spells) Add(actors, spell.Actor);
+    names.UnionWith(actors);
 
     Func<string, double, IdentityKind>? verdict = timeline is null ? IdentityLookup.LiveVerdict
       : (name, _) => timeline.Identity(name);
     var kinds = new Dictionary<string, IdentityKind>(StringComparer.OrdinalIgnoreCase);
-    foreach (var name in names) kinds[name] = IdentityLookup.KindAt(name, verdict);
-    var participants = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-    foreach (var name in spells.Select(spell => spell.Actor).Distinct(StringComparer.OrdinalIgnoreCase))
+    var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    foreach (var name in names)
     {
-      if (IdentityLookup.IsOneOfUsOrMerc(name, double.PositiveInfinity, verdict)) participants.Add(name);
+      stop.ThrowIfCancellationRequested();
+      var kind = kinds[name] = IdentityLookup.KindAt(name, verdict);
+      if (kind is IdentityKind.Player or IdentityKind.Merc || PlayerRegistry.Instance.IsPetOrPlayerOrMerc(name)
+        || PlayerRegistry.IsPossiblePlayerName(name)) targets.Add(name);
     }
-
-    targets.RemoveWhere(name => kinds[name] is not (IdentityKind.Player or IdentityKind.Merc)
-      && !PlayerRegistry.Instance.IsPetOrPlayerOrMerc(name) && !PlayerRegistry.IsPossiblePlayerName(name));
-
-    return new RaidReportScope
-    {
-      Input = input,
-      Selected = selected,
-      Options = options,
-      Board = new ScopedBoardInputs(options.DamageValidator(), new HealingValidator(options.AoEHealing, options.SwarmHealing),
-        PlayerRegistry.Instance.CaptureClassLookup(names), name => kinds.GetValueOrDefault(name),
-        name => owners.GetValueOrDefault(name), targets.Contains),
-      Spells = spells,
-      IsSpellParticipant = participants.Contains,
-      Annotations = RaidReportAnnotations.Capture(input, healFacts, IsPlayerAtDeath, stop)
-    };
+    actors.RemoveWhere(name => !IdentityLookup.IsOneOfUsOrMerc(name, double.PositiveInfinity, verdict));
+    var board = new ScopedBoardInputs(options.DamageValidator(), new HealingValidator(options.AoEHealing, options.SwarmHealing),
+      PlayerRegistry.Instance.CaptureClassLookup(names), kinds.GetValueOrDefault, owners.GetValueOrDefault, targets.Contains);
+    return new Snapshot(selected, options, board, spells, actors.Contains,
+      RaidReportAnnotations.Capture(ranges, IsPlayerAtDeath, stop));
 
     bool IsPlayerAtDeath(string name, double time)
     {
@@ -141,10 +160,10 @@ internal sealed class RaidReportScope
       return actor is IdentityKind.Player or IdentityKind.Merc
         || (actor == IdentityKind.Unknown && IdentityLookup.IsOneOfUsOrMerc(name, time, verdict: null));
     }
+  }
 
-    static void Add(HashSet<string> set, string? name)
-    {
-      if (!string.IsNullOrEmpty(name)) set.Add(name);
-    }
+  private static void Add(HashSet<string> set, string? name)
+  {
+    if (!string.IsNullOrEmpty(name)) set.Add(name);
   }
 }

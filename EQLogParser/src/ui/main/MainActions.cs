@@ -570,31 +570,36 @@ namespace EQLogParser
       dialog.ShowDialog();
     }
 
-    internal static async Task ExportRaidReportAsync(DerivedSnapshot snapshot, IReadOnlyList<DerivedFight> fights,
-      string customTitle, IReadOnlyDictionary<string, int> groups)
+    internal static async Task ExportRaidReportAsync(RaidReportSelection selection, string customTitle,
+      IReadOnlyDictionary<string, int> groups)
     {
       if (_raidReportExporting) return;
       var engine = DeriveEngine.Active;
-      if (engine is null || snapshot?.Facts is null)
+      if (engine is null || selection.SessionId == 0)
       {
         new MessageWindow("No parsed log opened. Nothing to export.", Resource.FILEMENU_SAVE_FIGHTS).ShowDialog();
         return;
       }
 
       const string stale = "The log or fight list changed before the report could be saved. Select fights and try again.";
+      if (engine.SessionId != selection.SessionId)
+      {
+        new MessageWindow(stale, Resource.FILEMENU_SAVE_FIGHTS).ShowDialog();
+        return;
+      }
+
       _raidReportExporting = true;
       string result = null;
       try
       {
         var dial = int.TryParse(ConfigUtil.GetSetting("TankingSummaryDamageType"), out var value) && value is >= 0 and <= 2 ? value : 0;
         var options = RaidReportOptions.Capture(dial) with { DamageGroups = groups };
-        var selected = fights.ToArray();
         var fileName = $"eqlog_{ConfigUtil.PlayerName}_{ConfigUtil.ServerName}-raid-report.html";
         var path = FileDialogUtil.SaveFile(GetOwner(), null, "raid report export", "HTML File (*.html)|*.html",
           string.Join("", fileName.Split(Path.GetInvalidFileNameChars())));
         if (path is null) return;
 
-        result = await BuildAndPublishReportAsync(engine, snapshot, selected, options, customTitle, path, stale);
+        result = await BuildAndPublishReportAsync(engine, selection, options, customTitle, path, stale);
       }
       catch (Exception ex)
       {
@@ -609,13 +614,13 @@ namespace EQLogParser
       if (result is not null) new MessageWindow(result, Resource.FILEMENU_SAVE_FIGHTS).ShowDialog();
     }
 
-    private static async Task<string> BuildAndPublishReportAsync(DeriveEngine engine, DerivedSnapshot snapshot,
-      IReadOnlyList<DerivedFight> selected, RaidReportOptions options, string customTitle, string path, string stale)
+    private static async Task<string> BuildAndPublishReportAsync(DeriveEngine engine, RaidReportSelection selection,
+      RaidReportOptions options, string customTitle, string path, string stale)
     {
       if (!ReferenceEquals(engine, DeriveEngine.Active)) return stale;
       using var cancel = new CancellationTokenSource();
       var stop = cancel.Token;
-      var dialog = new MessageWindow($"Building a report for {selected.Count} selected fights.", Resource.FILEMENU_SAVE_FIGHTS,
+      var dialog = new MessageWindow($"Building a report for {selection.Count} selected fights.", Resource.FILEMENU_SAVE_FIGHTS,
         MessageWindow.IconType.Save, dismissText: "Cancel");
       var closed = false;
       var captureChanged = false;
@@ -639,7 +644,7 @@ namespace EQLogParser
         dialog.Show();
         var result = await Task.Run(() =>
         {
-          var scope = engine.PrepareReport(snapshot, selected, options, stop);
+          var scope = engine.PrepareReport(selection, options, stop);
           if (scope is null) return stale;
 
           var data = RaidReportBuilder.Build(new RaidReportRequest(scope, customTitle ?? string.Empty, engine.SessionId, stop));

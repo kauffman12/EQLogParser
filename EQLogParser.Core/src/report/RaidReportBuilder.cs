@@ -12,14 +12,6 @@ internal static class RaidReportBuilder
   // Keep the ranked limit in step with the stylesheet's line colours.
   internal const int ChartSeriesLimit = 15;
 
-  /// <summary>The lane's total on its own scale, so pull timing is visible without adding lines by eye.</summary>
-  private static string AggregateWord(RaidReportLane lane) => lane switch
-  {
-    RaidReportLane.Healing => "Raid healing done",
-    RaidReportLane.Tanking => "Raid damage taken",
-    _ => "Raid damage dealt"
-  };
-
   private const string SourceLabel = "HTML raid report";
 
   internal const string UnknownClassWord = "Unknown Class";
@@ -51,92 +43,35 @@ internal static class RaidReportBuilder
 
     var damageBuilder = new DamageStatsBuilder(
       collectDamageSeconds: scope.Options.DamageGroups.Values.Any(static group => group is >= 1 and <= 12));
-    var damage = RunBoard(request, "damage", options =>
-    {
-      options.CollectHitTotals = false;   // a report has no hit-frequency histogram to keep raw amounts for
-      var capture = new StatsGenerationEvent?[1];
-      var groups = new List<List<ActionGroup>>[1];
-      damageBuilder.EventsGenerationStatus += captured =>
-      {
-        if (captured.CombinedStats is null) return;
-        capture[0] = captured;
-        groups[0] = captured.Groups;
-      };
-      damageBuilder.BuildTotalStats(options);
-      return (capture[0], groups[0] ?? []);
-    });
-
+    var (damage, damageGroups) = RunBoard(request, RaidReportLane.Damage, damageBuilder.BuildTotalStats,
+      capture => damageBuilder.EventsGenerationStatus += capture);
     var tankingBuilder = new TankingStatsBuilder();
-    var tanking = RunBoard(request, "tanking", options =>
-    {
-      options.DamageType = scope.Options.TankDamageType;
-      options.CollectHitTotals = false;
-      var capture = new StatsGenerationEvent?[1];
-      var groups = new List<List<ActionGroup>>[1];
-      tankingBuilder.EventsGenerationStatus += captured =>
-      {
-        if (captured.CombinedStats is null) return;
-        capture[0] = captured;
-        groups[0] = captured.Groups;
-      };
-      tankingBuilder.BuildTotalStats(options);
-      return (capture[0], groups[0] ?? []);
-    });
-
-    /*
-     * Healing is the lane with no fight foreign key: the same window object the damage boards got, over the heals this
-     * selection's materialization carried. A non-null empty list means "this window healed nothing" and keeps its own
-     * section — null would mean "say nothing about healing", which is how a report ends up quoting another selection.
-     */
+    var (tanking, tankingGroups) = RunBoard(request, RaidReportLane.Tanking, tankingBuilder.BuildTotalStats,
+      capture => tankingBuilder.EventsGenerationStatus += capture);
     var healingBuilder = new HealingStatsBuilder();
-    var healing = RunBoard(request, "healing", options =>
-    {
-      options.Heals = input.Heals ?? [];
-      var capture = new StatsGenerationEvent?[1];
-      var groups = new List<List<ActionGroup>>[1];
-      healingBuilder.EventsGenerationStatus += captured =>
-      {
-        if (captured.CombinedStats is null) return;
-        capture[0] = captured;
-        groups[0] = captured.Groups;
-      };
-      healingBuilder.BuildTotalStats(options);
-      return (capture[0], groups[0] ?? []);
-    });
+    var (healing, healingGroups) = RunBoard(request, RaidReportLane.Healing, healingBuilder.BuildTotalStats,
+      capture => healingBuilder.EventsGenerationStatus += capture);
 
-    if (damage.Combined is null && tanking.Combined is null && healing.Combined is null) return null;
+    if (damage is null && tanking is null && healing is null) return null;
 
     bool CanHavePage(string name) => !string.IsNullOrEmpty(name) && !ParserUtil.IsUnattributedName(name)
       && !Labels.IsUnassignedOwner(name) && scope.Board.Kind(name) is not (IdentityKind.Npc or IdentityKind.Spell);
 
     // One recipient walk serves both the tanking column and all player pages, including recipients who never tanked.
-    var received = healing.Combined is { } heals ? healingBuilder.CollectReceived(heals.RaidStats, stop: request.Stop)
+    var received = healing is not null ? healingBuilder.CollectReceived(healing.RaidStats, stop: request.Stop)
       : new HealingStatsBuilder.ReceivedHealIndex();
 
     var specials = scope.Annotations.Specials;
-    var damageSection = Section(RaidReportLane.Damage, "Damage", damage.Combined, CanHavePage, specials,
+    var damageSection = Section(RaidReportLane.Damage, "Damage", damage, CanHavePage, specials,
       assignedGroups: scope.Options.DamageGroups);
-    var healingSection = Section(RaidReportLane.Healing, "Healing", healing.Combined, CanHavePage, specials);
-    var tankingSection = Section(RaidReportLane.Tanking, "Tanking", tanking.Combined, CanHavePage, specials, received.Totals);
-
-    /*
-     * Each lane walks its own accepted records twice: once for the ranked names, once for the raid total. A walk keeps
-     * its cursor on the collection (the law in RecordGroupCollections), so a second pass needs a second collection over the
-     * same record groups - which is cheap here, because the groups themselves are the board's own lists.
-     */
-    Func<RecordGroupCollection> damageWalk = () => damageBuilder.CreateChartWalk(damage.Groups);
-    Func<RecordGroupCollection> healingWalk = () => new HealGroupCollection(healing.Groups);
-    Func<RecordGroupCollection> tankingWalk = () => new TankGroupCollection(tanking.Groups, scope.Options.TankDamageType);
+    var healingSection = Section(RaidReportLane.Healing, "Healing", healing, CanHavePage, specials);
+    var tankingSection = Section(RaidReportLane.Tanking, "Tanking", tanking, CanHavePage, specials, received.Totals);
 
     damageSection = WithCharts(damageSection,
-      Chart($"Top {ChartSeriesLimit} by damage dealt", "Damage dealt per second", damageSection, damageWalk(), chartWindows, request.Stop),
-      Chart(AggregateWord(RaidReportLane.Damage), "Damage dealt per second by every name", damageSection, damageWalk(), chartWindows, request.Stop, aggregate: true));
-    healingSection = WithCharts(healingSection,
-      Chart($"Top {ChartSeriesLimit} by healing done", "Effective healing per second", healingSection, healingWalk(), chartWindows, request.Stop),
-      Chart(AggregateWord(RaidReportLane.Healing), "Effective healing per second by every name", healingSection, healingWalk(), chartWindows, request.Stop, aggregate: true));
+      damageBuilder.CreateChartWalk(damageGroups), chartWindows, request.Stop);
+    healingSection = WithCharts(healingSection, new HealGroupCollection(healingGroups), chartWindows, request.Stop);
     tankingSection = WithCharts(tankingSection,
-      Chart($"Top {ChartSeriesLimit} by damage taken", "Damage taken per second", tankingSection, tankingWalk(), chartWindows, request.Stop),
-      Chart(AggregateWord(RaidReportLane.Tanking), "Damage taken per second by every name", tankingSection, tankingWalk(), chartWindows, request.Stop, aggregate: true));
+      new TankGroupCollection(tankingGroups, scope.Options.TankDamageType), chartWindows, request.Stop);
 
     var spellResult = SpellGroups(request);
     var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -147,7 +82,7 @@ internal static class RaidReportBuilder
     foreach (var group in spellResult.Groups) names.UnionWith(group.Players.Select(player => player.Name));
     names.RemoveWhere(name => !CanHavePage(name));
 
-    var pages = PlayerPages(names, damage.Combined, healing.Combined, tanking.Combined, received, spellResult.ClassContexts,
+    var pages = PlayerPages(names, damage, healing, tanking, received, spellResult.ClassContexts,
       scope.Board.Kind, request.Stop);
 
     return new RaidReportData
@@ -160,7 +95,7 @@ internal static class RaidReportBuilder
       CombatSeconds = input.AllRanges.GetTotal(),
       FilterGroups = scope.Options.FilterGroups(),
       Damage = damageSection,
-      GroupView = GroupDamage(damage.Combined, damageSection),
+      GroupView = GroupDamage(damage, damageSection),
       Healing = healingSection,
       Tanking = tankingSection,
       SpellClasses = spellResult.Groups,
@@ -171,37 +106,34 @@ internal static class RaidReportBuilder
 
   // ---------------------------------------------------------------- boards
 
-  /// <summary>One lane's answer: its table and the record groups its chart walks.</summary>
-  private sealed class BoardResult
-  {
-    internal CombinedStats? Combined;
-
-    /// <summary>The accepted record groups of that build — the same list its own chart event walks.</summary>
-    internal List<List<ActionGroup>> Groups = [];
-  }
-
-  /*
-   * One board, one private builder instance, nothing published to a pane. `BuildTotalStats` is traced like any other
-   * build and carries the door's own words ("HTML raid report"), so the log can tell an export from a click
-   * (StatsBuildTrace). The event handler keeps only the completion event: the STARTED one has no table in it.
-   */
-  private static BoardResult RunBoard(RaidReportRequest request, string lane,
-    Func<GenerateStatsOptions, (StatsGenerationEvent? Done, List<List<ActionGroup>> Groups)> run)
+  // These builders are private to this export. Only the event carrying a table is an answer.
+  private static (CombinedStats? Stats, List<List<ActionGroup>> Groups) RunBoard(RaidReportRequest request,
+    RaidReportLane lane, Action<GenerateStatsOptions> build, Action<Action<StatsGenerationEvent>> subscribe)
   {
     request.Stop.ThrowIfCancellationRequested();
+    var scope = request.Scope;
     var options = new GenerateStatsOptions
     {
       Source = SourceLabel,
-      AllRanges = request.Scope.Input.AllRanges,
+      AllRanges = scope.Input.AllRanges,
       SessionId = request.SessionId,
-      Scope = request.Scope.Board,
-      Stop = request.Stop
+      Scope = scope.Board,
+      Stop = request.Stop,
+      DamageType = scope.Options.TankDamageType,
+      Heals = scope.Input.Heals ?? [], // Empty must not fall back to the live heal store.
+      CollectHitTotals = false // The report has no hit-frequency histogram.
     };
-    options.Npcs.AddRange(request.Scope.Input.Fights);
+    options.Npcs.AddRange(scope.Input.Fights);
 
-    var (done, groups) = run(options);
-    if (options.BuildFailed) throw new InvalidOperationException($"The raid report's {lane} board failed to build.");
-    return new BoardResult { Combined = done?.CombinedStats, Groups = groups };
+    StatsGenerationEvent? done = null;
+    subscribe(captured =>
+    {
+      if (captured.CombinedStats is not null) done = captured;
+    });
+    build(options);
+    if (options.BuildFailed)
+      throw new InvalidOperationException($"The raid report's {lane.ToString().ToLowerInvariant()} board failed to build.");
+    return (done?.CombinedStats, done?.Groups ?? []);
   }
 
   // ---------------------------------------------------------------- sections
@@ -302,17 +234,6 @@ internal static class RaidReportBuilder
     };
   }
 
-  private static RaidSummarySection WithCharts(RaidSummarySection section, RaidReportChart? chart, RaidReportChart? raidChart) => new()
-  {
-    Lane = section.Lane,
-    Title = section.Title,
-    GrandTotal = section.GrandTotal,
-    Rows = section.Rows,
-    Chart = chart,
-    RaidChart = raidChart,
-    Note = section.Note
-  };
-
   private static void CollectNames(RaidSummarySection section, HashSet<string> names)
   {
     foreach (var row in section.Rows)
@@ -321,95 +242,98 @@ internal static class RaidReportBuilder
 
   // ---------------------------------------------------------------- charts
 
-  private static RaidReportChart? Chart(string title, string unitWord, RaidSummarySection section, RecordGroupCollection walk,
-    List<TimeSegment> windows, CancellationToken stop, bool aggregate = false)
+  private static RaidSummarySection WithCharts(RaidSummarySection section, RecordGroupCollection walk,
+    List<TimeSegment> windows, CancellationToken stop)
   {
-    if (section.Rows.Count == 0 || windows.Count == 0) return null;
+    if (section.Rows.Count == 0 || windows.Count == 0) return section;
 
-    /*
-     * Ranked mode keeps one builder per top-ranked name; aggregate mode keeps one builder for everything the walk hands out.
-     * Either way a record is read once and aggregated inside the loop - the walk reuses its DataPoint (RecordGroupCollections).
-     */
-    var ranked = aggregate ? [] : section.Rows.Take(ChartSeriesLimit).ToList();
+    var (measure, unit) = ChartWords(section.Lane);
+    var raidTitle = "Raid " + measure;
+    var through = windows[^1].EndTime;
+    var ranked = section.Rows.Take(ChartSeriesLimit).ToList();
     var builders = ranked.ToDictionary(row => row.RowId, row => new ChartSeriesBuilder(row.Name, row.Name, row.RowId));
-    var every = aggregate ? new ChartSeriesBuilder(title) : null;
+    var every = new ChartSeriesBuilder(raidTitle);
 
+    // The walk reuses its DataPoint. Give it to both builders now; the raid line includes unranked names too.
     foreach (var point in walk)
     {
       stop.ThrowIfCancellationRequested();
       var isCrit = LineModifiersParser.IsCrit(point.ModifiersMask);
       var isTwincast = LineModifiersParser.IsTwincast(point.ModifiersMask);
       var isHit = !NonHitTypes.Contains(point.Type ?? string.Empty);
+      every.Add(point, isCrit, isTwincast, isHit);
 
-      every?.Add(point, isCrit, isTwincast, isHit);
       // The walk carries its row identity; the summary row owns its display label and expected total.
       var rowId = point.RowCredit.IsEmpty ? DamageCreditId.Actor(point.Name) : point.RowCredit;
-      if (builders.TryGetValue(rowId, out var builder)) builder.Add(point, isCrit, isTwincast, isHit);
+      if (builders.TryGetValue(rowId, out var match)) match.Add(point, isCrit, isTwincast, isHit);
     }
 
-    var through = windows[^1].EndTime;
-
-    if (every is not null)
+    var lines = new List<RaidReportSeries>(ranked.Count);
+    foreach (var row in ranked)
     {
-      every.Finish();
-      var raidTotal = every.Points.Sum(point => point.TotalPerSecond);
-      if (raidTotal != section.GrandTotal)
+      if (FinishRowSeries(builders[row.RowId], row) is { } line)
+        lines.Add(line);
+    }
+
+    var raid = FinishSeries(every, "Raid total", section.GrandTotal);
+    return new RaidSummarySection
+    {
+      Lane = section.Lane,
+      Title = section.Title,
+      GrandTotal = section.GrandTotal,
+      Rows = section.Rows,
+      Chart = lines.Count == 0 ? null : MakeChart($"Top {ChartSeriesLimit} by {measure}", unit, lines),
+      RaidChart = raid is null ? null : MakeChart(raidTitle, unit + " by every name", [raid], aggregate: true),
+      Note = section.Note
+    };
+
+    RaidReportSeries? FinishRowSeries(ChartSeriesBuilder builder, RaidReportRow row) =>
+      FinishSeries(builder, row.Name, row.Total, row.PlayerKey, row.ShowsPets, row.PagePerson, row.RowId);
+
+    RaidReportSeries? FinishSeries(ChartSeriesBuilder builder, string name, long expected,
+      string? playerKey = null, bool showsPets = false, string? pagePerson = null,
+      DamageCreditId rowId = default)
+    {
+      stop.ThrowIfCancellationRequested();
+      builder.Finish();
+      var total = builder.Points.Sum(point => point.TotalPerSecond);
+      if (total != expected)
       {
         throw new InvalidOperationException(
-            $"The raid report's {section.Title} raid line sums to {raidTotal}, where its table totals {section.GrandTotal}.");
+          $"The raid report's {section.Title} series '{name}' sums to {total}, expected {expected} from the table.");
       }
 
-      return every.Points.Count == 0 ? null : new RaidReportChart
+      return builder.Points.Count == 0 ? null : new RaidReportSeries
       {
-        Title = title,
-        UnitWord = unitWord,
-        FromTime = windows[0].BeginTime,
-        ToTime = through,
-        WindowSeconds = RollingWindow.Seconds,
-        Aggregate = true,
-        Series =
-        [
-          new RaidReportSeries
-          {
-            Name = "Raid total",
-            TotalAmount = raidTotal,
-            Points = ChartPoints(every, through, windows, stop)
-          }
-        ]
+        Name = name,
+        RowId = rowId.IsEmpty ? DamageCreditId.Actor(name) : rowId,
+        ShowsPets = showsPets,
+        PagePerson = pagePerson,
+        PlayerKey = playerKey,
+        TotalAmount = total,
+        Points = ChartPoints(builder, through, windows, stop)
       };
     }
 
-    var series = new List<RaidReportSeries>(ranked.Count);
-    foreach (var row in ranked)
-    {
-      var builder = builders[row.RowId];
-      builder.Finish();
-      var total = builder.Points.Sum(point => point.TotalPerSecond);
-      if (total != row.Total) throw new InvalidOperationException($"The raid report's {section.Title} chart disagrees with its summary.");
-      if (builder.Points.Count == 0) continue;
-
-      series.Add(new RaidReportSeries
-      {
-        Name = row.Name,
-        RowId = row.RowId,
-        ShowsPets = row.ShowsPets,
-        PagePerson = row.PagePerson,
-        PlayerKey = row.PlayerKey,
-        TotalAmount = total,
-        Points = ChartPoints(builder, through, windows, stop)
-      });
-    }
-
-    return series.Count == 0 ? null : new RaidReportChart
+    RaidReportChart MakeChart(string title, string unitWord, IReadOnlyList<RaidReportSeries> series, bool aggregate = false) => new()
     {
       Title = title,
       UnitWord = unitWord,
       FromTime = windows[0].BeginTime,
       ToTime = through,
       WindowSeconds = RollingWindow.Seconds,
+      Aggregate = aggregate,
       Series = series
     };
   }
+
+  private static (string Measure, string Unit) ChartWords(RaidReportLane lane) => lane switch
+  {
+    RaidReportLane.Damage => ("damage dealt", "Damage dealt per second"),
+    RaidReportLane.Healing => ("healing done", "Effective healing per second"),
+    RaidReportLane.Tanking => ("damage taken", "Damage taken per second"),
+    _ => throw new ArgumentOutOfRangeException(nameof(lane))
+  };
 
   private static List<RaidReportPoint> ChartPoints(ChartSeriesBuilder builder, double through,
     List<TimeSegment> windows, CancellationToken stop)
@@ -710,7 +634,7 @@ internal static class RaidReportBuilder
       string.Equals(a.Group, b.Group, StringComparison.OrdinalIgnoreCase) &&
       string.Equals(a.Spell, b.Spell, StringComparison.OrdinalIgnoreCase);
 
-    public int GetHashCode((string Group, string Spell) value) =>
-      HashCode.Combine(value.Group.ToLowerInvariant(), value.Spell.ToLowerInvariant());
+    public int GetHashCode((string Group, string Spell) value) => HashCode.Combine(
+      StringComparer.OrdinalIgnoreCase.GetHashCode(value.Group), StringComparer.OrdinalIgnoreCase.GetHashCode(value.Spell));
   }
 }

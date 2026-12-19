@@ -105,7 +105,7 @@ public sealed class DamageOwnerCreditTest
       CollectionAssert.AreEquivalent(new[] { (alice, "Alice", 100L), (alice, "Alice", 50L), (alice, "", 200L) }, first);
       var second = events[1].Iterator.Select(point => (point.RowCredit, point.Total)).Single();
       Assert.AreEqual((DamageCreditId.Combined("Bob"), 900L), second);
-      var frozen = RaidReportBuilder.Build(new RaidReportRequest(report));
+      var frozen = RaidReportBuilder.Build(new RaidReportRequest(report.Materialize(default)));
       var series = frozen!.Damage.Chart!.Series.Single();
       Assert.AreEqual(alice, series.RowId);
       Assert.AreEqual(350L, series.TotalAmount);
@@ -358,14 +358,13 @@ public sealed class DamageOwnerCreditTest
       return Projection.Index.CaptureMeterInput(Fights, Facts, Start, Start + second);
     }
 
-    internal RaidReportScope PrepareReport()
+    internal RaidReportPreparation PrepareReport()
     {
       var options = RaidReportOptions.Capture(0) with { DamageGroups = new Dictionary<string, int> { ["Alice"] = 1 } };
-      var input = FightSummarySource.Build(Fights, Projection.Index, Facts);
-      return RaidReportScope.Freeze(input, Fights.Select(RaidReportFight.From).ToArray(), options, _timeline);
+      return new RaidReportPreparation(Fights, Fights, Projection.Index, Facts, null, _timeline, options, default);
     }
 
-    internal RaidReportData Report() => RaidReportBuilder.Build(new RaidReportRequest(PrepareReport()))
+    internal RaidReportData Report() => RaidReportBuilder.Build(new RaidReportRequest(PrepareReport().Materialize(default)))
       ?? throw new AssertFailedException("no raid report");
   }
 }

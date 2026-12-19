@@ -42,6 +42,9 @@ namespace EQLogParser
     }
   }
 
+  // Fight ids are assigned again on each pass; the name and start identify a life across passes.
+  internal readonly record struct FightLifeKey(string Name, double BeginTime);
+
   // One derived fight — the re-derivable replacement for a slice of FightManager state.
   // Aggregates are keyed by raw name. FightFactIndex owns exact membership; other lives can interleave.
   // FactEnd is the overlay's new-activity watermark.
@@ -115,6 +118,8 @@ namespace EQLogParser
     public Dictionary<string, NameAgg> PlayerRollup { get; } = [];
     // keyed by raw defender name (matching Fight.PlayerTankTotals)
     public Dictionary<string, NameAgg> TankRollup { get; } = [];
+
+    internal FightLifeKey LifeKey => new(Name, BeginTime);
 
     public double EndTime => LastTime;
 
