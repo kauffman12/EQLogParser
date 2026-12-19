@@ -22,6 +22,7 @@ internal sealed class DamageMeterCalculation
 
   private Dictionary<DerivedFight, Life> _lives = [];
   private readonly Dictionary<string, long> _names = new(StringComparer.OrdinalIgnoreCase);
+  private readonly HashSet<string> _ownerKeys = new(StringComparer.OrdinalIgnoreCase);
   private FightFactIndex _index;
   private DamageFactTable _facts;
   private double _from = double.NaN;
@@ -63,6 +64,7 @@ internal sealed class DamageMeterCalculation
     Activity.Clear();
     _lives.Clear();
     _names.Clear();
+    _ownerKeys.Clear();
     _index = null;
     _facts = null;
     _windowEdge = MeterRecentWindow.NoSecond;
@@ -84,6 +86,7 @@ internal sealed class DamageMeterCalculation
     {
       _lives.Clear();
       _names.Clear();
+      _ownerKeys.Clear();
       ResetTotals();
       _future = double.PositiveInfinity;
       _windowEdge = MeterRecentWindow.NoSecond;
@@ -145,7 +148,7 @@ internal sealed class DamageMeterCalculation
         life.Tank.Recent.Advance(_windowEdge);
         rebuild |= Read(life, input, false, _windowEdge, cancellation);
         rebuild |= Read(life, input, true, _windowEdge, cancellation);
-        if (life.Damage.Activity.Count == 0 && life.Tank.Activity.Count == 0) continue;
+        if (life.Damage.Activity.Keys.Count == 0 && life.Tank.Activity.Keys.Count == 0) continue;
         count++;
         damageSlices.Add(life.Damage);
         tankSlices.Add(life.Tank);
@@ -160,9 +163,9 @@ internal sealed class DamageMeterCalculation
       StatsBuildTrace.Stage(trace, "delta");
       if (count == 0) return null;
       var title = StatsUtil.CombinedPrefix(count, true) + firstName;
-      var damage = _damage.Publish(title, allRanges, damageSlices, _windowEdge, out var damageRates);
+      var damage = _damage.Publish(title, allRanges, damageSlices, _windowEdge, input.OwnerLookup, out var damageRates);
       cancellation.ThrowIfCancellationRequested();
-      var tank = _tank.Publish(title, allRanges, tankSlices, _windowEdge, out var tankRates);
+      var tank = _tank.Publish(title, allRanges, tankSlices, _windowEdge, input.OwnerLookup, out var tankRates);
       cancellation.ThrowIfCancellationRequested();
       _recentUnresolved = _damage.RecentUnresolved + _tank.RecentUnresolved;
       var result = new DamageOverlayStats
@@ -196,7 +199,6 @@ internal sealed class DamageMeterCalculation
     var end = tanking ? life.Input.TankCount : life.Input.DamageCount;
     if (end < through) throw new InvalidOperationException("Meter projection moved behind its cursor");
     if (through == end) return false;
-    var changed = new HashSet<string>(StringComparer.Ordinal);
     var backwards = false;
     while (through < end)
     {
@@ -224,17 +226,53 @@ internal sealed class DamageMeterCalculation
         RememberName(attacker, input.Index);
         RememberName(defender, input.Index);
         var hit = input.Index.ReadMeterHit(fact, input.Facts);
+        if (!tanking) hit = CanonicalizeOwner(hit);
         backwards |= slice.Add(hit, tanking, _filter, windowEdge);
         totals.AddAmounts(hit, _filter);
-        changed.Add(tanking ? hit.Defender : hit.Attacker);
       }
       through += ordinals.Length;
     }
-    foreach (var name in changed) totals.AddActivity(name, slice.Activity[name]);
+    if (slice.Activity.NeedsReplay)
+    {
+      // Only reordered multi-owner actors need a prefix replay; their already-published coverage can shrink.
+      RestoreOwnerRuns(life, input, end, cancellation);
+      backwards = true;
+    }
     totals.AddBounds(slice);
     if (tanking) life.TankThrough = through;
     else life.DamageThrough = through;
     return backwards;
+  }
+
+  private MeterHit CanonicalizeOwner(MeterHit hit)
+  {
+    // Keep the same key across lives and deltas. Null and empty still carry different fallback meanings.
+    if (!hit.Ownership.IsOwned) return hit;
+    if (_ownerKeys.TryGetValue(hit.Ownership.Owner!, out var owner))
+      return hit with { Ownership = HitOwnership.Owned(owner) };
+    _ownerKeys.Add(hit.Ownership.Owner!);
+    return hit;
+  }
+
+  private void RestoreOwnerRuns(Life life, MeterFactInput input, int end, CancellationToken cancellation)
+  {
+    var hits = new List<MeterHit>();
+    var activity = life.Damage.Activity;
+    for (var from = 0; from < end;)
+    {
+      cancellation.ThrowIfCancellationRequested();
+      var ordinals = input.Index.ReadMeterOrdinals(life.Input.Source, false, from, end);
+      foreach (var ordinal in ordinals)
+      {
+        if (ordinal < input.FirstOrdinal) continue;
+        var fact = input.Facts.At(ordinal);
+        if (fact.TimeS < input.From || fact.TimeS > input.To) continue;
+        var hit = input.Index.ReadMeterHit(fact, input.Facts);
+        if (activity.NeedsReplayFor(hit.Attacker)) hits.Add(CanonicalizeOwner(hit));
+      }
+      from += ordinals.Length;
+    }
+    activity.Replay(hits.OrderBy(hit => hit.Time));
   }
 
   private static void ApplySpecials(CombinedStats stats, PlayerStats raid)

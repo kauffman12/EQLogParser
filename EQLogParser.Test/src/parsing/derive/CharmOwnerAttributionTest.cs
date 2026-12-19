@@ -39,7 +39,7 @@ public class CharmOwnerAttributionTest
     Assert.IsNotNull(summary?.DamageStats);
     var combined = summary.DamageStats;
     Assert.AreEqual(1400L, combined.StatsList.Single(row => row.Name == Self + " +Pets").Total);
-    Assert.IsTrue(combined.Children.TryGetValue(Self + " +Pets", out var children));
+    Assert.IsTrue(combined.Children.TryGetValue(DamageCreditId.Combined(Self), out var children));
     Assert.AreEqual(400L, children.Single(row => row.OrigName == Pet).Total);
     Assert.AreEqual(1000L, children.Single(row => row.OrigName == Self).Total);
     Assert.IsFalse(combined.StatsList.Any(row => row.Name == Pet), "the charm pet must not remain a standalone damage row");
@@ -82,8 +82,8 @@ public class CharmOwnerAttributionTest
     Assert.AreEqual(2100L, damage.RaidStats.Total, "a hand-off must neither drop nor duplicate damage");
     Assert.AreEqual(1100L, damage.StatsList.Single(row => row.Name == Self + " +Pets").Total);
     Assert.AreEqual(1000L, damage.StatsList.Single(row => row.Name == "Teferi +Pets").Total);
-    var firstPet = damage.Children[Self + " +Pets"].Single(row => row.OrigName == Pet);
-    var secondPet = damage.Children["Teferi +Pets"].Single(row => row.OrigName == Pet);
+    var firstPet = damage.Children[DamageCreditId.Combined(Self)].Single(row => row.OrigName == Pet);
+    var secondPet = damage.Children[DamageCreditId.Combined("Teferi")].Single(row => row.OrigName == Pet);
     Assert.AreNotSame(firstPet, secondPet);
     Assert.AreEqual(1100L, firstPet.Total);
     Assert.AreEqual(1000L, secondPet.Total);
@@ -134,7 +134,7 @@ public class CharmOwnerAttributionTest
       double.NegativeInfinity, double.PositiveInfinity);
     Assert.IsNotNull(summary?.DamageStats);
     Assert.AreEqual(400L, summary.DamageStats.StatsList.Single(row => row.Name == Self + " +Pets").Total);
-    Assert.AreEqual(400L, summary.DamageStats.Children[Self + " +Pets"].Single(row => row.Name == Pet).Total);
+    Assert.AreEqual(400L, summary.DamageStats.Children[DamageCreditId.Combined(Self)].Single(row => row.Name == Pet).Total);
     Assert.IsNotNull(summary.TankStats);
     Assert.AreEqual(700L, summary.TankStats.StatsList.Single(row => row.Name == Pet).Total);
     var input = cache.Index.CaptureMeterInput(rows, run.Facts, double.NegativeInfinity, double.PositiveInfinity);

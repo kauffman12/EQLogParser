@@ -33,17 +33,10 @@ namespace EQLogParser
     private int _plotLines;
     private int _plotPoints;
 
-    private readonly Dictionary<string, List<DataPoint>> _playerPetValues = [];
-    private readonly Dictionary<string, List<DataPoint>> _playerValues = [];
-    private readonly Dictionary<string, List<DataPoint>> _petValues = [];
+    private readonly Dictionary<DamageCreditId, List<DataPoint>> _playerPetValues = [];
+    private readonly Dictionary<string, List<DataPoint>> _playerValues = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<DamageContributorId, List<DataPoint>> _petValues = [];
     private readonly Dictionary<string, List<DataPoint>> _raidValues = [];
-    /* Which pet names belong to which player, used only as a set - the byte it used to carry was never read. */
-    private readonly Dictionary<string, HashSet<string>> _hasPets = [];
-
-    /* "player +Pets" is a pure function of the player name, and this loop asked for it millions of times per redraw; see AddDataPoints. */
-    private const string PetTotalSuffix = " +Pets";
-    private string _petTotalKey;
-    private string _petTotalName;
     private string _currentChoice;
     private string _currentViewOption;
     private int _currentTopCount = 5;
@@ -92,7 +85,6 @@ namespace EQLogParser
       _playerValues.Clear();
       _petValues.Clear();
       _raidValues.Clear();
-      _hasPets.Clear();
       _selectedGroups = null;
 
       Reset();
@@ -106,18 +98,18 @@ namespace EQLogParser
      */
     private string _lastUpdateKey;
 
-    /* True while the chart holds the aggregates that key describes: with no data behind it, there is nothing to skip on. */
     private bool _hasAppliedData;
 
-    /* Set when a pass was dropped as a duplicate, so the completion line says why it drew nothing. */
     private bool _skippedDuplicate;
 
     internal void HandleUpdateEvent(DataPointEvent e)
     {
       var action = e.Action;
       var watch = Stopwatch.StartNew();
+    /* True while the chart holds the aggregates that key describes: with no data behind it, there is nothing to skip on. */
 
       _skippedDuplicate = false;
+    /* Set when a pass was dropped as a duplicate, so the completion line says why it drew nothing. */
       _plotLines = 0;
       _plotPoints = 0;
 
@@ -147,9 +139,6 @@ namespace EQLogParser
             if (ChartUpdateQuestion.IsRepeat(key, _lastUpdateKey, _hasAppliedData))
             {
               _skippedDuplicate = true;
-              // Debug, not Info: a skip is the healthy case (a repeated gesture, a duplicate announce), so printing it at
-              // all costs nothing and printing it in a player's log would teach them to wonder. The line exists for the
-              // "three asks arrived" vs "one ask, three builds" question, which is asked with Debug on.
               Log.Debug($"chart.update skipped: {GetType().Name} was asked the question it just answered "
                        + $"(data generation {e.DataGeneration}, nothing rebuilt since)");
             }
@@ -158,6 +147,9 @@ namespace EQLogParser
               Clear();
               _selectedGroups = e.SelectedGroups;
               AddDataPoints(e.Iterator, e.Selected);
+              // Debug, not Info: a skip is the healthy case (a repeated gesture, a duplicate announce), so printing it at
+              // all costs nothing and printing it in a player's log would teach them to wonder. The line exists for the
+              // "three asks arrived" vs "one ask, three builds" question, which is asked with Debug on.
               _lastUpdateKey = key;
               _hasAppliedData = true;
             }
@@ -171,11 +163,6 @@ namespace EQLogParser
       }
       finally
       {
-        /*
-         * One line, and only for a pass a person could feel. The sizes go on it because "1,289 ms" is diagnostic only next to "…for 7 lines
-         * and 84,000 points": the milliseconds say whether, the numbers say whether the fix is to draw less or to build somewhere else.
-         * The per-phase breakdown this used to print went with the perf layer; what survives is the question it was assembled to answer.
-         */
         if (watch.Elapsed.TotalMilliseconds >= SlowUpdateMs)
         {
           Log.Debug($"chart.redraw slow: {GetType().Name} {action} took {watch.Elapsed.TotalMilliseconds:F0} ms"
@@ -184,6 +171,11 @@ namespace EQLogParser
         }
       }
     }
+        /*
+         * One line, and only for a pass a person could feel. The sizes go on it because "1,289 ms" is diagnostic only next to "…for 7 lines
+         * and 84,000 points": the milliseconds say whether, the numbers say whether the fix is to draw less or to build somewhere else.
+         * The per-phase breakdown this used to print went with the perf layer; what survives is the question it was assembled to answer.
+         */
 
     private void AutoSelectViewOption(List<GroupEntry> selectedGroups, List<PlayerStats> selected)
     {
@@ -198,7 +190,6 @@ namespace EQLogParser
       }
       else
       {
-        // No groups — switch to player + pets view (whether players selected or nothing)
         var idx = _viewOptions.TrySetSelectedByName(Labels.PetPlayerOption);
         if (idx >= 0) petOrPlayerList.SelectedIndex = idx;
       }
@@ -207,50 +198,41 @@ namespace EQLogParser
     private void EventsThemeChanged(string _)
     {
       dateLabel.FontSize = ThemeConfig.CurrentFontSize - 1;
+        // No groups — switch to player + pets view (whether players selected or nothing)
       numLabel.FontSize = ThemeConfig.CurrentFontSize;
     }
 
     private void AddDataPoints(RecordGroupCollection recordIterator, List<PlayerStats> selected = null)
     {
-      var petData = new Dictionary<string, ChartSeriesBuilder>();
-      var playerData = new Dictionary<string, ChartSeriesBuilder>();
-      var totalPlayerData = new Dictionary<string, ChartSeriesBuilder>();
+      var petData = new Dictionary<DamageContributorId, ChartSeriesBuilder>();
+      var playerData = new Dictionary<string, ChartSeriesBuilder>(StringComparer.OrdinalIgnoreCase);
+      var totalPlayerData = new Dictionary<DamageCreditId, ChartSeriesBuilder>();
       var raid = new ChartSeriesBuilder("Raid");
 
       foreach (var dataPoint in recordIterator)
       {
-        var playerName = dataPoint.PlayerName ?? dataPoint.Name;
+        var row = RowOf(dataPoint);
 
-        /* Rebuilt only when the name changes rather than allocated per record: a redraw of a big parse made 4.66M of these strings, and the GC
-           cost is charged to the whole application, not just to this walk. */
-        if (_petTotalKey != playerName)
-        {
-          _petTotalKey = playerName;
-          _petTotalName = playerName + PetTotalSuffix;
-        }
-
-        var totalName = _petTotalName;
-
-        /* Tested once for the record instead of once per series: two bit tests and a string lookup that four series were each repeating. */
         var isCrit = LineModifiersParser.IsCrit(dataPoint.ModifiersMask);
         var isTwincast = LineModifiersParser.IsTwincast(dataPoint.ModifiersMask);
         var isHit = !MissTypes.ContainsKey(dataPoint.Type);
 
         raid.Add(dataPoint, isCrit, isTwincast, isHit);
 
-        if (!totalPlayerData.TryGetValue(totalName, out var totalAggregate))
+        if (!totalPlayerData.TryGetValue(row, out var totalAggregate))
         {
-          totalAggregate = new ChartSeriesBuilder(totalName, playerName);
-          totalPlayerData[totalName] = totalAggregate;
+          totalAggregate = new ChartSeriesBuilder(row.DisplayName, row.Person, row);
+          totalPlayerData[row] = totalAggregate;
         }
 
         totalAggregate.Add(dataPoint, isCrit, isTwincast, isHit);
 
-        if (dataPoint.PlayerName == null)
+        if (dataPoint.PlayerName is null)
         {
           if (!playerData.TryGetValue(dataPoint.Name, out var aggregate))
           {
-            aggregate = new ChartSeriesBuilder(dataPoint.Name, dataPoint.Name);
+            aggregate = new ChartSeriesBuilder(dataPoint.Name, dataPoint.Name,
+              DamageCreditId.Actor(dataPoint.Name));
             playerData[dataPoint.Name] = aggregate;
           }
 
@@ -258,17 +240,11 @@ namespace EQLogParser
         }
         else
         {
-          if (!_hasPets.TryGetValue(totalName, out var value))
+          var pet = new DamageContributorId(dataPoint.Name, dataPoint.PlayerName);
+          if (!petData.TryGetValue(pet, out var petAggregate))
           {
-            value = [];
-            _hasPets[totalName] = value;
-          }
-
-          value.Add(dataPoint.Name);
-          if (!petData.TryGetValue(dataPoint.Name, out var petAggregate))
-          {
-            petAggregate = new ChartSeriesBuilder(dataPoint.Name, playerName);
-            petData[dataPoint.Name] = petAggregate;
+            petAggregate = new ChartSeriesBuilder(dataPoint.Name, dataPoint.PlayerName, row);
+            petData[pet] = petAggregate;
           }
 
           petAggregate.Add(dataPoint, isCrit, isTwincast, isHit);
@@ -288,7 +264,7 @@ namespace EQLogParser
     {
       _lastSelected = selected;
 
-      Dictionary<string, List<DataPoint>> workingData;
+      IEnumerable<List<DataPoint>> workingData;
 
       var selectedLabel = "Selected Player(s)";
       var nonSelectedLabel = " Player(s)";
@@ -296,24 +272,24 @@ namespace EQLogParser
       switch (selectedName)
       {
         case Labels.PetPlayerOption:
-          workingData = _playerPetValues;
+          workingData = _playerPetValues.Values;
           selectedLabel = "Selected Player +Pets(s)";
           nonSelectedLabel = " Player +Pets(s)";
           break;
         case Labels.PlayerOption:
-          workingData = _playerValues;
+          workingData = _playerValues.Values;
           break;
         case Labels.PetOption:
-          workingData = _petValues;
+          workingData = _petValues.Values;
           selectedLabel = "Selected Pet(s)";
           nonSelectedLabel = " Pet(s)";
           break;
         case Labels.ByGroupOption:
-          workingData = _playerPetValues;
+          workingData = _playerPetValues.Values;
           selectedLabel = "Selected Group(s)";
           break;
         case Labels.RaidOption:
-          workingData = _raidValues;
+          workingData = _raidValues.Values;
           break;
         default:
           workingData = [];
@@ -324,40 +300,40 @@ namespace EQLogParser
       List<List<DataPoint>> sortedValues;
       if (selectedName == Labels.RaidOption)
       {
-        sortedValues = [.. workingData.Values];
+        sortedValues = [.. workingData];
         label = sortedValues.Count > 0 ? "Raid" : Labels.NoData;
       }
       else if (selectedName == Labels.ByGroupOption)
       {
-        sortedValues = AggregateGroups(workingData);
+        sortedValues = AggregateGroups(_playerPetValues);
         label = sortedValues.Count > 0 ? selectedLabel : Labels.NoData;
       }
       else if (selected == null || selected.Count == 0)
       {
-        sortedValues = [.. workingData.Values.OrderByDescending(values => values[^1].Total).Take(_currentTopCount)];
+        sortedValues = [.. workingData.OrderByDescending(values => values[^1].Total).Take(_currentTopCount)];
         label = sortedValues.Count > 0 ? "Top " + sortedValues.Count + nonSelectedLabel : Labels.NoData;
       }
       else
       {
-        var names = selected.Select(stats => stats.OrigName).ToHashSet();
-        sortedValues = workingData.Values.Where(values =>
+        var names = selected.Select(stats => stats.OrigName ?? stats.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var rows = selected.Where(stats => !stats.CreditRow.IsEmpty).Select(stats => stats.CreditRow).ToHashSet();
+        var untyped = selected.Where(stats => stats.CreditRow.IsEmpty).Select(stats => stats.OrigName ?? stats.Name)
+          .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var top = selected.Where(stats => stats.IsTopLevel).Select(stats => stats.CreditRow).ToHashSet();
+        var contributors = selected.Where(stats => !stats.IsTopLevel && !stats.CreditRow.IsEmpty)
+          .Select(stats => new DamageContributorId(stats.Name, stats.CreditRow.Person)).ToHashSet();
+        sortedValues = workingData.Where(values =>
         {
-          var pass = false;
-          var first = values.First();
-          if (selectedName == Labels.PetPlayerOption)
+          var first = values[0];
+          var row = RowOf(first);
+          return selectedName switch
           {
-            pass = names.Contains(first.PlayerName) || (_hasPets.ContainsKey(first.Name) &&
-            names.FirstOrDefault(name => _hasPets[first.Name].Contains(name)) is not null);
-          }
-          else if (selectedName == Labels.PlayerOption)
-          {
-            pass = names.Contains(first.Name);
-          }
-          else if (selectedName == Labels.PetOption)
-          {
-            pass = names.Contains(first.Name) || names.Contains(first.PlayerName);
-          }
-          return pass;
+            Labels.PetPlayerOption => rows.Contains(row) || untyped.Contains(row.Person),
+            Labels.PlayerOption => names.Contains(first.Name),
+            Labels.PetOption => top.Contains(row) || contributors.Contains(new DamageContributorId(first.Name, first.PlayerName))
+              || untyped.Contains(first.Name) || untyped.Contains(first.PlayerName),
+            _ => false
+          };
         }).Take(10).ToList();
 
         label = sortedValues.Count > 0 ? selectedLabel : Labels.NoData;
@@ -378,15 +354,14 @@ namespace EQLogParser
 
       var series = BuildCollection(sortedValues);
 
-      /* Handing the control a whole new collection is the one line in this file that is not ours. */
       sfLineChart.Series = series;
     }
 
-    /// <summary>
-    /// Aggregates per-player data series into group-level series.
-    /// Each group becomes a single line with values summed across all members at each time tick.
-    /// </summary>
-    private List<List<DataPoint>> AggregateGroups(Dictionary<string, List<DataPoint>> playerData)
+    private static DamageCreditId RowOf(DataPoint point) =>
+      point.RowCredit.IsEmpty ? DamageCreditId.ForHit(point.Name, point.PlayerName, false) : point.RowCredit;
+
+    /// <summary>Sums member series by log second.</summary>
+    private List<List<DataPoint>> AggregateGroups(Dictionary<DamageCreditId, List<DataPoint>> playerData)
     {
       return ChartAggregation.AggregateGroups(playerData, _selectedGroups);
     }
@@ -403,6 +378,7 @@ namespace EQLogParser
           yPath = "ValuePerSecond";
           break;
         case "Aggregate Damage":
+      /* Handing the control a whole new collection is the one line in this file that is not ours. */
         case "Aggregate Damaged":
         case "Aggregate Healing":
           yPath = "Total";
@@ -444,7 +420,6 @@ namespace EQLogParser
           break;
       }
 
-      /* What the control was asked to draw, since line count and point count are what its own work scales with. */
       var points = 0;
       var rolling = yPath is "RollingDps" or "RollingTotal";
       var through = _raidValues.TryGetValue("Raid", out var raid) && raid.Count > 0
@@ -456,8 +431,9 @@ namespace EQLogParser
         var plotted = rolling ? ChartRollingSeries.Build(value, through) : value;
         points += plotted.Count;
 
-        var name = value.First().Name;
-        name = ((_currentViewOption == Labels.PetPlayerOption) && !_hasPets.ContainsKey(name)) ? name.Split(' ')[0] : name;
+        var first = value[0];
+        var name = first.Name;
+        if (_currentViewOption == Labels.PetOption) name = $"{name} ({first.PlayerName})";
         var series = new FastLineSeries
         {
           Label = name,
@@ -474,6 +450,7 @@ namespace EQLogParser
            */
           EnableAnimation = false,
         };
+      /* What the control was asked to draw, since line count and point count are what its own work scales with. */
 
         collection.Add(series);
       }
@@ -616,7 +593,8 @@ namespace EQLogParser
                   break;
               }
 
-              data.Add([chartData.CurrentTime, Math.Round(chartValue, 2), chartData.Name]);
+              data.Add([chartData.CurrentTime, Math.Round(chartValue, 2),
+                _currentViewOption == Labels.PetOption ? series.Label : chartData.Name]);
             }
           }
         }
@@ -628,8 +606,8 @@ namespace EQLogParser
       }
     }
 
-    private static void FinishSeries(Dictionary<string, ChartSeriesBuilder> builders,
-      Dictionary<string, List<DataPoint>> values)
+    private static void FinishSeries<TKey>(Dictionary<TKey, ChartSeriesBuilder> builders,
+      Dictionary<TKey, List<DataPoint>> values)
     {
       foreach (var (name, builder) in builders)
       {

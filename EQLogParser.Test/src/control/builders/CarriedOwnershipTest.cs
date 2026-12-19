@@ -6,12 +6,12 @@ namespace EQLogParser;
 /*
  * What a cell cache has to know about ownership — three tests, one of which exists because it disproved the assumption behind it.
  *
- * `DamageStatsBuilder` places a record on a ROW using its own owner word (`AttackerOwner`, per-record) and two learned maps (`_petToPlayer`,
- * `_playerPets`). Two facts follow, and they point at different cache designs:
+ * `DamageStatsBuilder` places a record on a ROW using explicit timed ownership plus one build-wide fallback answer. Two facts follow, and they point
+ * at different cache designs:
  *
- *  - **Within one build, placement is order-free.** Learning happens in the grouping pass, which sweeps every block of the selection before any
- *    record is counted, so the maps are complete by the time placement runs. A cell therefore does NOT need "what my prefix had learned so far"; it
- *    needs the maps of the whole selection, computed once and stamped with it. (Test: `OrderInsideOneBuildDoesNotMoveDamageBecauseLearningIsAPrePass`.)
+ *  - **Within one build, placement is order-free.** Ownership is collected in a prepass over every block, before any record is counted, so the
+ *    fallback answer is complete when placement runs. A cell therefore does NOT need "what my prefix had learned so far"; it needs the whole selection's
+ *    answer, computed once and stamped with it. (Test: `OrderInsideOneBuildDoesNotMoveDamageBecauseLearningIsAPrePass`.)
  *  - **Placement depends on the SELECTION containing the teaching record.** A window or row set that omits every line naming an owner answers on the
  *    pet's own name — same record, different row, nothing thrown. That is the real hazard for cached cells: a cell computed over a narrower selection
  *    than the one being answered may disagree with the live walk, which is why cell identity carries the selection stamp (and why the answer stamp,
@@ -30,8 +30,8 @@ public class CarriedOwnershipTest
   private const double T0 = FixtureTime.Base;
 
   /*
-   * One row of fight content: the same pet name attacking twice, once on a line that names its owner ("Fido" as Reisil's pet) and once on a line
-   * that does not. The first is what teaches the walk; the second is placed by whatever has been learned when it arrives.
+   * One row of fight content: the same pet name attacking twice, once with explicit timed ownership ("Fido" as Reisil's pet) and once on a bare
+   * record. The first teaches the build; the second is placed by the whole-selection fallback answer.
    */
   private static Fight PetFight(double teachAt, double bareAt, uint teachAmount, uint bareAmount)
   {
@@ -46,7 +46,11 @@ public class CarriedOwnershipTest
     };
 
     var claim = new ActionGroup { BeginTime = teachAt };
-    claim.Actions.Add(new DamageRecord { Attacker = "Fido", AttackerOwner = "Reisil", Defender = "an ice lion", Total = teachAmount, Type = Labels.Melee, SubType = Labels.Melee });
+    claim.Actions.Add(new DamageRecord
+    {
+      Attacker = "Fido", AttackerOwner = "Reisil", AttackerOwnerResolved = true, Defender = "an ice lion",
+      Total = teachAmount, Type = Labels.Melee, SubType = Labels.Melee
+    });
     fight.DamageBlocks.Add(claim);
 
     var bare = new ActionGroup { BeginTime = bareAt };

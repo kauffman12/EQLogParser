@@ -68,7 +68,7 @@ internal sealed class RaidReportScope
     EntityTimeline? timeline = null, HealFactTable? healFacts = null, CancellationToken stop = default)
   {
     var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-    var attackers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    var unresolvedAttackers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     foreach (var fight in input.Fights)
     {
@@ -80,8 +80,10 @@ internal sealed class RaidReportScope
         foreach (var action in block.Actions)
         {
           if (action is not DamageRecord record) continue;
-          Add(attackers, record.Attacker);
-          Add(names, record.AttackerOwner);
+          Add(names, record.Attacker);
+          var owner = record.AttackerOwner;
+          Add(names, owner);
+          if (HitOwnership.FromRecord(record).State == HitOwnershipState.Unresolved) Add(unresolvedAttackers, record.Attacker);
         }
       }
     }
@@ -95,14 +97,13 @@ internal sealed class RaidReportScope
 
     var spells = SpellCountBuilder.CaptureReportSpells(input.AllRanges, stop);
     foreach (var spell in spells) Add(names, spell.Actor);
-    names.UnionWith(attackers);
     names.UnionWith(targets);
 
+    // Only inputs without a projected owner answer may use a name-only fallback.
     var owners = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-    foreach (var attacker in attackers)
+    foreach (var attacker in unresolvedAttackers)
     {
-      var owner = timeline is null ? IdentityLookup.OwnerOf(attacker)
-        : timeline.OwnerOf(attacker, double.PositiveInfinity) ?? PlayerRegistry.Instance.GetPlayerFromPet(attacker);
+      var owner = DamageOwnerEvidence.SavedLookup(attacker);
       owners[attacker] = owner;
       Add(names, owner);
     }

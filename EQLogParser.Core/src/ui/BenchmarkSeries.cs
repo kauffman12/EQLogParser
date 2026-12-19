@@ -26,7 +26,7 @@ internal static class BenchmarkSeries
       }
       if (baseTotal > 0)
         columns.Add(new BenchmarkBar((int)(stats.Total / (double)baseTotal * 100), name,
-          StatsUtil.FormatTotals(stats.Total, 1), theClass, isFirst, stats.Name.Contains(" +Pets")));
+          StatsUtil.FormatTotals(stats.Total, 1), theClass, isFirst, stats.IsCombinedDamageRow));
     }
     return columns;
   }

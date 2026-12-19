@@ -763,6 +763,7 @@ namespace EQLogParser
                   {
                     _raidTotals.Total += record.Total;
                     var stats = StatsUtil.CreatePlayerStats(individualStats, record.Healer);
+                    stats.CreditRow = DamageCreditId.Actor(record.Healer);
                     StatsUtil.UpdateHealStats(stats, record);
                     BusyTimePolicy.Note(stats, block.BeginTime);
 

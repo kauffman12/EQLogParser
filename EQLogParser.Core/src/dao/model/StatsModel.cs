@@ -10,6 +10,9 @@ namespace EQLogParser
     public long Avg { get; set; }
     public string Name { get; set; }
     public string PlayerName { get; set; }
+
+    /// <summary>The board row this hit earns, as an identity rather than a display name or suffix.</summary>
+    public DamageCreditId RowCredit { get; set; }
     public int ModifiersMask { get; set; }
     public long Total { get; set; }
     public string Type { get; set; }
@@ -139,7 +142,7 @@ namespace EQLogParser
     public PlayerStats RaidStats { get; init; }
     public Dictionary<string, string> PlayerClasses { get; init; }
     public List<string> UniqueClasses { get; } = [];
-    public Dictionary<string, List<PlayerStats>> Children { get; } = [];
+    public Dictionary<DamageCreditId, List<PlayerStats>> Children { get; } = [];
   }
 
 
@@ -300,6 +303,10 @@ namespace EQLogParser
     public PlayerStats MoreStats { get; set; }
     public bool IsTopLevel { get; set; } = true;
     public string OrigName { get; set; }
+
+    /// <summary>The board row this damage result earns, when the producer knows it. Empty means the row's own name is its identity.</summary>
+    internal DamageCreditId CreditRow { get; set; }
+    internal bool IsCombinedDamageRow => IsTopLevel && CreditRow.Kind == DamageCreditRowKind.OwnerCombined;
     public double MaxTime { get; set; }
     public double MinTime { get; set; }
     public double MaxBeginTime { get; set; }

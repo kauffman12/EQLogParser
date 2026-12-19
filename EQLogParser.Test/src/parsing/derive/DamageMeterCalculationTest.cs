@@ -154,23 +154,59 @@ public partial class DamageMeterCalculationTest
   [TestMethod]
   public void FallbackOwnershipChangesRegroupTheSavedAmountsWithoutNewDamage()
   {
-    var saved = IdentityLookup.LiveOwner;
-    try
-    {
-      var owner = "Illuminai";
-      IdentityLookup.LiveOwner = name => name == "Fluffy" ? owner : null;
-      var log = new Capture();
-      log.Timeline.SetIdentity("Fluffy", IdentityKind.Pet, RuleStrength.Manual, "manual");
-      log.Add("Fluffy", "a rat", 0, 100);
-      log.Add("Illuminai", "a rat", 1, 200);
-      log.Check(2);
-      owner = "Bithika";
-      log.Check(2);
-    }
-    finally
-    {
-      IdentityLookup.LiveOwner = saved;
-    }
+    PlayerRegistry.Instance.AddPetToPlayer("Fluffy", "Illuminai", init: true);
+    var log = new Capture();
+    log.Timeline.SetIdentity("Fluffy", IdentityKind.Pet, RuleStrength.Manual, "manual");
+    log.Timeline.SetIdentity("Illuminai`s pet", IdentityKind.Pet, RuleStrength.Manual, "manual");
+    log.Add("Fluffy", "a rat", 0, 180);
+    log.Add("Illuminai", "a rat", 1, 600);
+    log.Add("Illuminai`s pet", "a rat", 1, 120, flags: DamageFact.FlagOwnerInLine);
+    log.Add("a rat", "Fluffy", 2, 300);
+    log.Check(2, compareFresh: true);
+    var frozen = log.Last ?? throw new AssertFailedException("no meter");
+    var illuminai = DamageCreditId.Combined("Illuminai");
+    var bithika = DamageCreditId.Combined("Bithika");
+    Assert.AreEqual(150L, frozen.DamageRdps.RateFor(illuminai));
+
+    PlayerRegistry.Instance.AddPetToPlayer("Fluffy", "Bithika", init: true);
+    log.Check(2, compareFresh: true);
+    var updated = log.Last ?? throw new AssertFailedException("no meter");
+    Assert.AreEqual(720L, updated.DamageStats.StatsList.Single(row => row.CreditRow == illuminai).Total);
+    Assert.AreEqual(180L, updated.DamageStats.StatsList.Single(row => row.CreditRow == bithika).Total);
+    Assert.AreEqual(120L, updated.DamageRdps.RateFor(illuminai));
+    Assert.AreEqual(30L, updated.DamageRdps.RateFor(bithika));
+    Assert.AreEqual(50L, updated.TankRdps.RateFor(DamageCreditId.Actor("Fluffy")));
+    Assert.AreEqual(150L, frozen.DamageRdps.RateFor(illuminai));
+  }
+
+
+  [TestMethod]
+  public void WithdrawingAndRestoringTheTeachingLifeMovesOnlyUnresolvedCredit()
+  {
+    const string pet = "Illuminai`s pet";
+    var log = new Capture();
+    log.Timeline.SetIdentity(pet, IdentityKind.Pet, RuleStrength.Manual, "manual");
+    PlayerRegistry.Instance.AddPetToPlayer(pet, "Bithika", init: true);
+    log.Add(pet, "a rat", 0, 120, flags: DamageFact.FlagOwnerInLine);
+    log.Add(pet, "a bat", 1, 600);
+    // Supply no affiliation: the ordinary classification sweep would resolve the possessive on both hits.
+    var fights = log.Cache.Project(log.Facts, log.Timeline);
+    Assert.HasCount(2, fights);
+    var index = log.Cache.Index;
+    var both = index.CaptureMeterInput(fights, log.Facts, T0, T0 + 1);
+    var unresolvedOnly = both with { Lives = both.Lives.Where(life => life.Begin > T0).ToArray() };
+    var first = log.Calculation.Update(both);
+    var withdrawn = log.Calculation.Update(unresolvedOnly);
+    var restored = log.Calculation.Update(both);
+    var illuminai = DamageCreditId.Combined("Illuminai");
+    var bithika = DamageCreditId.Combined("Bithika");
+    Assert.AreEqual(120L, first.DamageRdps.RateFor(illuminai));
+    Assert.AreEqual(0L, withdrawn.DamageRdps.RateFor(illuminai));
+    Assert.AreEqual(100L, withdrawn.DamageRdps.RateFor(bithika));
+    Assert.AreEqual(0L, restored.DamageRdps.RateFor(bithika));
+    Assert.AreEqual(120L, restored.DamageRdps.RateFor(illuminai));
+    DamageMeterAssert.Equal(withdrawn, new DamageMeterCalculation().Update(unresolvedOnly));
+    DamageMeterAssert.Equal(restored, new DamageMeterCalculation().Update(both));
   }
 
   [TestMethod]
@@ -239,15 +275,22 @@ public partial class DamageMeterCalculationTest
   {
     var log = new Capture();
     log.Timeline.AddAffiliation(AffiliationKind.Friendly, "a hound", T0, T0 + 10, 9, "R9-charm", "Illuminai");
-    log.Add("a hound", "a rat", 1, 100);
-    log.Check(2);
+    log.Add("a hound", "a rat", 1, 120);
+    log.Check(2, compareFresh: true);
+    var illuminai = DamageCreditId.Combined("Illuminai");
+    var bithika = DamageCreditId.Combined("Bithika");
+    Assert.AreEqual(20L, log.Last!.DamageRdps.RateFor(illuminai));
     var timeline = new EntityTimeline();
     timeline.SetIdentity("Illuminai", IdentityKind.Player, RuleStrength.Manual, "manual");
     timeline.SetIdentity("Bithika", IdentityKind.Player, RuleStrength.Manual, "manual");
     timeline.SetIdentity("a rat", IdentityKind.Npc, RuleStrength.Manual, "manual");
     timeline.AddAffiliation(AffiliationKind.Friendly, "a hound", T0, T0 + 10, 9, "R9-charm", "Bithika");
     log.Timeline = timeline;
-    log.Check(2);
+    log.Check(2, compareFresh: true);
+    Assert.AreEqual(bithika, log.Last!.DamageStats.StatsList.Single().CreditRow);
+    Assert.AreEqual(20L, log.Last.DamageRdps.RateFor(bithika));
+    Assert.AreEqual(0L, log.Last.DamageRdps.RateFor(illuminai));
+    Assert.AreEqual(20L, log.Fresh!.DamageRdps.RateFor(bithika));
   }
 
   [TestMethod]

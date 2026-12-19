@@ -896,7 +896,7 @@ namespace EQLogParser
           else
           {
             // Regular view: Expand to show pets
-            if (CurrentStats.Children.TryGetValue(parentStats.Name, out var childPets))
+            if (CurrentStats.Children.TryGetValue(parentStats.CreditRow, out var childPets))
             {
               e.ChildItems = childPets;
             }

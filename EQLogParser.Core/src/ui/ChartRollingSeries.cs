@@ -56,6 +56,7 @@ internal static class ChartRollingSeries
   {
     Name = identity.Name,
     PlayerName = identity.PlayerName,
+    RowCredit = identity.RowCredit,
     CurrentTime = time,
     DateTime = DateUtil.FromDotNetSeconds(time),
     RollingTotal = total,

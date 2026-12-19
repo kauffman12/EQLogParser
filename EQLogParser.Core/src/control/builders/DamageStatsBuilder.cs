@@ -1,3 +1,5 @@
+#nullable enable annotations
+
 using log4net;
 using System.Collections.Concurrent;
 using System.Globalization;
@@ -16,20 +18,10 @@ namespace EQLogParser
     private readonly object _lock = new();
     private readonly Dictionary<int, byte> _damageGroupIds = [];
     private readonly ConcurrentDictionary<string, int> _playerGroupAssignments = new();
-    private readonly ConcurrentDictionary<string, TimeRange> _playerTimeRanges = new();
-    private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, TimeRange>> _playerSubTimeRanges = new();
+    private readonly DamageOwnerRanges _activity = new();
+    private DamageOwnerCredit _credit = new();
 
-    private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte>> _playerPets = new();
-    private readonly ConcurrentDictionary<string, string> _petToPlayer = new();
-
-    /*
-     * "X +Pets" built once per NAME per build instead of once per RECORD. The walk folded every pet's output onto its owner by
-     * concatenating the row name for each swing — a fresh string millions of times a night (measured: 74 bytes allocated per
-     * record in the walk stage, most of it this suffix and the DD/DoT sub-stat key). The value is exactly what the expression
-     * produced, so no board number can move; only the number of strings built does. Cleared with the build like the maps beside it.
-     */
-    private readonly Dictionary<string, string> _petRowNames = [];
-
+    private DamageValidator _chartFilter;
     private List<List<ActionGroup>> _allDamageGroups;
     private List<List<ActionGroup>> _damageGroups = [];
     private PlayerStats _raidTotals;
@@ -67,13 +59,7 @@ namespace EQLogParser
         {
           Reset();
 
-          /*
-           * The last answer dies with the capture, not with the next build. Its Groups list is a copy of REFERENCES, so Reset's
-           * _damageGroups.Clear() frees nothing from it - measured 2.2M damage records reachable through GetLastStats AFTER a
-           * production clear. The consumers (summary copy path, column chart) ask only between builds, where the fresh event is the
-           * answer; after a clear the boards are blank by law, and a last answer that outlived its log would be the one surface
-           * still showing last night's raid.
-           */
+          // The published event holds its own references to the record groups.
           _lastStatsEvent = null;
 
           if (serverChanged)
@@ -127,12 +113,11 @@ namespace EQLogParser
 
     private void RebuildTotalStatsCore(GenerateStatsOptions options, bool reset, in StatsBuildTrace.Handle trace)
     {
-      ChartDataGeneration = trace.Seq;
-
       if (EventsGenerationStatus?.GetInvocationList().Length > 0)
       {
         lock (_lock)
         {
+          ChartDataGeneration = trace.Seq;
           if (reset)
           {
             _damageGroups = _allDamageGroups ?? [];
@@ -147,13 +132,13 @@ namespace EQLogParser
       }
     }
 
-    // Traced wrapper (see StatsBuildTrace): the door label comes in on the options, the cost and the record count go out on the line.
     internal void BuildTotalStats(GenerateStatsOptions options)
     {
       options.BuildFailed = false;
       var trace = StatsBuildTrace.Begin("damage", options.Source, "full", options.BuildGroup);
       try
       {
+    // Traced wrapper (see StatsBuildTrace): the door label comes in on the options, the cost and the record count go out on the line.
         BuildTotalStatsCore(options, trace);
       }
       finally
@@ -164,9 +149,9 @@ namespace EQLogParser
 
     private void BuildTotalStatsCore(GenerateStatsOptions options, in StatsBuildTrace.Handle trace)
     {
-      ChartDataGeneration = trace.Seq;
       lock (_lock)
       {
+        ChartDataGeneration = trace.Seq;
         try
         {
           _captureSessionId = options.SessionId;
@@ -199,7 +184,7 @@ namespace EQLogParser
             }
 
             _raidTotals.Ranges.Add(new TimeSegment(fight.BeginDamageTime, fight.LastDamageTime));
-            StatsUtil.UpdateRaidTimeRanges(fight.DamageSegments, fight.DamageSubSegments, _playerTimeRanges, _playerSubTimeRanges);
+            _activity.AddFight(fight);
           }
 
           // Once for the whole selection rather than once per fight: merging is idempotent, so adding the same spans
@@ -237,6 +222,7 @@ namespace EQLogParser
              */
             for (var i = 0; i < damageBlocks.Count;)
             {
+              options.Stop.ThrowIfCancellationRequested();
               var blockTime = damageBlocks[i].BeginTime;
 
               if (_raidTotals.Ranges.TimeSegments.Count > rangeIndex && blockTime > _raidTotals.Ranges.TimeSegments[rangeIndex].EndTime)
@@ -264,7 +250,7 @@ namespace EQLogParser
                   {
                     if (action is DamageRecord record)
                     {
-                      UpdatePetMapping(record, options.Scope);
+                      UpdatePetMapping(record, blockTime);
                     }
                   }
                 }
@@ -280,16 +266,16 @@ namespace EQLogParser
                 {
                   if (action is DamageRecord record)
                   {
-                    UpdatePetMapping(record, options.Scope);
+                    UpdatePetMapping(record, blockTime);
                   }
                 }
               }
             }
 
             _damageGroups.Add(newBlock);
+            _credit.Finish(options.Scope?.Owner ?? DamageOwnerEvidence.SavedLookup);
+            _activity.Partition(_selected, _credit, options.Stop);
 
-            // The regrouping above copied every block of the selection; the walk below counts them. Named apart because
-            // a measure/present restructure spends these two very differently (docs/DesignNotes.md -> "The damage board's golden").
             StatsBuildTrace.Stage(trace, "groups");
             ComputeDamageStats(options, trace);
           }
@@ -313,20 +299,19 @@ namespace EQLogParser
       }
     }
 
-    /*
-     * B13: the content generation this builder's groups currently hold -- the trace sequence of the build that wrote them (-1 until a
-     * build has run). Stamped on every chart event so a chart can tell "new data to aggregate" from "the same question again"; see
-     * DataPointEvent.DataGeneration. A build ALWAYS restamps (that is what makes reuse safe), and this builder's groups are written only
-     * inside builds -- the one exception clears them and resets this to -1 with them.
-     */
+    // Stamp each build so the chart can reuse only aggregates from the same generation.
     internal long ChartDataGeneration { get; private set; } = -1;
 
     internal void FireChartEvent(string action, List<PlayerStats> selected = null, List<GroupEntry> selectedGroups = null)
     {
       lock (_lock)
       {
+        var de = new DataPointEvent
+        {
+          Action = action, DataGeneration = ChartDataGeneration,
+          Iterator = CreateChartWalk(_damageGroups)
+        };
         // send update
-        var de = new DataPointEvent { Action = action, DataGeneration = ChartDataGeneration, Iterator = new DamageGroupCollection(_damageGroups) };
 
         if (selected is not null)
         {
@@ -342,18 +327,9 @@ namespace EQLogParser
       }
     }
 
-    // Asked only after this private builder has gathered every pet mapping for the scope.
-    internal string CreditedRow(DamageRecord record)
-    {
-      var owner = RecordOwner(record);
-      return IsOwnRow(record.Attacker, owner) ? record.Attacker : PetRowName(owner ?? record.Attacker);
-    }
-
-    private string RecordOwner(DamageRecord record) => !string.IsNullOrEmpty(record.AttackerOwner) ? record.AttackerOwner
-      : _petToPlayer.TryGetValue(record.Attacker, out var owner) ? owner : null;
-
-    private bool IsOwnRow(string attacker, string owner) =>
-      (owner is null && !_playerPets.ContainsKey(attacker)) || Labels.IsUnassignedOwner(owner);
+    // The dispatcher may walk this after a newer build; bind the credit instance, list and filter now.
+    internal DamageGroupCollection CreateChartWalk(List<List<ActionGroup>> groups) =>
+      new(groups, _chartFilter, _credit.Credit);
 
     private void ComputeDamageStats(GenerateStatsOptions options, in StatsBuildTrace.Handle trace)
     {
@@ -362,22 +338,16 @@ namespace EQLogParser
         _lastStatsEvent = null;
         if (_raidTotals is not null)
         {
-          var childrenStats = new Dictionary<string, Dictionary<string, PlayerStats>>();
-          var topLevelStats = new Dictionary<string, PlayerStats>();
+          var childrenStats = new Dictionary<DamageCreditId, Dictionary<DamageContributorId, PlayerStats>>();
+          var topLevelStats = new Dictionary<DamageCreditId, PlayerStats>();
+          var combinedRows = new Dictionary<DamageCreditId, PlayerStats>();
           var damageValidator = options.Scope?.Damage ?? new DamageValidator(
             AppSettings.IsAssassinateDamageEnabled, AppSettings.IsBaneDamageEnabled, AppSettings.IsDamageShieldDamageEnabled,
             AppSettings.IsFinishingBlowDamageEnabled, AppSettings.IsHeadshotDamageEnabled, AppSettings.IsSlayUndeadDamageEnabled);
-          // A pet name can occur under several charmers in one selection; never share their mutable child rows.
-          // docs/DesignNotes.md → "Charm ownership follows the spell's lands-on-other message".
-          var individualStats = new Dictionary<(string Name, string Owner), PlayerStats>();
-
-          PlayerStats GetRow(string name, string owner = null, string original = null)
-          {
-            var key = (name, owner);
-            if (!individualStats.TryGetValue(key, out var row))
-              individualStats[key] = row = StatsUtil.CreatePlayerStats(name, original);
-            return row;
-          }
+          // A shared pet has one contributor row per credited owner.
+          var contributors = new Dictionary<DamageContributorId, PlayerStats>();
+          // Preserve relative creation order of contributors and aggregate rows for equal-total ranks.
+          var allRows = new List<(PlayerStats Stats, string? Owner)>();
 
           // always start over
           _raidTotals.Total = 0;
@@ -449,14 +419,21 @@ namespace EQLogParser
                   if (action is DamageRecord record)
                   {
                     var isValid = damageValidator.IsValid(record);
-                    var player = RecordOwner(record);
-                    var stats = GetRow(record.Attacker, Labels.IsUnassignedOwner(player) ? null : player);
+                    var ownership = _credit.Resolve(record);
+                    var id = _credit.Credit(record.Attacker, ownership).Row;
+                    var contributor = new DamageContributorId(record.Attacker, ownership.Owner);
+                    if (!contributors.TryGetValue(contributor, out var stats))
+                    {
+                      contributors[contributor] = stats = StatsUtil.CreatePlayerStats(record.Attacker);
+                      stats.CreditRow = id;
+                      allRows.Add((stats, ownership.Owner));
+                    }
 
                     if (record.Type == Labels.Bane && !isValid)
                     {
                       stats.BaneHits++;
 
-                      if (individualStats.TryGetValue((PetRowName(stats.OrigName), null), out var temp))
+                      if (combinedRows.TryGetValue(DamageCreditId.Combined(stats.OrigName), out var temp))
                       {
                         temp.BaneHits++;
                       }
@@ -480,30 +457,27 @@ namespace EQLogParser
                       BusyTimePolicy.Note(stats, block.BeginTime);
 
                       var creditedStats = stats;
-                      if (IsOwnRow(record.Attacker, player))
+                      if (id.Kind == DamageCreditRowKind.Actor)
                       {
-                        topLevelStats[record.Attacker] = stats;
+                        topLevelStats[id] = stats;
                         stats.IsTopLevel = true;
                       }
                       else
                       {
-                        var origName = player ?? record.Attacker;
-                        var aggregateName = PetRowName(origName);
-                        var aggregatePlayerStats = GetRow(aggregateName, original: origName);
+                        if (!combinedRows.TryGetValue(id, out var aggregatePlayerStats))
+                        {
+                          combinedRows[id] = aggregatePlayerStats = StatsUtil.CreatePlayerStats(id.DisplayName, id.Person);
+                          aggregatePlayerStats.CreditRow = id;
+                          allRows.Add((aggregatePlayerStats, null));
+                        }
                         isNewFrame = StatsUtil.CheckNewFrame(prevPlayerTimes, aggregatePlayerStats, block.BeginTime);
                         StatsUtil.UpdateDamageStats(aggregatePlayerStats, record, isNewFrame, isAttackerPet, swing);
                         BusyTimePolicy.Note(aggregatePlayerStats, block.BeginTime);
-                        topLevelStats[aggregateName] = aggregatePlayerStats;
+                        topLevelStats[id] = aggregatePlayerStats;
                         creditedStats = aggregatePlayerStats;
 
-                        if (childrenStats.TryGetValue(aggregateName, out var children))
-                        {
-                          children.TryAdd(stats.Name, stats);
-                        }
-                        else
-                        {
-                          childrenStats[aggregateName] = new Dictionary<string, PlayerStats> { { stats.Name, stats } };
-                        }
+                        if (!childrenStats.TryGetValue(id, out var children)) childrenStats[id] = children = [];
+                        children.TryAdd(contributor, stats);
 
                         stats.IsTopLevel = false;
                       }
@@ -522,7 +496,6 @@ namespace EQLogParser
                       // no chart that could ever ask these rows, so it keeps no amounts at all (see GenerateStatsOptions).
                       if (record.Total > 0 && options.CollectHitTotals)
                       {
-                        // The histogram is not built here: the walk keeps the amount and Attempt turns the list into counts when HitFreqChart asks.
                         subStats.RecordHitTotal(record.Total, isCrit: subStats.CritHits > critHits);
                       }
                     }
@@ -538,36 +511,32 @@ namespace EQLogParser
             _raidTotals.Dps = StatsUtil.RatePerSecond(_raidTotals.Total, _raidTotals.TotalSeconds);
             if (options.Scope is null) StatsUtil.PopulateSpecials(_raidTotals, true);
 
+                        // The histogram is not built here: the walk keeps the amount and Attempt turns the list into counts when HitFreqChart asks.
             var expandedStats = new List<PlayerStats>();
             var uniqueClasses = new HashSet<string>();
             var playerClasses = new Dictionary<string, string>();
-            foreach (var stats in individualStats.Values)
+            // Time the contributors before their parents. The same attacker may have a separate row under each owner.
+            foreach (var (child, owner) in allRows)
             {
-              // The span this row's Sec is read from, which is also what Busy gets cut inside of (see BusyTimePolicy). An aggregate cuts
-              // against the union of its children; a child row asks for its own below, outside the IsTopLevel branch.
-              TimeRange covered;
+              if (!child.IsTopLevel) BusyTimePolicy.Apply(child, _activity.Apply(child, owner, startTime, stopTime));
+            }
 
+            foreach (var (stats, owner) in allRows)
+            {
               if (_playerGroupAssignments.TryGetValue(stats.OrigName, out var cachedGroup))
               {
                 stats.AssignedGroup = cachedGroup;
               }
 
-              if (stats.IsTopLevel && topLevelStats.ContainsKey(stats.Name))
+              if (stats.IsTopLevel && topLevelStats.TryGetValue(stats.CreditRow, out var top) && ReferenceEquals(top, stats))
               {
-                if (childrenStats.TryGetValue(stats.Name, out var children))
+                TimeRange covered;
+                if (childrenStats.TryGetValue(stats.CreditRow, out var children))
                 {
                   var timeRange = new TimeRange();
                   foreach (var child in children.Values)
                   {
-                    // update before using _playerTimeRanges
-                    StatsUtil.UpdateAllStatsTimeRanges(child, _playerTimeRanges, _playerSubTimeRanges, startTime, stopTime);
-
-                    if (_playerTimeRanges.TryGetValue(child.Name, out var range))
-                    {
-                      timeRange.Add(range);
-                      child.Ranges = new TimeRange(range.TimeSegments);
-                    }
-
+                    timeRange.Add(child.Ranges);
                     expandedStats.Add(child);
                     _raidTotals.ResistCounts.TryGetValue(child.Name, out var childResists);
 
@@ -591,11 +560,12 @@ namespace EQLogParser
                 else
                 {
                   expandedStats.Add(stats);
-                  covered = StatsUtil.UpdateAllStatsTimeRanges(stats, _playerTimeRanges, _playerSubTimeRanges, startTime, stopTime);
+                  covered = _activity.Apply(stats, owner, startTime, stopTime);
                 }
 
                 // Group View unions the same coverage used for this row's Sec and Busy.
                 if (covered is not null) stats.Ranges = covered;
+                BusyTimePolicy.Apply(stats, covered);
 
                 _raidTotals.ResistCounts.TryGetValue(stats.Name, out var resists);
                 StatsUtil.UpdateCalculations(stats, _raidTotals, resists);
@@ -605,13 +575,6 @@ namespace EQLogParser
                   stats.Special = special2;
                 }
               }
-              else
-              {
-                // An expanded child: timed already by its parent's pass, and asked again only for the span to cut against.
-                covered = StatsUtil.UpdateAllStatsTimeRanges(stats, _playerTimeRanges, _playerSubTimeRanges, startTime, stopTime);
-              }
-
-              BusyTimePolicy.Apply(stats, covered);
 
               var playerClass = options.Scope is { } scope ? scope.ClassAt(stats.OrigName, lastTime)
                 : PlayerRegistry.Instance.GetPlayerClass(stats.OrigName, lastTime);
@@ -659,20 +622,17 @@ namespace EQLogParser
                 var stats = combined.StatsList[i];
                 stats.Rank = Convert.ToUInt16(i + 1);
 
-                if (childrenStats.TryGetValue(stats.Name, out var children))
+                if (childrenStats.TryGetValue(stats.CreditRow, out var children))
                 {
                   var sortedChildren = new List<PlayerStats>(children.Values);
                   sortedChildren.Sort(static (a, b) => b.Total.CompareTo(a.Total));
-                  combined.Children.Add(stats.Name, sortedChildren);
+                  combined.Children.Add(stats.CreditRow, sortedChildren);
                 }
               }
             }
 
-            // Everything from here down is arithmetic and lists over what survived the walk: O(names on the board), not
-            // O(records). It is the half a "one row changed" refresh would run on its own.
             StatsBuildTrace.Stage(trace, "present");
 
-            // generating new stats
             var genEvent = new StatsGenerationEvent
             {
               SessionId = _captureSessionId,
@@ -682,11 +642,15 @@ namespace EQLogParser
               Limited = damageValidator.IsDamageLimited()
             };
 
+            _chartFilter = damageValidator;
             genEvent.Groups.AddRange(_damageGroups);
             genEvent.UniqueGroupCount = _damageGroupIds.Count;
             EventsGenerationStatus?.Invoke(genEvent);
+            // Everything from here down is arithmetic and lists over what survived the walk: O(names on the board), not
+            // O(records). It is the half a "one row changed" refresh would run on its own.
             _lastStatsEvent = genEvent;
             FireChartEvent("UPDATE");
+            // generating new stats
           }
           catch (Exception ex)
           {
@@ -705,56 +669,35 @@ namespace EQLogParser
 
     private void FireNewStatsEvent()
     {
-      // generating new stats
       EventsGenerationStatus?.Invoke(new StatsGenerationEvent
         { SessionId = _captureSessionId, Type = Labels.DamageParse, State = "STARTED" });
     }
 
     private void FireNoDataEvent(GenerateStatsOptions options, string state)
     {
-      // nothing to do
       EventsGenerationStatus?.Invoke(new StatsGenerationEvent
         { SessionId = _captureSessionId, Type = Labels.DamageParse, State = state });
       FireChartEvent("CLEAR");
     }
 
-    /* "X +Pets" for this build, from the memo beside the field. Same string the concatenation would have produced. */
-    private string PetRowName(string owner)
-    {
-      if (!_petRowNames.TryGetValue(owner, out var row)) _petRowNames[owner] = row = owner + " +Pets";
-      return row;
-    }
-
     private void Reset()
     {
-      _allDamageGroups = _damageGroups;
-      _damageGroups.Clear();
+      _allDamageGroups = _damageGroups = [];
+      // generating new stats
       _damageGroupIds.Clear();
-      _petRowNames.Clear();
+      _chartFilter = null;
       _raidTotals = StatsUtil.CreatePlayerStats(Labels.RaidTotals);
-      _playerPets.Clear();
-      _petToPlayer.Clear();
-      _playerTimeRanges.Clear();
-      _playerSubTimeRanges.Clear();
+      _credit = new DamageOwnerCredit();
+      _activity.Clear();
       _selected = null;
+      // nothing to do
       _title = "";
     }
 
-    private void UpdatePetMapping(DamageRecord damage, ScopedBoardInputs scope)
+    private void UpdatePetMapping(DamageRecord damage, double time)
     {
-      var petName = !string.IsNullOrEmpty(damage.AttackerOwner) ? damage.AttackerOwner
-        : scope is not null ? scope.Owner(damage.Attacker) : IdentityLookup.OwnerOf(damage.Attacker);
-      if (!string.IsNullOrEmpty(petName) && !Labels.IsUnassignedOwner(petName))
-      {
-        if (!_playerPets.TryGetValue(petName, out var mapping))
-        {
-          mapping = new ConcurrentDictionary<string, byte>();
-          _playerPets[petName] = mapping;
-        }
-
-        mapping[damage.Attacker] = 1;
-        _petToPlayer[damage.Attacker] = petName;
-      }
+      var ownership = _credit.Observe(damage, time);
+      _activity.Observe(damage.Attacker, ownership);
     }
   }
 }

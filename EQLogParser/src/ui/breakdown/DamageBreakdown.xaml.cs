@@ -40,7 +40,7 @@ namespace EQLogParser
             pets = true;
           }
 
-          if (childStats.TryGetValue(stats.Name, out var stat))
+          if (stats.IsTopLevel && childStats.TryGetValue(stats.CreditRow, out var stat))
           {
             foreach (var childStat in CollectionsMarshal.AsSpan(stat))
             {

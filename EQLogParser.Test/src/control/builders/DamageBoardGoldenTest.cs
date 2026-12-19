@@ -166,7 +166,7 @@ public class DamageBoardGoldenTest
                 ?? throw new AssertFailedException("no Akira +Pets row in StatsList");
             Assert.IsNotNull(akira, "Akira's own and his pet's damage aggregate under one row");
             Assert.IsTrue(akira.IsTopLevel);
-            Assert.IsTrue(full.Children.TryGetValue("Akira +Pets", out var akiraKids));
+            Assert.IsTrue(full.Children.TryGetValue(akira.CreditRow, out var akiraKids));
             var kidNames = akiraKids!.Select(c => c.Name).ToList();
             CollectionAssert.Contains(kidNames, "Akira");
             CollectionAssert.Contains(kidNames, "Akira`s pet");
@@ -270,7 +270,7 @@ public class DamageBoardGoldenTest
         // every child appears exactly once in the expanded list, under its parent's number, and shares add up
         foreach (var (parent, children) in stats.Children)
         {
-            var parentRow = stats.StatsList.First(s => s.Name == parent);
+            var parentRow = stats.StatsList.First(s => s.CreditRow == parent);
             foreach (var child in children)
             {
                 Assert.IsFalse(child.IsTopLevel, $"{child.Name} is folded under {parent}");
@@ -315,13 +315,13 @@ public class DamageBoardGoldenTest
             sb.Append(BoardGolden.StatsLine("list", row)).Append('\n');
         }
 
-        foreach (var (parent, children) in stats.Children.OrderBy(k => k.Key, StringComparer.Ordinal))
+        foreach (var (parent, children) in stats.Children.OrderBy(k => k.Key.DisplayName, StringComparer.Ordinal))
         {
-            var parentTotal = stats.StatsList.FirstOrDefault(s => s.Name == parent)?.Total ?? 0;
+            var parentTotal = stats.StatsList.FirstOrDefault(s => s.CreditRow == parent)?.Total ?? 0;
             for (var i = 0; i < children.Count; i++)
             {
                 var child = children[i];
-                sb.Append("child\tparent=").Append(parent)
+                sb.Append("child\tparent=").Append(parent.DisplayName)
                   .Append("\torder=").Append(i)
                   .Append("\tname=").Append(child.Name)
                   .Append("\ttotal=").Append(child.Total)

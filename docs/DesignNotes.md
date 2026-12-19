@@ -18968,8 +18968,10 @@ begin, with 1 at that second and -1 one second early. `Log Time` uses `yyyy-MM-d
 
 `DeriveEngine.PrepareExport` runs on the worker under the capture's quiescence gate. It copies membership, evidence,
 damage/heal prefix limits, timeline and class histories before writing. Each pass reads those same prefixes. Identity
-is queried at each row's finite log time through `CaptureExportLens`, with possessive/saved ownership fallbacks, not at
-positive infinity (the far endpoint of a half-open ownership interval is outside it). Class uses capture-time evidence
+is queried at each row's finite log time through `CaptureExportLens`. Damage uses the fact's printed owner first, then the
+same timed ownership states as projection, then the frozen saved map only for an unresolved name. It does not borrow from
+other hits. Heal and cast lookups remain name/time queries; only those may infer a possessive from the name alone. The test
+`DamageOwnerAndPlayerCellsRespectTheHitBeforeTheTimelineAndRefuseASavedGapFill` pins the actual workbook cells. Class uses capture-time evidence
 with the saved class as fallback, not the Identity Table's saved-first presentation. No per-row registry or timeline lock
 is taken. Later capture growth, class edits or capture replacement cannot alter the frozen answers. Direction uses
 `FightProjection.SideAt`: charm puts an NPC on the player side but flips a Player/Pet/Mercenary onto the enemy side during
@@ -19144,7 +19146,8 @@ the capture: no surface gets its own ownership rule.
 
 Pets are the opposite case and stay themselves. `X\`s pet` keeps its full name on the fact (the parser only registers the
 pet with the player), so a pet's 53,877 damage rows in this capture are the pet's rows, and the export's `Owner` column
-carries the player beside them — filled from ownership at the row's finite log time plus possessive/saved fallbacks (`CaptureExportLens`). The earlier
+carries the player beside them — from the possessive recorded on the hit, timed ownership, or the frozen saved map for an
+unresolved name (`CaptureExportLens`). The earlier
 app lookup also asked `EntityTimeline.OwnerOf(name, +∞)` and therefore answered empty: ownership is a half-open window,
 not a permanent fact. The production wiring was defective too; an injected owner function in a shape test hid it.
 
@@ -19383,7 +19386,7 @@ written in the pet's name cannot be replaced by the heal. It is capture evidence
 Table shows the Pet row's open-ended owner, and damage uses the owner at the hit's second. The census and the live
 ownership seam both ask `EntityTimeline.LatestOwnerOf`: probe the last finite timestamp, not the exclusive positive-infinity
 endpoint, and never resurrect an expired charmer. Growl-only pairs therefore reach FCT and pet class filtering without
-being copied into the registry. `EntityOwnerLookupTest` pins finite edges and open-ended lookup;
+being copied into the registry. `EntityOwnerLookupTest` pins finite edges, open-ended lookup and ownerless-charm precedence;
 `PetGrowlHealTest` drives a captured Growl through the live seam, and the Windows-only `LiveOwnerLookupTest` pins the engine's
 actual wiring and disposal.
 
@@ -20164,8 +20167,39 @@ with `ChartSeriesBuilder` and `ChartRollingSeries` on a shared log-time axis. Th
 left (below the plot on phones), with only the first three boxes checked. The Y-axis fits the checked lines only, even without
 script. Each path uses its own peak and a shared baseline, so toggling rescales just the visible paths and uses the highest
 checked peak's preformatted tick labels. It does not rebuild points or change the raid chart. The palette restarts for each
-chart so no two lines share a colour. The damage walk must ask the private damage builder for the exact credited row: a later
-pet owner may not override a timed record. A series total that disagrees with its row aborts the report. Alongside it the lane
+chart so no two lines share a colour. The damage walk stamps the private damage builder's typed row identity. A possessive
+on the hit or the capture's timed affiliations settle ownership, including *no owner* during a gap or an ownerless charm.
+An ownerless charm suspends a remembered owner seeded into the timeline, but does not contradict a named claim from
+captured evidence or an explicit assignment. Ordinary ownerless side claims do not erase ownership. The desktop board and
+chart, the report and the meter cannot fill a timed no-owner answer from a later hit or registry owner. The registry remains
+a fallback when the name has no projected affiliations and the hit names no owner.
+`DamageSurfacesKeepEachCharmHitsMaterializedOwner` pins the ownerless-to-owned split (including a seeded owner) through
+projection, tables, report charts and meter RDPS. A live replay also credited all four of an imbued whipgrass's landed hits
+at 13:21:49 (81,429 damage) to Incogitable.
+
+**One outgoing damage credit policy, separate accumulators.** `HitOwnership` distinguishes `Owned`, a timed `KnownUnowned`,
+and `Unresolved`. Only the last uses build evidence: the latest named hit (ties choose the smaller ordinal-insensitive owner
+key), then the saved registry map. The board finishes that lookup before placing rows, the report freezes its map at
+preparation, and the meter can regroup against a changed saved map on publish. No consumer re-asks a later live timeline,
+and no unconfirmed record owner teaches anything. `HitOwnershipTest` and `MeterOwnershipRunsTest` pin precedence and ties
+through incremental adds and life merges. Tanking names the defender; heal credit has its own contract (`HealCreditLawTest`).
+
+**Time follows effective ownership, even across excluded outcomes.** Board and meter compare the same case-insensitive
+ownership state, not the final row label. Unresolved runs join adjacent named runs when fallback agrees; an unanswered run or
+an intervening different answer still breaks the span. Amount filters cannot remove that boundary. `DamageOwnerRanges`
+keeps cached fight and spell spans for actors with one effective answer. `MeterActivityRuns` keeps ordered raw spans for
+mixed actors, adopts closed spans incrementally, and reprojects them on a relevant fallback change. A late timestamp that
+changes a handoff replays that life's bounded prefix; ordinary and fallback-only publishes do not reread facts.
+`ReturningOwnerDoesNotSpanTheInterveningRun` pins board and spell spans, the production chart walk, HTML ranking and RDPS,
+including the filtered and known-unowned cases. Only the pet's participant page reunites its contributions across owners.
+
+**Row identity is not a contributor or a label.** `DamageCreditId` is the actor or combined recipient, from board rows and
+meter RDPS to chart selection and report reconciliation. A recipient's own swing can belong to that combined row while
+still appearing in **Players**, never **Pets**. Pets series are keyed by actor and credited owner. A queued chart event retains
+its own generation's blocks, filter and credit answer, even after a newer build: `ADeferredChartAndReportKeepTheirRecordsCreditAndFilter`
+pins that seam, and `LineChartSelectionTest` drives it through the Windows chart. Only presentation formats `+Pets`.
+
+A series total that disagrees with its row aborts the report. Alongside it the lane
 draws one **aggregate line over every name**, which means a second walk over
 the same groups (a `RecordGroupCollection` carries its own cursor) and its own agreement check: that line must equal the lane's
 headline, and it has no person to link. Display reduction keeps at most 600 samples per series: bucket edges and extrema

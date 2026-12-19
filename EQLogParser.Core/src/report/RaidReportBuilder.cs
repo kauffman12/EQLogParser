@@ -20,7 +20,6 @@ internal static class RaidReportBuilder
     _ => "Raid damage dealt"
   };
 
-  private const string PetRowSuffix = " +Pets";
   private const string SourceLabel = "HTML raid report";
 
   internal const string UnknownClassWord = "Unknown Class";
@@ -125,7 +124,7 @@ internal static class RaidReportBuilder
      * its cursor on the collection (the law in RecordGroupCollections), so a second pass needs a second collection over the
      * same record groups - which is cheap here, because the groups themselves are the board's own lists.
      */
-    Func<RecordGroupCollection> damageWalk = () => new DamageGroupCollection(damage.Groups, scope.Board.Damage, damageBuilder.CreditedRow);
+    Func<RecordGroupCollection> damageWalk = () => damageBuilder.CreateChartWalk(damage.Groups);
     Func<RecordGroupCollection> healingWalk = () => new HealGroupCollection(healing.Groups);
     Func<RecordGroupCollection> tankingWalk = () => new TankGroupCollection(tanking.Groups, scope.Options.TankDamageType);
 
@@ -218,7 +217,7 @@ internal static class RaidReportBuilder
       foreach (var player in list.OrderByDescending(row => row.Total)
         .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ThenBy(row => row.Name, StringComparer.Ordinal))
       {
-        RaidReportRow[] contributors = lane == RaidReportLane.Damage && stats.Children.TryGetValue(player.Name, out var children)
+        RaidReportRow[] contributors = lane == RaidReportLane.Damage && stats.Children.TryGetValue(player.CreditRow, out var children)
           ? [.. children.Select(child => ToRow(child, 0, []))] : [];
         rows.Add(ToRow(player, ++rank, contributors));
       }
@@ -235,18 +234,22 @@ internal static class RaidReportBuilder
 
     RaidReportRow ToRow(PlayerStats player, int rank, RaidReportRow[] contributors)
     {
-      var name = BaseOf(player.Name);
-      var original = player.OrigName ?? name;
-      var person = canHavePage(name);
-      var group = assignedGroups?.GetValueOrDefault(original) ?? 0;
+      var rowId = !player.IsTopLevel || player.CreditRow.IsEmpty ? DamageCreditId.Actor(player.Name) : player.CreditRow;
+      var personName = player.OrigName ?? rowId.Person;
+      var person = canHavePage(personName);
+      var group = assignedGroups?.GetValueOrDefault(personName) ?? 0;
       return MetricRow(player, lane) with
       {
         Rank = rank,
+        Name = player.Name,
+        RowId = rowId,
+        ShowsPets = rowId.Kind == DamageCreditRowKind.OwnerCombined,
         IsPlayer = person,
-        PlayerKey = person ? RaidReportId.PlayerKey(name) : null,
+        PlayerKey = person ? RaidReportId.PlayerKey(personName) : null,
+        PagePerson = person ? personName : null,
         Group = group is >= 1 and <= 12 ? group : 0,
         ReceivedHealing = received?.GetValueOrDefault(player.Name),
-        Specials = specials.GetValueOrDefault(original),
+        Specials = specials.GetValueOrDefault(personName),
         Contributors = contributors
       };
     }
@@ -275,12 +278,12 @@ internal static class RaidReportBuilder
   {
     if (stats is null || !damage.Rows.Any(row => row.Group > 0)) return null;
 
-    var byName = stats.StatsList.ToDictionary(row => row.Name, StringComparer.Ordinal);
+    var byRow = stats.StatsList.ToDictionary(row => row.CreditRow);
     var groups = new List<RaidReportRow>();
     foreach (var members in damage.Rows.GroupBy(row => row.Group))
     {
       var group = new GroupEntry { Name = StatsUtil.RaidGroupName(members.Key) };
-      group.Members.AddRange(members.Select(member => byName[member.Name]));
+      group.Members.AddRange(members.Select(member => byRow[member.RowId]));
       StatsUtil.CalculateRaidGroup(group, stats.RaidStats);
       groups.Add(MetricRow(group, RaidReportLane.Damage) with
       {
@@ -313,7 +316,7 @@ internal static class RaidReportBuilder
   private static void CollectNames(RaidSummarySection section, HashSet<string> names)
   {
     foreach (var row in section.Rows)
-      if (row.PlayerKey is not null) names.Add(BaseOf(row.Name));
+      if (row.PagePerson is { } pagePerson) names.Add(pagePerson);
   }
 
   // ---------------------------------------------------------------- charts
@@ -328,7 +331,7 @@ internal static class RaidReportBuilder
      * Either way a record is read once and aggregated inside the loop - the walk reuses its DataPoint (RecordGroupCollections).
      */
     var ranked = aggregate ? [] : section.Rows.Take(ChartSeriesLimit).ToList();
-    Dictionary<string, ChartSeriesBuilder>? builders = ranked.ToDictionary(row => row.Name, row => new ChartSeriesBuilder(row.Name, row.Name), StringComparer.Ordinal);
+    var builders = ranked.ToDictionary(row => row.RowId, row => new ChartSeriesBuilder(row.Name, row.Name, row.RowId));
     var every = aggregate ? new ChartSeriesBuilder(title) : null;
 
     foreach (var point in walk)
@@ -339,12 +342,9 @@ internal static class RaidReportBuilder
       var isHit = !NonHitTypes.Contains(point.Type ?? string.Empty);
 
       every?.Add(point, isCrit, isTwincast, isHit);
-      if (builders is null) continue;
-
-      // The damage walk supplies the exact credited row; tanking and healing key directly on the record's name.
-      var key = point.PlayerName ?? point.Name;
-      if (string.IsNullOrEmpty(key) || !builders.TryGetValue(key, out var builder)) continue;
-      builder.Add(point, isCrit, isTwincast, isHit);
+      // The walk carries its row identity; the summary row owns its display label and expected total.
+      var rowId = point.RowCredit.IsEmpty ? DamageCreditId.Actor(point.Name) : point.RowCredit;
+      if (builders.TryGetValue(rowId, out var builder)) builder.Add(point, isCrit, isTwincast, isHit);
     }
 
     var through = windows[^1].EndTime;
@@ -382,7 +382,7 @@ internal static class RaidReportBuilder
     var series = new List<RaidReportSeries>(ranked.Count);
     foreach (var row in ranked)
     {
-      var builder = builders![row.Name];
+      var builder = builders[row.RowId];
       builder.Finish();
       var total = builder.Points.Sum(point => point.TotalPerSecond);
       if (total != row.Total) throw new InvalidOperationException($"The raid report's {section.Title} chart disagrees with its summary.");
@@ -391,6 +391,9 @@ internal static class RaidReportBuilder
       series.Add(new RaidReportSeries
       {
         Name = row.Name,
+        RowId = row.RowId,
+        ShowsPets = row.ShowsPets,
+        PagePerson = row.PagePerson,
         PlayerKey = row.PlayerKey,
         TotalAmount = total,
         Points = ChartPoints(builder, through, windows, stop)
@@ -548,8 +551,8 @@ internal static class RaidReportBuilder
       stop.ThrowIfCancellationRequested();
 
       // A person's page is their own row, or the combined "+Pets" row when the board folded one up for them.
-      var damageRow = PickRow(damageRows, name);
-      var healingRow = PickRow(healingRows, name);
+        damageRows.TryGetValue(name, out var damageRow);
+      healingRows.TryGetValue(name, out var healingRow);
       tankRows.TryGetValue(name, out var tankRow);
 
       received.ByName.TryGetValue(name, out var receivedRow);
@@ -598,36 +601,50 @@ internal static class RaidReportBuilder
     var map = new Dictionary<string, PlayerStats>(StringComparer.OrdinalIgnoreCase);
     if (stats is null) return map;
 
-    foreach (var row in stats.StatsList) map[row.Name] = row;
+    foreach (var row in stats.StatsList) map[PageName(row)] = row;
 
-    // A folded pet's own row sits beside the combined row; a page for that pet needs it, and PickRow prefers the pair.
+    // A participant has one page, even when its hits appear under multiple owners. Never mutate a board row.
+    var merged = new HashSet<PlayerStats>();
     foreach (var children in stats.Children.Values)
     {
       foreach (var child in children)
       {
-        if (!string.IsNullOrEmpty(child.Name)) map[child.Name] = child;
+        var pageName = PageName(child);
+        if (string.IsNullOrEmpty(child.Name) || map.TryAdd(pageName, child)) continue;
+        var row = map[pageName];
+        // A combined owner row already contains that actor's own credited contributions. Do not read them twice.
+        if (row.IsTopLevel && row.CreditRow.Kind == DamageCreditRowKind.OwnerCombined) continue;
+        if (!merged.Contains(row))
+        {
+          var aggregate = StatsUtil.CreatePlayerStats(pageName);
+          aggregate.ClassName = child.ClassName;
+          AddContributor(aggregate, row);
+          merged.Add(aggregate);
+          map[pageName] = row = aggregate;
+        }
+        AddContributor(row, child);
       }
     }
+    foreach (var row in merged) StatsUtil.UpdateCalculations(row, stats.RaidStats);
 
     return map;
+
+    static void AddContributor(PlayerStats row, PlayerStats contributor)
+    {
+      StatsUtil.MergeStats(row, contributor);
+      foreach (var sub in contributor.SubStats) StatsUtil.MergeStats(row.SubStatOf(sub.Name, sub.Type), sub);
+    }
   }
 
-  private static PlayerStats? PickRow(Dictionary<string, PlayerStats> rows, string name) =>
-    rows.TryGetValue(name + PetRowSuffix, out var combined) ? combined
-      : rows.TryGetValue(name, out var own) ? own : null;
+  private static string PageName(PlayerStats row) =>
+    row.IsTopLevel && !row.CreditRow.IsEmpty ? row.CreditRow.Person : row.OrigName ?? row.Name;
 
-  /*
-   * The damage/tanking board's own category groups (DD, DoT, Proc) over one person — with the folded rows, which is where
-   * the detail actually lives. A combined "Akor +Pets" row accumulates totals but never spell sub-stats: those are written
-   * on each contributor's own row, and `CombinedStats.Children` carries them (the desktop breakdown window builds its list
-   * the same way). So a person's page lists their contributors — themselves, or themselves plus each pet — and their sums
-   * still equal the board row above them, because the parent is not listed beside its children.
-   */
+  // Combined rows hold totals only; expand their contributors to get spell detail without counting the parent again.
   private static IReadOnlyList<RaidBreakdownRow> Breakdown(PlayerStats? row, CombinedStats? source, PlayerStats? raidStats)
   {
     if (row is null) return [];
 
-    var contributors = source is not null && source.Children.TryGetValue(row.Name, out var children) && children.Count > 0
+    var contributors = source is not null && source.Children.TryGetValue(row.CreditRow, out var children) && children.Count > 0
       ? [.. children]
       : new[] { row };
     if (contributors.All(contributor => contributor.SubStats.Count == 0)) return [];
@@ -640,13 +657,13 @@ internal static class RaidReportBuilder
   {
     Name = contributor.Name,
     Total = contributor.Total,
+  /// <summary>A DD/DoT/Proc group and the spells under it (the breakdown grid's own second and third level).</summary>
     Hits = contributor.Hits,
     Max = contributor.Max,
     Percent = contributor.PercentOfRaid,
     Children = [.. groups.ChildrenOf(contributor).Select(group => GroupRow(group, groups))],
   };
 
-  /// <summary>A DD/DoT/Proc group and the spells under it (the breakdown grid's own second and third level).</summary>
   private static RaidBreakdownRow GroupRow(PlayerSubStats group, DamageBreakdownGroups groups) => new()
   {
     Name = string.IsNullOrEmpty(group.Name) ? UnnamedRowWord : group.Name,
@@ -677,10 +694,6 @@ internal static class RaidReportBuilder
   };
 
   // ---------------------------------------------------------------- small shared rules
-
-  /// <summary>The name a page belongs to: "Akor +Pets" is Akor's page, not a separate one.</summary>
-  private static string BaseOf(string name) =>
-    name.EndsWith(PetRowSuffix, StringComparison.Ordinal) ? name[..^PetRowSuffix.Length] : name;
 
   private static string DefaultTitle(IReadOnlyList<RaidReportFight> fights)
   {

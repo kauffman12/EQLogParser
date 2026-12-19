@@ -1,6 +1,8 @@
 using System.IO;
 using System.Xml.Linq;
 
+#nullable enable annotations
+
 namespace EQLogParser;
 
 /*
@@ -301,7 +303,7 @@ public sealed class RaidReportBuilderTest
         var pair = report.Damage.Rows.Single(row => row.Name == "Akira +Pets");
         var desktop = Board(input, RaidReportLane.Damage)
             ?? throw new AssertFailedException("damage board produced nothing");
-        CollectionAssert.AreEqual(desktop.Children[pair.Name].Select(row => (row.Name, row.Total, row.Dps, row.Sdps)).ToList(),
+        CollectionAssert.AreEqual(desktop.Children[pair.RowId].Select(row => (row.Name, row.Total, row.Dps, row.Sdps)).ToList(),
             pair.Contributors.Select(row => (row.Name, row.Total, row.Rate, row.RaidRate)).ToList());
         CollectionAssert.AreEqual(akira.DamageDealt.Select(row => row.Name).ToList(), pair.Contributors.Select(row => row.Name).ToList(),
             "the same contributors in the same order let each child link to its own breakdown");
@@ -457,7 +459,6 @@ public sealed class RaidReportBuilderTest
         RecordsStore.Instance.Add(new SpellCast { Caster = "Marek", Spell = "Heal", SpellData = Spell("Heal") }, begin + 40);
 
         var report = Report(input);
-        Console.WriteLine("PROBE ranges=" + string.Join(",", input.AllRanges.TimeSegments.Select(x => x.BeginTime + "-" + x.EndTime)) + " store=[" + string.Join("|", RecordsStore.Instance.GetSpellsDuring(double.NegativeInfinity, double.PositiveInfinity).Select(e => e.Item1 + ":" + (e.Item2 is ReceivedSpell ? "recv " : e.Item2 is SpellCast ? "cast " : "?") + ((SpellCast)e.Item2).Spell + " by " + ((SpellCast)e.Item2).Caster)) + "]");
 
         var wizard = report.SpellClasses.FirstOrDefault(group => group.ClassName == "Wizard");
         var cleric = report.SpellClasses.FirstOrDefault(group => group.ClassName == "Cleric");
@@ -588,19 +589,136 @@ public sealed class RaidReportBuilderTest
     public void Report_ChartUsesTimedPetCreditEvenWhenTheUntimedOwnerDisagrees()
     {
         var input = Scope(secondFightOnly: false);
-        var owner = IdentityLookup.LiveOwner;
-        try
+        PlayerRegistry.Instance.AddPetToPlayer("Akira`s pet", "Bryn", init: true);
+        var report = Report(input);
+        var row = report.Damage.Rows.Single(row => row.Name == "Akira +Pets");
+        Assert.AreEqual(6550L, row.Total);
+        Assert.IsTrue(row.ShowsPets, "the owner's personal hits and pet contributions share its typed combined identity");
+        var line = report.Damage.Chart?.Series.Single(line => line.RowId == row.RowId)
+            ?? throw new AssertFailedException("the chart lost the row identity its summary row carries");
+        Assert.AreEqual(row.Name, line.Name);
+        Assert.AreEqual(row.Total, line.TotalAmount);
+    }
+
+    [TestMethod]
+    [DataRow(null, false, false)]
+    [DataRow(null, true, false)]
+    [DataRow("Alice", true, false)]
+    [DataRow(null, true, true)]
+    public void DamageSurfacesKeepEachCharmHitsMaterializedOwner(string? firstOwner, bool hasRegistryOwner, bool seedOwner)
+    {
+        const long start = 63912825600;
+        const string wolf = "A charmed wolf";
+        const string target = "A training dummy";
+        var facts = new DamageFactTable();
+        var petId = facts.InternName(wolf);
+        var targetId = facts.InternName(target);
+        var timeline = new EntityTimeline();
+        if (seedOwner)
         {
-            IdentityLookup.LiveOwner = name => name == "Akira`s pet" ? "Bryn" : null;
-            var report = Report(input);
-            var row = report.Damage.Rows.Single(row => row.Name == "Akira +Pets");
-            Assert.AreEqual(6550L, row.Total);
-            Assert.AreEqual(row.Total, report.Damage.Chart?.Series.Single(line => line.Name == row.Name).TotalAmount);
+            PlayerRegistry.Instance.AddPetToPlayer(wolf, "Savedowner");
+            RegistrySeed.Apply(timeline, facts, start, start + 20);
         }
-        finally
+        timeline.SetIdentity(wolf, IdentityKind.Npc, RuleStrength.Certain, "test");
+        timeline.SetIdentity(target, IdentityKind.Npc, RuleStrength.Certain, "test");
+        timeline.SetIdentity("Alice", IdentityKind.Player, RuleStrength.Certain, "test");
+        timeline.SetIdentity("Bob", IdentityKind.Player, RuleStrength.Certain, "test");
+        timeline.AddAffiliation(AffiliationKind.Friendly, wolf, start, start + 5, RuleStrength.Certain, "R9-charm", firstOwner);
+        timeline.AddAffiliation(AffiliationKind.Friendly, wolf, start + 5, start + 20, RuleStrength.Certain, "R9-charm", "Bob");
+        facts.AddFact(new DamageFact(0, start + 1, petId, targetId, 50, LabelTypes.Melee, 0, 0, DamageFactTable.NoSubtype));
+        facts.AddFact(new DamageFact(1, start + 6, petId, targetId, 100, LabelTypes.Melee, 0, 0, DamageFactTable.NoSubtype));
+
+        if (seedOwner)
         {
-            IdentityLookup.LiveOwner = owner;
+            Assert.AreEqual("Savedowner", timeline.OwnerOf(wolf, start - 1));
+            Assert.AreEqual(firstOwner, timeline.OwnerOf(wolf, start + 1));
+            Assert.AreEqual("Bob", timeline.OwnerOf(wolf, start + 6));
+            Assert.AreEqual("Savedowner", timeline.OwnerOf(wolf, start + 20));
         }
+
+        var index = new FightFactIndex(timeline);
+        var fights = FightProjection.Build(facts, timeline, index.OnFact);
+        var input = FightSummarySource.Build(fights, index, facts) with { Heals = [] };
+        if (hasRegistryOwner && !seedOwner) PlayerRegistry.Instance.AddPetToPlayer(wolf, "Bob");
+
+        var firstRow = firstOwner is null ? wolf : firstOwner + " +Pets";
+        var expected = new[] { (firstRow, 50L), ("Bob +Pets", 100L) };
+        var scope = RaidReportScope.Freeze(input, [.. fights.Select(RaidReportFight.From)], RaidReportOptions.Capture(0), timeline);
+        var report = RaidReportBuilder.Build(new RaidReportRequest(scope)) ?? throw new AssertFailedException("no report");
+        var chart = report.Damage.Chart ?? throw new AssertFailedException("no damage chart");
+        var board = Board(input, RaidReportLane.Damage) ?? throw new AssertFailedException("no damage board");
+        CollectionAssert.AreEquivalent(expected, report.Damage.Rows.Select(row => (row.Name, row.Total)).ToArray());
+        CollectionAssert.AreEquivalent(expected, chart.Series.Select(line => (line.Name, line.TotalAmount)).ToArray());
+        CollectionAssert.AreEquivalent(expected, board.StatsList.Select(row => (row.Name, row.Total)).ToArray());
+        Assert.IsTrue(board.StatsList.All(row => row.TotalSeconds == 1 && row.Total == row.Dps),
+            "neither a previous charmer nor an ownerless interval can lend seconds to the next owner");
+        Assert.IsTrue(report.Damage.Rows.All(row => row.Seconds == 1 && row.Total == row.Rate));
+
+        var meter = new DamageMeterCalculation().Update(index.CaptureMeterInput(fights, facts, start, start + 6));
+        DamageMeterAssert.Equal(board, meter?.DamageStats);
+        Assert.IsNotNull(meter);
+        var firstId = firstOwner is null ? DamageCreditId.Actor(wolf) : DamageCreditId.Combined(firstOwner);
+        Assert.AreEqual(StatsUtil.RateOverWholeSeconds(50, RollingWindow.Seconds), meter.DamageRdps.RateFor(firstId));
+        Assert.AreEqual(StatsUtil.RateOverWholeSeconds(100, RollingWindow.Seconds), meter.DamageRdps.RateFor(DamageCreditId.Combined("Bob")));
+    }
+
+    [TestMethod]
+    [DataRow(300)]
+    [DataRow(0)]
+    public void BothOwnersKeepTheirOwnSecondsAndThePetPageCountsBothContributions(int personal)
+    {
+      const long start = 63912825600;
+      var facts = new DamageFactTable();
+      var alice = facts.InternName("Alice");
+      var pet = facts.InternName("Fluffy");
+      var boss = facts.InternName("A training dummy");
+      var timeline = new EntityTimeline();
+      timeline.SetIdentity("Alice", IdentityKind.Player, RuleStrength.Certain, "test");
+      timeline.SetIdentity("Bob", IdentityKind.Player, RuleStrength.Certain, "test");
+      timeline.SetIdentity("Fluffy", IdentityKind.Pet, RuleStrength.Certain, "test");
+      timeline.SetIdentity("A training dummy", IdentityKind.Npc, RuleStrength.Certain, "test");
+      timeline.AddAffiliation(AffiliationKind.PetOfPlayer, "Fluffy", start, start + 5, 80, "R5-leader:Alice", "Alice");
+      timeline.AddAffiliation(AffiliationKind.PetOfPlayer, "Fluffy", start + 5, start + 20, 80, "R5-leader:Bob", "Bob");
+      facts.AddFact(new DamageFact(0, start, pet, boss, 60, LabelTypes.Melee, 0, 0, DamageFactTable.NoSubtype));
+      if (personal > 0)
+        facts.AddFact(new DamageFact(1, start, alice, boss, personal, LabelTypes.Melee, 0, 0, DamageFactTable.NoSubtype));
+      var projection = new FightProjection.FightProjectionCache();
+      var initial = projection.Project(facts, timeline);
+      var meter = new DamageMeterCalculation();
+      var first = meter.Update(projection.Index.CaptureMeterInput(initial, facts, start, start));
+      Assert.AreEqual(personal + 60L, first!.DamageStats.StatsList.Single().Total);
+
+      facts.AddFact(new DamageFact(2, start + 5, pet, boss, 120, LabelTypes.Melee, 0, 0, DamageFactTable.NoSubtype));
+      facts.AddFact(new DamageFact(3, start + 5, boss, pet, 50, LabelTypes.Melee, 0, 0, DamageFactTable.NoSubtype));
+      var fights = projection.Project(facts, timeline);
+      Assert.IsTrue(projection.LastPassContinued);
+      var index = projection.Index;
+      var options = RaidReportOptions.Capture(0) with
+      {
+        DamageGroups = new Dictionary<string, int> { ["Alice"] = 1, ["Bob"] = 2 }
+      };
+      var summary = FightSummarySource.Build(fights, index, facts) with { Heals = [] };
+      var scope = RaidReportScope.Freeze(summary, [.. fights.Select(RaidReportFight.From)], options, timeline);
+      var report = RaidReportBuilder.Build(new RaidReportRequest(scope))!;
+      var board = Board(scope.Input, RaidReportLane.Damage)!;
+      var expected = new[] { ("Alice +Pets", personal + 60L), ("Bob +Pets", 120L) };
+      CollectionAssert.AreEquivalent(expected, board.StatsList.Select(row => (row.Name, row.Total)).ToArray());
+      Assert.IsTrue(board.StatsList.All(row => row.TotalSeconds == 1 && row.BusySeconds == 1 && row.Dps == row.Total));
+      Assert.IsTrue(board.ExpandedStatsList.All(row => row.SubStats.Single().TotalSeconds == 1));
+      Assert.IsTrue(report.GroupView!.Rows.All(row => row.Seconds == 1 && row.Rate == row.Total));
+      var page = report.Players.Single(player => player.Name == "Fluffy");
+      Assert.AreEqual(50L, page.DamageTaken);
+      Assert.AreEqual(180L, page.DamageDone, "a change to the owners' rankings must not decide which hit survives");
+      Assert.AreEqual(180L, page.DamageDealt.Single().Children.Single().Total);
+      Assert.AreEqual(60L, report.Damage.Rows.Single(row => row.Name == "Alice +Pets").Contributors
+        .Single(child => child.Name == "Fluffy").Total);
+
+      var input = index.CaptureMeterInput(fights, facts, start, start + 5);
+      var both = meter.Update(input);
+      DamageMeterAssert.Equal(board, new DamageMeterCalculation().Update(input)!.DamageStats);
+      DamageMeterAssert.Equal(board, both!.DamageStats);
+      foreach (var (name, total) in expected)
+        Assert.AreEqual(StatsUtil.RateOverWholeSeconds(total, RollingWindow.Seconds), both.DamageRdps.RateFor(board.StatsList.Single(row => row.Name == name).CreditRow));
     }
 
     [TestMethod]

@@ -108,13 +108,13 @@ public sealed class HitFreqChartSelectionTest
     Sta.Run(() =>
     {
       using var chart = CreateChart();
-      var selected = new PlayerStats { Name = "Owner +Pets" };
+      var selected = new PlayerStats { Name = "Owner +Pets", CreditRow = DamageCreditId.Combined("Owner") };
       var owner = new PlayerStats { Name = "Owner" };
       owner.SubStatOf("Spell", Labels.Dd).RecordHitTotal(100, false);
       var pet = new PlayerStats { Name = "Pet" };
       pet.SubStatOf("Bite", "Melee").RecordHitTotal(200, true);
       var combined = new CombinedStats();
-      combined.Children[selected.Name] = [owner, pet];
+      combined.Children[selected.CreditRow] = [owner, pet];
       chart.Update(selected, combined);
       Assert.AreEqual(100L, Columns(chart).Single().Amount);
 

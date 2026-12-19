@@ -15,18 +15,26 @@ internal static class CaptureExportLens
         owners[name] = owner;
     }
 
-    var classes = PlayerRegistry.Instance.CaptureClassLookup(
-      allNames.Concat(owners.Values).Distinct(StringComparer.OrdinalIgnoreCase));
-    var spellNames = EQDataStore.Instance;
-    return new CaptureExport.Lens((name, time) =>
+    var classes = PlayerRegistry.Instance.CaptureClassLookup(allNames.Concat(owners.Values)
+      .Concat(allNames.Select(ClassificationRules.OwnerInName).OfType<string>()).Distinct(StringComparer.OrdinalIgnoreCase));
+    return new CaptureExport.Lens((name, time) => Read(name, time, damage: false), EQDataStore.Instance.SplitSpellName)
+    {
+      DamageAt = (name, time, ownerInLine) => Read(name, time, damage: true, ownerInLine)
+    };
+
+    CaptureExport.Identity Read(string name, long time, bool damage, bool ownerInLine = false)
     {
       var kind = timeline.IdentityAt(name, time);
       var side = FightProjection.SideAt(timeline, name, time) == FightProjection.Side.Player;
-      var owner = timeline.OwnerOf(name, time);
-      if (side && string.IsNullOrEmpty(owner) && kind is not (IdentityKind.Player or IdentityKind.Merc))
-        owner = ClassificationRules.OwnerInName(name) ?? owners.GetValueOrDefault(name);
-      return new CaptureExport.Identity(side, owner ?? string.Empty, classes(name, time),
-        IdentityVocabulary.TypeWord(kind));
-    }, spellNames.SplitSpellName);
+      var timed = HitOwnership.FromTimed(timeline.OwnerOf(name, time, out var hasAffiliations), hasAffiliations);
+      var owner = damage ? HitOwnership.LineOwner(name, ownerInLine) ?? timed.Owner : timed.Owner;
+      if (side && owner is null && kind is not (IdentityKind.Player or IdentityKind.Merc))
+      {
+        // Only non-damage records infer a possessive from the name alone. Damage knows what the hit actually said.
+        if (!damage) owner = ClassificationRules.OwnerInName(name);
+        owner ??= timed.WithFallback(owners.GetValueOrDefault(name)).Owner;
+      }
+      return new CaptureExport.Identity(side, owner ?? string.Empty, classes(name, time), IdentityVocabulary.TypeWord(kind));
+    }
   }
 }

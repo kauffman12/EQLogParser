@@ -145,6 +145,12 @@ internal sealed record RaidReportRow
   /// <summary>The board's own row name — "Akor" or "Akor +Pets", never a rewritten label.</summary>
   internal required string Name { get; init; }
 
+  /// <summary>The identity of this exact board row. Display suffixes are not how report series find their rows.</summary>
+  internal DamageCreditId RowId { get; init; }
+
+  /// <summary>True when this is an aggregate combined-person row; presentation may say so, arithmetic never does.</summary>
+  internal bool ShowsPets { get; init; }
+
   internal string? ClassName { get; init; }
 
   /// <summary>True when this row is a person/pet/mercenary with its own page, false for an NPC or a bucket.</summary>
@@ -152,6 +158,9 @@ internal sealed record RaidReportRow
 
   /// <summary>Which page this row links to, when it has one.</summary>
   internal string? PlayerKey { get; init; }
+
+  /// <summary>The named person behind <see cref="PlayerKey"/>, already resolved without parsing the display name.</summary>
+  internal string? PagePerson { get; init; }
 
   internal long Total { get; init; }
 
@@ -223,6 +232,15 @@ internal sealed class RaidReportChart
 internal sealed class RaidReportSeries
 {
   internal required string Name { get; init; }
+
+  /// <summary>The exact summary-row identity plotted here. A series is never matched to a table by stripping its label.</summary>
+  internal DamageCreditId RowId { get; init; }
+
+  /// <summary>True when this line is the aggregate combined-person row.</summary>
+  internal bool ShowsPets { get; init; }
+
+  /// <summary>The person whose page and label a combined row represents.</summary>
+  internal string? PagePerson { get; init; }
 
   internal string? PlayerKey { get; init; }
 

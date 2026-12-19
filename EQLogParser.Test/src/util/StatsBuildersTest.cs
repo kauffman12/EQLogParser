@@ -40,7 +40,8 @@ namespace EQLogParser
         Total = total,
         Type = type,
         SubType = subType,
-        AttackerOwner = owner
+        AttackerOwner = owner,
+        AttackerOwnerResolved = owner is not null
       };
 
     private static CombinedStats? BuildDamage(Fight fight, GenerateStatsOptions options)
@@ -127,7 +128,7 @@ namespace EQLogParser
       Assert.AreEqual((float)Math.Round(400.0 / 1400 * 100, 2), petStats.Percent, 0.01f);
 
       // the child list under the aggregate matches the expanded entries
-      Assert.IsTrue(combined.Children.TryGetValue($"{player} +Pets", out var children));
+      Assert.IsTrue(combined.Children.TryGetValue(DamageCreditId.Combined(player), out var children));
       Assert.AreEqual(2, children.Count);
     }
 
@@ -344,9 +345,10 @@ namespace EQLogParser
     }
 
     [TestMethod]
-    public void Build_DamageParse_HidesPetLabelAndStripsSuffix()
+    public void Build_DamageParse_HidesOnlyTheTypedCombinedLabel()
     {
-      var withPets = new PlayerStats { Name = "Ranger +Pets", Total = 1500, Rank = 1 };
+      var withPets = new PlayerStats
+        { Name = "Ranger +Pets", CreditRow = DamageCreditId.Combined("Ranger"), Total = 1500, Rank = 1 };
       var combined = MakeCombined([withPets]);
 
       var hidden = StatsFormatter.Build(Labels.DamageParse, combined, [withPets],
@@ -357,6 +359,10 @@ namespace EQLogParser
       var shown = StatsFormatter.Build(Labels.DamageParse, combined, [withPets],
         new SummaryOptions { RankPlayers = true, ShowDps = false, ListView = false, ShowPetLabel = true }, null);
       StringAssert.Contains(shown.RankedPlayers, "Ranger +Pets");
+
+      var literal = new PlayerStats { Name = "A bot +Pets", CreditRow = DamageCreditId.Actor("A bot +Pets"), Total = 100 };
+      var plain = StatsFormatter.Build(Labels.DamageParse, combined, [literal], new SummaryOptions(), null);
+      StringAssert.Contains(plain.RankedPlayers, literal.Name);
     }
 
     [TestMethod]

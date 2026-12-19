@@ -724,7 +724,7 @@ namespace EQLogParser
 
           var percent = Math.Round(MeterDisplaySelection.Percentage(stat.Total, localStats.RaidStats.Total), 1);
           damageBar?.Update(name, className, $"{percent}%", StatsUtil.FormatTotals(stat.Total),
-            StatsUtil.FormatTotals(stat.Dps, 1), rdpsValue: StatsUtil.FormatTotals(rates.RateFor(stat.Name), 1),
+            StatsUtil.FormatTotals(stat.Dps, 1), rdpsValue: StatsUtil.FormatTotals(rates.RateFor(stat.CreditRow), 1),
             sdpsValue: StatsUtil.FormatTotals(stat.Sdps, 1),
             timeValue: stat.TotalSeconds.ToString(CultureInfo.InvariantCulture), barPercent: barPercent,
             colorOverrideKey: overrideColorKey);

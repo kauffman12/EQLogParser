@@ -122,17 +122,21 @@ internal class DamageRecord : HitRecord
   // The sentence substituted an effect for an unnamed caster; never inferred from a name/database match.
   public bool AttackerIsSpell { get; set; }
 
+  // The projection already answered at this hit's time; a null owner is not a request for a later lookup.
+  internal bool AttackerOwnerResolved { get; set; }
+
   public override bool Equals(object obj)
   {
     return obj is DamageRecord other && _attackerId == other._attackerId && _attackerOwnerId == other._attackerOwnerId
       && _defenderId == other._defenderId && AttackerIsSpell == other.AttackerIsSpell && Total == other.Total
-      && Label == other.Label && SubTypeId == other.SubTypeId && ModifiersMask == other.ModifiersMask;
+      && AttackerOwnerResolved == other.AttackerOwnerResolved && Label == other.Label && SubTypeId == other.SubTypeId
+      && ModifiersMask == other.ModifiersMask;
   }
 
   public override int GetHashCode()
   {
     var hash1 = HashCode.Combine(_attackerId, _attackerOwnerId, _defenderId);
-    var hash2 = HashCode.Combine(AttackerIsSpell, Total, Label);
+    var hash2 = HashCode.Combine(AttackerIsSpell, AttackerOwnerResolved, Total, Label);
     return HashCode.Combine(hash1, hash2, SubTypeId, ModifiersMask);
   }
 

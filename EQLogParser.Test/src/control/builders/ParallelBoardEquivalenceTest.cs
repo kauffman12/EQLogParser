@@ -237,9 +237,9 @@ public sealed class ParallelBoardEquivalenceTest
 
       foreach (var row in c.StatsList) AppendRow(sb, "S", row);
       foreach (var row in c.ExpandedStatsList) AppendRow(sb, "E", row);
-      foreach (var child in c.Children.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+      foreach (var child in c.Children.OrderBy(kv => kv.Key.DisplayName, StringComparer.Ordinal))
       {
-        foreach (var row in child.Value) AppendRow(sb, $"C:{child.Key}", row);
+        foreach (var row in child.Value) AppendRow(sb, $"C:{child.Key.DisplayName}", row);
       }
 
       answer[board] = sb.ToString();

@@ -6,7 +6,7 @@ namespace EQLogParser;
 /// <summary>Combines sparse chart buckets without adding presentation-only rolling points.</summary>
 internal static class ChartAggregation
 {
-  public static List<List<DataPoint>> AggregateGroups(Dictionary<string, List<DataPoint>> playerData,
+  public static List<List<DataPoint>> AggregateGroups(Dictionary<DamageCreditId, List<DataPoint>> playerData,
     List<GroupEntry> selectedGroups)
   {
     var result = new List<List<DataPoint>>();
@@ -16,24 +16,12 @@ internal static class ChartAggregation
       var memberSeries = new List<List<DataPoint>>();
       foreach (var member in group.Members)
       {
-        var matchName = member.Name;
-        var origName = member.OrigName ?? member.Name;
-        if (playerData.TryGetValue(matchName + " +Pets", out var series)
-          || origName != matchName && playerData.TryGetValue(origName + " +Pets", out series)
-          || playerData.TryGetValue(matchName, out series))
+        // A group's members already carry the row identity this chart indexed its aggregate under.
+        if (member.CreditRow.IsEmpty
+          ? playerData.TryGetValue(DamageCreditId.Actor(member.Name), out var fallback)
+          : playerData.TryGetValue(member.CreditRow, out fallback))
         {
-          memberSeries.Add(series);
-        }
-        else
-        {
-          foreach (var entry in playerData.Values)
-          {
-            if (entry.Count > 0 && entry[0].PlayerName == origName)
-            {
-              memberSeries.Add(entry);
-              break;
-            }
-          }
+          memberSeries.Add(fallback);
         }
       }
       if (MergeSeries(group.Name, memberSeries) is { Count: > 0 } merged) result.Add(merged);

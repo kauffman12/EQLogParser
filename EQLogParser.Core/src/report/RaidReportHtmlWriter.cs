@@ -481,7 +481,7 @@ internal static class RaidReportHtmlWriter
     var hasContributors = row.Contributors.Count > 0;
     if (!hasContributors && bandId is null && partTarget is null)
     {
-      NameText(row.Name, context);
+      NameText(row, context);
       return;
     }
 
@@ -494,13 +494,13 @@ internal static class RaidReportHtmlWriter
       context.Write("\" aria-label=\"");
       context.Attribute(row.Name + (groupView ? " members" : " — player and pet rows"));
       context.Write("\"><span class=\"expander-icon\" aria-hidden=\"true\"></span>");
-      NameText(row.Name, context);
+      NameText(row, context);
       context.Write("</button>");
     }
     else
     {
       context.Write("<span>");
-      NameText(row.Name, context);
+      NameText(row, context);
       context.Write("</span>");
     }
 
@@ -800,7 +800,7 @@ internal static class RaidReportHtmlWriter
       writer.Write("<span class=\"swatch-colour\" aria-hidden=\"true\" style=\"background:");
       writer.Write(ChartColour(aggregate, index));
       writer.Write("\"></span><span class=\"swatch-name\">");
-      NameText(entry.Name, context);
+      NameText(entry, context);
       writer.Write("</span><span class=\"swatch-total\">");
       context.Text(StatsUtil.FormatTotals(entry.TotalAmount));
       writer.Write(aggregate ? "</span></div></li>\n" : "</span></label></li>\n");
@@ -1321,11 +1321,20 @@ internal static class RaidReportHtmlWriter
     if (bandId is not null) context.Write("</button>");
   }
 
-  private static void NameText(string name, RenderContext context)
+  private static void NameText(RaidReportRow row, RenderContext context) =>
+    NameText(row.Name, row.ShowsPets ? row.PagePerson : null, context);
+
+  private static void NameText(RaidReportSeries series, RenderContext context) =>
+    NameText(series.Name, series.ShowsPets ? series.PagePerson : null, context);
+
+  private static void NameText(string name, RenderContext context) => NameText(name, null, context);
+
+  // A combined row's person is supplied as identity; ordinary names (including an actual pet name) are exact.
+  private static void NameText(string name, string? combinedPersonName, RenderContext context)
   {
-    if (name.EndsWith(" +Pets", StringComparison.Ordinal))
+    if (combinedPersonName is not null)
     {
-      context.Text(name[..^6]);
+      context.Text(combinedPersonName);
       context.Write(" <span class=\"pet-tag\">+Pets</span>");
     }
     else context.Text(name);

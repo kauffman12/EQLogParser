@@ -53,6 +53,21 @@ public sealed class CaptureExportLensTest
   }
 
   [TestMethod]
+  public void ATimedOwnerlessAffiliationIsAnAnswerTheSavedMapMayNotOverwrite()
+  {
+    var registry = PlayerRegistry.Instance;
+    registry.AddPetToPlayer("Fluffy", "Bulgar");
+
+    var timeline = new EntityTimeline();
+    timeline.SetIdentity("Fluffy", IdentityKind.Pet, RuleStrength.Certain, "R26-savedpet");
+    timeline.AddAffiliation(AffiliationKind.Friendly, "Fluffy", 100, 200, RuleStrength.Certain, "probe-ownerless");
+
+    var lens = CaptureExportLens.Create(timeline, ["Fluffy"]);
+    Assert.AreEqual(string.Empty, lens.At("Fluffy", 150).Owner,
+      "the timeline answered who this pet belongs to: no one for that interval");
+  }
+
+  [TestMethod]
   public void CharmSideAndOwnershipFollowTheRecordTime()
   {
     var timeline = new EntityTimeline();

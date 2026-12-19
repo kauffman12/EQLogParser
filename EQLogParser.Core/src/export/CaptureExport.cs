@@ -21,6 +21,10 @@ internal static class CaptureExport
 
   internal sealed record Lens(Func<string, long, Identity> At, Func<string, SpellNameParts> SplitSpell)
   {
+    internal Func<string, long, bool, Identity> DamageAt { get; init; }
+
+    internal Identity ForHit(string attacker, DamageFact fact) =>
+      DamageAt?.Invoke(attacker, fact.TimeS, fact.OwnerInLine) ?? At(attacker, fact.TimeS);
     internal Lens(Func<string, bool> side, Func<string, string> owner, Func<string, string> playerClass,
       Func<string, string> kind, Func<string, SpellNameParts> splitSpell)
       : this((name, _) => new Identity(side(name), owner(name) ?? string.Empty,
@@ -127,10 +131,12 @@ internal static class CaptureExport
     {
       var f = facts.At(ordinal);
       if (!InTime(f.TimeS, options)) continue;
-      AddName(result, facts.NameOf(f.AtkIdx), f.TimeS, options);
+      var attacker = facts.NameOf(f.AtkIdx);
+      var identity = options.Lens.ForHit(attacker, f);
+      AddName(result, attacker, f.TimeS, options, identity);
       AddName(result, facts.NameOf(f.DefIdx), f.TimeS, options);
       result.Damage += f.Total;
-      if (options.Lens.At(facts.NameOf(f.AtkIdx), f.TimeS).Side) result.PlayerDamage += f.Total;
+      if (identity.Side) result.PlayerDamage += f.Total;
       if (result.Seen++ == 0) result.BeginS = result.EndS = f.TimeS;
       else
       {
@@ -161,7 +167,7 @@ internal static class CaptureExport
       var f = facts.At(ordinal);
       if (!InTime(f.TimeS, options)) continue;
       var attacker = facts.NameOf(f.AtkIdx);
-      var identity = options.Lens.At(attacker, f.TimeS);
+      var identity = options.Lens.ForHit(attacker, f);
       if (identity.Side != side) continue;
       var skill = facts.SubtypeOf(f.SubIdx) ?? string.Empty;
       using var row = sheet.Row();
@@ -264,10 +270,10 @@ internal static class CaptureExport
     return rows;
   }
 
-  private static void AddName(Window window, string name, long time, Options options)
+  private static void AddName(Window window, string name, long time, Options options, Identity? captured = null)
   {
     if (string.IsNullOrEmpty(name) || ParserUtil.IsUnattributedName(name)) return;
-    var identity = options.Lens.At(name, time);
+    var identity = captured ?? options.Lens.At(name, time);
     Add(name, identity);
     if (!string.IsNullOrEmpty(identity.Owner) && !identity.Owner.Equals(name, StringComparison.OrdinalIgnoreCase))
       Add(identity.Owner, options.Lens.At(identity.Owner, time));

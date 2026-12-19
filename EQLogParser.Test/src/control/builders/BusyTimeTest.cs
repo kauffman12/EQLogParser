@@ -395,7 +395,7 @@ public class BusyTimeTest
   // ---- fixtures --------------------------------------------------------------------
 
   private static DamageRecord Hit(string attacker, string defender, long total = 100, string? owner = null) =>
-    new() { Attacker = attacker, AttackerOwner = owner, Defender = defender, Total = total, Type = Labels.Melee, SubType = Labels.Melee };
+    new() { Attacker = attacker, AttackerOwner = owner, AttackerOwnerResolved = owner is not null, Defender = defender, Total = total, Type = Labels.Melee, SubType = Labels.Melee };
 
   private static DamageRecord SpellHit(string attacker, string defender) =>
     new() { Attacker = attacker, Defender = defender, Total = 250, Type = Labels.Dd, SubType = "Flame Lick" };
@@ -564,7 +564,7 @@ public class BusyTimeTest
 
   private static PlayerStats Child(CombinedStats stats, string parent, string name)
   {
-    Assert.IsTrue(stats.Children.TryGetValue(parent, out var children), $"expected children under {parent}");
+    Assert.IsTrue(stats.Children.TryGetValue(stats.StatsList.Single(row => row.Name == parent).CreditRow, out var children), $"expected children under {parent}");
     var row = children!.FirstOrDefault(r => r.Name == name);
     Assert.IsNotNull(row, $"expected a {name} child of {parent}; it held [{string.Join(", ", children.Select(r => r.Name))}]");
     return row!;

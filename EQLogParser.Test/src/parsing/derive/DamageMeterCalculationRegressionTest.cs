@@ -5,40 +5,33 @@ public partial class DamageMeterCalculationTest
   [TestMethod]
   public void CancellationAfterCountingRejectsPublicationAndTheNextUpdateRecovers()
   {
-    var saved = IdentityLookup.LiveOwner;
     using var cancel = new CancellationTokenSource();
-    try
+    var log = new Capture();
+    log.Add("Illuminai", "a rat", 0, 100);
+    log.Add("a rat", "Bithika", 0, 10);
+    log.Check(1);
+    var frozen = log.Last;
+    log.Add("Illuminai", "a rat", 2, 900);
+    log.Add("a rat", "Bithika", 2, 90);
+    var rows = log.Project();
+    var input = log.Cache.Index.CaptureMeterInput(rows, log.Facts, double.NegativeInfinity, double.PositiveInfinity);
+    var lookups = 0;
+    // Fallback owners are read during publication, after both direction cursors have advanced.
+    var interrupted = input with { OwnerLookup = CancelAfterCounting };
+    Assert.ThrowsExactly<OperationCanceledException>(() => log.Calculation.Update(interrupted, cancel.Token));
+    Assert.IsGreaterThan(0, lookups);
+    log.Check(3, compareFresh: true);
+    Assert.AreEqual(1000L, log.Last!.DamageStats.RaidStats.Total);
+    Assert.AreEqual(100L, log.Last.TankStats.RaidStats.Total);
+    Assert.AreEqual(100L, frozen!.DamageStats.RaidStats.Total, "a cancelled publication cannot mutate old rows");
+    log.Add("Illuminai", "a rat", 3, 50);
+    log.Check(3, compareFresh: true);
+
+    string? CancelAfterCounting(string _)
     {
-      var log = new Capture();
-      log.Add("Illuminai", "a rat", 0, 100);
-      log.Add("a rat", "Bithika", 0, 10);
-      log.Check(1);
-      var frozen = log.Last;
-      log.Add("Illuminai", "a rat", 2, 900);
-      log.Add("a rat", "Bithika", 2, 90);
-      var rows = log.Project();
-      var input = log.Cache.Index.CaptureMeterInput(rows, log.Facts, double.NegativeInfinity, double.PositiveInfinity);
-      var lookups = 0;
-      // Fallback owners are read during publication, after both direction cursors have advanced.
-      IdentityLookup.LiveOwner = _ =>
-      {
-        lookups++;
-        cancel.Cancel();
-        return null;
-      };
-      Assert.ThrowsExactly<OperationCanceledException>(() => log.Calculation.Update(input, cancel.Token));
-      Assert.IsGreaterThan(0, lookups);
-      IdentityLookup.LiveOwner = saved;
-      log.Check(3, compareFresh: true);
-      Assert.AreEqual(1000L, log.Last!.DamageStats.RaidStats.Total);
-      Assert.AreEqual(100L, log.Last.TankStats.RaidStats.Total);
-      Assert.AreEqual(100L, frozen!.DamageStats.RaidStats.Total, "a cancelled publication cannot mutate old rows");
-      log.Add("Illuminai", "a rat", 3, 50);
-      log.Check(3, compareFresh: true);
-    }
-    finally
-    {
-      IdentityLookup.LiveOwner = saved;
+      lookups++;
+      cancel.Cancel();
+      return null;
     }
   }
 
@@ -85,13 +78,12 @@ public partial class DamageMeterCalculationTest
   public void SeededMixedUpdatesMatchFreshCompactAndFullCalculations(int seed, int mode)
   {
     var previousBane = AppSettings.IsBaneDamageEnabled;
-    var previousOwner = IdentityLookup.LiveOwner;
     try
     {
       var random = new Random(seed);
       var log = new Capture { Timeline = MeterTimeline("Illuminai") };
       var fallbackOwner = "Illuminai";
-      IdentityLookup.LiveOwner = name => name == "Fluffy" ? fallbackOwner : null;
+      PlayerRegistry.Instance.AddPetToPlayer("Fluffy", fallbackOwner, init: true);
       string[] attackers = ["Illuminai", "Bithika", "Illuminai`s pet", "Fluffy", "a hound"];
       byte[] types = [LabelTypes.Melee, LabelTypes.Dd, LabelTypes.Bane, LabelTypes.Miss];
       var second = 0;
@@ -104,7 +96,11 @@ public partial class DamageMeterCalculationTest
           log.Check(second, mode, compareFresh: true);
         }
         if (step % 9 == 0) AppSettings.IsBaneDamageEnabled = !AppSettings.IsBaneDamageEnabled;
-        if (step % 7 == 0) fallbackOwner = fallbackOwner == "Illuminai" ? "Bithika" : "Illuminai";
+        if (step % 7 == 0)
+        {
+          fallbackOwner = fallbackOwner == "Illuminai" ? "Bithika" : "Illuminai";
+          PlayerRegistry.Instance.AddPetToPlayer("Fluffy", fallbackOwner, init: true);
+        }
         if (step is 18 or 37) log.Timeline = MeterTimeline(step == 18 ? "Bithika" : "Illuminai");
         if (step % 10 == 0)
           log.Timeline.SetIdentity("Unrelated" + step, IdentityKind.Player, RuleStrength.Manual, "manual");
@@ -130,7 +126,6 @@ public partial class DamageMeterCalculationTest
     finally
     {
       AppSettings.IsBaneDamageEnabled = previousBane;
-      IdentityLookup.LiveOwner = previousOwner;
     }
   }
 

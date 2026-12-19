@@ -6,11 +6,11 @@ using System.Reflection;
 namespace EQLogParser;
 
 /// <summary>Folds records into ordered sparse chart buckets without retaining the input records.</summary>
-internal sealed class ChartSeriesBuilder(string name, string playerName = null)
+internal sealed class ChartSeriesBuilder(string name, string playerName = null, DamageCreditId credit = default)
 {
   private const int GapMarkerOffsetSeconds = 6;
 
-  private readonly DataPoint _current = new() { Name = name, PlayerName = playerName };
+  private readonly DataPoint _current = new() { Name = name, PlayerName = playerName, RowCredit = credit };
   private readonly ChartActivityClock _clock = new();
   private bool _pending;
   private ChartSeriesRecovery _recovery;
@@ -24,7 +24,7 @@ internal sealed class ChartSeriesBuilder(string name, string playerName = null)
     if (_recovery is null && _clock.Seconds > 0 && record.CurrentTime < _current.CurrentTime)
     {
       Finish();
-      _recovery = new ChartSeriesRecovery(_current.Name, _current.PlayerName, Points);
+      _recovery = new ChartSeriesRecovery(_current.Name, _current.PlayerName, _current.RowCredit, Points);
     }
     if (_recovery is not null)
     {
@@ -96,6 +96,7 @@ internal sealed class ChartSeriesBuilder(string name, string playerName = null)
     {
       Name = _current.Name,
       PlayerName = _current.PlayerName,
+      RowCredit = _current.RowCredit,
       CurrentTime = time,
       DateTime = DateUtil.FromDotNetSeconds(time),
       Total = _current.Total,

@@ -61,7 +61,7 @@ internal static class HitFrequencySeries
   internal static Dictionary<string, List<HitFrequencyChoice>> ForPlayers(PlayerStats selected, CombinedStats? combined)
   {
     var results = new Dictionary<string, List<HitFrequencyChoice>>();
-    if (combined?.Children.TryGetValue(selected.Name, out var children) == true)
+    if (selected.IsTopLevel && combined?.Children.TryGetValue(selected.CreditRow, out var children) == true)
     {
       foreach (var child in children) results[child.Name] = Choices(child);
     }

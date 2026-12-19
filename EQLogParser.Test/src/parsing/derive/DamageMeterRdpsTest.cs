@@ -368,7 +368,7 @@ public partial class DamageMeterCalculationTest
     Assert.IsNotNull(log.Last);
     Assert.AreEqual(0L, DamageRdps(log, "Nobody Here"), "an unseen name carries no rate");
     foreach (var row in log.Last.DamageStats.StatsList)
-      Assert.AreEqual(0L, log.Last.DamageRdps.RateFor(row.Name), $"{row.Name} rounds to nothing on its own");
+      Assert.AreEqual(0L, log.Last.DamageRdps.RateFor(row.CreditRow), $"{row.Name} rounds to nothing on its own");
     Assert.AreEqual(8 * 5L / RollingWindow.Seconds, log.Last.DamageRdps.Total,
       "40 across the scope divided once beats eight zeros");
   }
@@ -400,9 +400,10 @@ public partial class DamageMeterCalculationTest
 
   private static long RateTotal(MeterDirectionRates rates) => rates?.Total ?? -1L;
 
-  private static long RateOf(MeterDirectionRates rates, string rowName) => rates?.RateFor(rowName) ?? -1L;
+  private static long RateOf(MeterDirectionRates? rates, string rowName) => rates is null ? -1L
+    : rates.ByRow.Where(pair => pair.Key.DisplayName == rowName).Select(pair => pair.Value).SingleOrDefault();
 
-  private static long DamageRdps(Capture log, string rowName) => log.Last?.DamageRdps?.RateFor(rowName) ?? -1L;
+  private static long DamageRdps(Capture log, string rowName) => RateOf(log.Last?.DamageRdps, rowName);
 
-  private static long TankRdps(Capture log, string rowName) => log.Last?.TankRdps?.RateFor(rowName) ?? -1L;
+  private static long TankRdps(Capture log, string rowName) => RateOf(log.Last?.TankRdps, rowName);
 }

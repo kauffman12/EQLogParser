@@ -164,6 +164,31 @@ public sealed class CaptureExportShapeTest : IDisposable
   }
 
   [TestMethod]
+  public void DamageOwnerAndPlayerCellsRespectTheHitBeforeTheTimelineAndRefuseASavedGapFill()
+  {
+    const string name = "Alice`s pet";
+    PipelineHarness.EnsureDataStore();
+    PlayerRegistry.Instance.AddPetToPlayer(name, "Charlie", init: true);
+    var facts = new DamageFactTable(16);
+    var pet = facts.InternName(name);
+    var npc = facts.InternName("A crypt broker");
+    var timeline = new EntityTimeline();
+    timeline.SetIdentity(name, IdentityKind.Pet, RuleStrength.Certain, "test");
+    timeline.AddAffiliation(AffiliationKind.PetOfPlayer, name, T0, T0 + 2, RuleStrength.Certain, "test", "Bob");
+    facts.AddFact(new DamageFact(1, T0, pet, npc, 100, LabelTypes.Melee, 0, 0, DamageFactTable.NoSubtype));
+    facts.AddFact(new DamageFact(2, T0 + 1, pet, npc, 200, LabelTypes.Melee,
+      DamageFact.FlagOwnerInLine, 0, DamageFactTable.NoSubtype));
+    facts.AddFact(new DamageFact(3, T0 + 2, pet, npc, 300, LabelTypes.Melee, 0, 0, DamageFactTable.NoSubtype));
+    var path = Target("timed-owner.xlsx");
+    CaptureExport.Write(path, facts, null, new CaptureExport.Options
+      { Lens = CaptureExportLens.Create(timeline, facts.InternedNames) });
+
+    using var zip = ZipFile.OpenRead(path);
+    var cells = Rows(zip, "Player DPS").Skip(1).Select(CellTexts).Select(row => (row[3], row[4], row[12])).ToArray();
+    CollectionAssert.AreEqual(new[] { (name, "Bob", "Bob"), (name, "Alice", "Alice"), (name, "", name) }, cells);
+  }
+
+  [TestMethod]
   public void MaximumAmountsAreExactNumericCellsInTheRealWorkbook()
   {
     _facts = new DamageFactTable(0);

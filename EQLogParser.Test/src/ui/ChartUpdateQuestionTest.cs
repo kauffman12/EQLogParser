@@ -20,9 +20,7 @@ namespace EQLogParser;
  *   - **Unknown content** ⇒ never reusable. An unstamped event is `null`, and a null is not equal to anything, including another null: "we do
  *     not know what this walks" must walk. That asymmetry is what makes a missing stamp a millisecond bug rather than a wrong-answer bug.
  *
- * Row identity is the NAME, not the object: panes build fresh `PlayerStats` wrappers around the same players constantly, and treating two equal
- * rows as different questions would leave the door open — the bug this exists to close — while treating two different players as the same one
- * draws the wrong chart. Hence both directions are asserted.
+ * Row identity is the credited row and selected contributor, not the object: fresh PlayerStats wrappers can ask the same question.
  */
 [TestClass]
 public class ChartUpdateQuestionTest
@@ -81,6 +79,25 @@ public class ChartUpdateQuestionTest
     var withGroup = Event(7, "Reisil", "Bryn");
     withGroup.SelectedGroups.Add(new GroupEntry { Name = "Group 1", GroupId = 1 });
     Assert.AreNotEqual(baseline, ChartUpdateQuestion.KeyOf(withGroup, View, Top));
+  }
+
+  [TestMethod]
+  public void EqualLabelsDoNotHideAChangedContributorOrGroupMember()
+  {
+    var first = Event(7, "Fluffy");
+    var second = Event(7, "Fluffy");
+    first.Selected[0].CreditRow = DamageCreditId.Combined("Alice");
+    second.Selected[0].CreditRow = DamageCreditId.Combined("Bob");
+    first.Selected[0].IsTopLevel = second.Selected[0].IsTopLevel = false;
+    Assert.AreNotEqual(ChartUpdateQuestion.KeyOf(first, Labels.PetOption, Top),
+      ChartUpdateQuestion.KeyOf(second, Labels.PetOption, Top));
+
+    first.SelectedGroups.Add(new GroupEntry { Name = "Group 1", Members = [first.Selected[0]] });
+    second.SelectedGroups.Add(new GroupEntry { Name = "Group 1", Members = [second.Selected[0]] });
+    first.Selected.Clear();
+    second.Selected.Clear();
+    Assert.AreNotEqual(ChartUpdateQuestion.KeyOf(first, Labels.ByGroupOption, Top),
+      ChartUpdateQuestion.KeyOf(second, Labels.ByGroupOption, Top));
   }
 
   [TestMethod]

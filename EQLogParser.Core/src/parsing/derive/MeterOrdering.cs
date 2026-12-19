@@ -8,31 +8,29 @@ namespace EQLogParser;
 internal sealed class MeterOrdering
 {
   private readonly List<(MeterDirectionSlice Slice, int Version)> _layout = [];
-  private readonly Dictionary<(string Name, string Owner, bool Valid), long> _first = [];
+  private readonly Dictionary<(MeterCreditKey Key, bool Valid), long> _first = [];
 
   internal void Assign(CombinedStats combined, IReadOnlyList<MeterDirectionSlice> slices,
-    Dictionary<string, HashSet<string>> groups,
-    Dictionary<(string Name, string Owner), MeterAmount> amounts, bool tanking,
-    Func<string, string, string> resolve)
+    Dictionary<MeterCreditKey, (DamageCreditId Row, DamageContributorId Contributor)> effective,
+    Dictionary<MeterCreditKey, MeterAmount> amounts, bool tanking)
   {
     if (!Matches(slices)) Rebuild(slices);
-    var creation = new Dictionary<string, long>(StringComparer.Ordinal);
-    var top = new Dictionary<string, long>(StringComparer.Ordinal);
-    var childOrder = new Dictionary<(string Group, string Child), long>();
+    var creation = new Dictionary<DamageCreditId, long>();
+    var top = new Dictionary<DamageCreditId, long>();
+    var childOrder = new Dictionary<(DamageCreditId Row, DamageContributorId Contributor), long>();
     foreach (var (key, position) in _first)
     {
-      Min(creation, key.Name, position * 2);
+      Min(creation, DamageCreditId.Actor(key.Key.Actor), position * 2);
       if (!key.Valid) continue;
-      var name = resolve(key.Name, key.Owner);
-      Min(top, name, position);
-      if (name != key.Name) Min(creation, name, position * 2 + 1);
-      var child = (name, key.Name);
-      if (!childOrder.TryGetValue(child, out var old) || position < old) childOrder[child] = position;
+      var resolved = effective[key.Key];
+      Min(top, resolved.Row, position);
+      if (resolved.Row.Kind == DamageCreditRowKind.OwnerCombined) Min(creation, resolved.Row, position * 2 + 1);
+      if (!childOrder.TryGetValue(resolved, out var old) || position < old) childOrder[resolved] = position;
     }
 
     var ordered = new List<PlayerStats>(combined.StatsList);
-    ordered.Sort((a, b) => creation[a.Name].CompareTo(creation[b.Name]));
-    combined.StatsList.Sort((a, b) => top[a.Name].CompareTo(top[b.Name]));
+    ordered.Sort((a, b) => creation[a.CreditRow].CompareTo(creation[b.CreditRow]));
+    combined.StatsList.Sort((a, b) => top[a.CreditRow].CompareTo(top[b.CreditRow]));
     combined.StatsList.Sort(static (a, b) => b.Total.CompareTo(a.Total));
     if (tanking)
     {
@@ -40,27 +38,22 @@ internal sealed class MeterOrdering
       return;
     }
 
-    var children = new Dictionary<string, PlayerStats>(StringComparer.Ordinal);
+    var children = new Dictionary<(DamageCreditId Row, DamageContributorId Contributor), PlayerStats>();
     foreach (var (key, amount) in amounts)
     {
-      if (!children.TryGetValue(key.Name, out var child))
-        children[key.Name] = child = new PlayerStats { Name = key.Name };
+      var resolved = effective[key];
+      if (resolved.Row.Kind != DamageCreditRowKind.OwnerCombined) continue;
+      if (!children.TryGetValue(resolved, out var child))
+        children[resolved] = child = new PlayerStats { Name = key.Actor };
       child.Total += amount.Total;
     }
+    var byRow = children.ToLookup(pair => pair.Key.Row);
     var expanded = new List<PlayerStats>();
     foreach (var row in ordered)
     {
-      if (row.Name == row.OrigName)
-      {
-        expanded.Add(row);
-        children[row.Name] = row;
-      }
+      if (row.CreditRow.Kind == DamageCreditRowKind.Actor) expanded.Add(row);
       else
-      {
-        var names = new List<string>(groups[row.Name]);
-        names.Sort((a, b) => childOrder[(row.Name, a)].CompareTo(childOrder[(row.Name, b)]));
-        foreach (var name in names) expanded.Add(children[name]);
-      }
+        foreach (var child in byRow[row.CreditRow].OrderBy(pair => childOrder[pair.Key])) expanded.Add(child.Value);
     }
     expanded.Sort(static (a, b) => b.Total.CompareTo(a.Total));
     for (var i = 0; i < expanded.Count; i++)
@@ -98,13 +91,13 @@ internal sealed class MeterOrdering
         foreach (var item in candidates)
         {
           var position = ((long)positions[i][item.Block] << 32) + (uint)item.Position;
-          var key = (item.Name, item.Owner, item.Valid);
+          var key = (item.Key, item.Valid);
           if (!_first.TryGetValue(key, out var old) || position < old) _first[key] = position;
         }
   }
 
-  private static void Min(Dictionary<string, long> values, string name, long position)
+  private static void Min(Dictionary<DamageCreditId, long> values, DamageCreditId row, long position)
   {
-    if (!values.TryGetValue(name, out var old) || position < old) values[name] = position;
+    if (!values.TryGetValue(row, out var old) || position < old) values[row] = position;
   }
 }

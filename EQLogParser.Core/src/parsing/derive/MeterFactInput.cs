@@ -1,3 +1,5 @@
+#nullable enable annotations
+
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -10,15 +12,20 @@ internal sealed record MeterLifeInput(DerivedFight Source, string Name, int Id, 
   int DamageCount, int TankCount, int FirstOrdinal);
 
 internal sealed record MeterFactInput(FightFactIndex Index, DamageFactTable Facts,
-  IReadOnlyList<MeterLifeInput> Lives, double From, double To, int FirstOrdinal, long WindowSecond);
+  IReadOnlyList<MeterLifeInput> Lives, double From, double To, int FirstOrdinal, long WindowSecond,
+  Func<string, string?> OwnerLookup);
 
-internal readonly record struct MeterHit(string Attacker, string Defender, string Owner, string Type,
-  short Modifiers, long Total, double Time);
+internal readonly record struct MeterHit(string Attacker, string Defender, HitOwnership Ownership, string Type,
+  short Modifiers, long Total, double Time)
+{
+  internal MeterCreditKey ActivityKey(bool tanking) => MeterCreditKey.For(this, tanking);
+}
 
 internal sealed partial class FightFactIndex
 {
   internal MeterFactInput CaptureMeterInput(IReadOnlyList<DerivedFight> lives, DamageFactTable facts,
-    double from, double to, int firstOrdinal = 0, long windowSecond = MeterRecentWindow.NoSecond)
+    double from, double to, int firstOrdinal = 0, long windowSecond = MeterRecentWindow.NoSecond,
+    Func<string, string?>? ownerLookup = null)
   {
     lock (_gate)
     {
@@ -33,7 +40,8 @@ internal sealed partial class FightFactIndex
         result.Add(new MeterLifeInput(life, life.Name, life.Id, life.BeginTime, life.LastTime, damage, tank, first));
         edge = Math.Max(edge, MeterRecentWindow.SecondOf(Math.Min(life.LastTime, to)));
       }
-      return new MeterFactInput(this, facts, result, from, to, firstOrdinal, edge);
+      return new MeterFactInput(this, facts, result, from, to, firstOrdinal, edge,
+        ownerLookup ?? DamageOwnerEvidence.SavedLookup);
     }
   }
 
@@ -64,8 +72,8 @@ internal sealed partial class FightFactIndex
     for (var start = 0; start < count;)
     {
       var length = Math.Min(oldRun.Length, count - start);
-      previous.CopyMeterOrdinals(oldLife, tanking, start, oldRun[..length]);
-      CopyMeterOrdinals(newLife, tanking, start, newRun[..length]);
+      previous.CopyOrdinals(oldLife, tanking, start, oldRun[..length]);
+      CopyOrdinals(newLife, tanking, start, newRun[..length]);
       cancellation.ThrowIfCancellationRequested();
       if (!oldRun[..length].SequenceEqual(newRun[..length])) return false;
       start += length;
@@ -80,7 +88,7 @@ internal sealed partial class FightFactIndex
       LabelTypes.LabelOf(fact.TypeId), fact.ModMask, fact.Total, fact.TimeS);
   }
 
-  private void CopyMeterOrdinals(DerivedFight life, bool tanking, int start, Span<int> target)
+  private void CopyOrdinals(DerivedFight life, bool tanking, int start, Span<int> target)
   {
     lock (_gate)
     {

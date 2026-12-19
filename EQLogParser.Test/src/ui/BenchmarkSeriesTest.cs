@@ -44,5 +44,9 @@ public sealed class BenchmarkSeriesTest
   }
 
   private static PlayerStats Player(string name, string className, long total, string original = "")
-    => new() { Name = name, OrigName = original.Length == 0 ? name : original, ClassName = className, Total = total };
+    => new()
+    {
+      Name = name, OrigName = original.Length == 0 ? name : original, ClassName = className, Total = total,
+      CreditRow = original.Length == 0 ? DamageCreditId.Actor(name) : DamageCreditId.Combined(original)
+    };
 }

@@ -19,7 +19,7 @@ namespace EQLogParser
      *   DamageSegments/…SubSegments — per-player (per-spell) activity windows via StatsUtil, otherwise DPS divides by the whole raid window.
      *   Totals and bounds come from the facts themselves rather than the row, so a drift shows as a mismatch instead of a silent agreement.
      *   ModifiersMask comes off the fact: DamageValidator's six modifier settings must exclude the same damage on both boards.
-     *   AttackerOwner comes from the line's own ownership word or an R9 charm window (FightFactIndex.OwnerOf), never from the registry.
+     *   AttackerOwner comes from the line's ownership word or the projected timeline at the hit's second.
      *   PlayerDamageTotals/PlayerTankTotals stay empty — no reader since the legacy overlay engine went, and filling them would duplicate
      *     DamageValidator's filter. SubType is never null (RecordFrom).
      *
@@ -328,13 +328,16 @@ namespace EQLogParser
       lock (_gate) return BuildFight(fight, facts, fromT, toT, firstOrdinal);
     }
 
-        /*
-         * Whose pet this attacker's damage belongs to: the ownership word inside the line ("Sancus`s pet" → "Sancus") first — that is where the two
-         * boards part company, since legacy asks the registry and drops what it cannot place — otherwise the charmer named by an R9 window covering
-         * this fact. Charm owners are never persisted: a different necro's pull credits that necro.
-         */
-    private string OwnerOf(DamageFact fact, string attacker)
-      => fact.OwnerInLine ? ClassificationRules.OwnerInName(attacker) : _charmers?.OwnerOf(attacker, fact.TimeS);
+    // A possessive in the line wins; otherwise ask the projected ownership intervals at this hit's second.
+    private HitOwnership OwnerOf(DamageFact fact, string attacker)
+    {
+      if (HitOwnership.LineOwner(attacker, fact.OwnerInLine) is { } owner)
+        return HitOwnership.Owned(owner);
+
+      if (_charmers is not null)
+        return HitOwnership.FromTimed(_charmers.OwnerOf(attacker, fact.TimeS, out var hasAffiliations), hasAffiliations);
+      return HitOwnership.Unresolved;
+    }
 
         /*
          * One row's accumulation state, so one loop body serves a walk from zero and a continued walk (ContinueFight). Every field is either a cursor
@@ -738,14 +741,12 @@ namespace EQLogParser
     private DamageRecord RecordFrom(DamageFact fact, DamageFactTable facts)
     {
       var attacker = AttackerOf(fact, facts);
+      var ownership = OwnerOf(fact, attacker);
       return new DamageRecord
       {
         Attacker = attacker,
-                /*
-                 * The owner a line-owned name carries inside itself ("Sancus`s pet" → "Sancus"), so a pet's damage folds under its raider even when the
-                 * registry never learned the pet. Legacy asks the registry instead and drops what it cannot place — see the parity test.
-                 */
-        AttackerOwner = OwnerOf(fact, attacker),
+        AttackerOwner = ownership.Owner,
+        AttackerOwnerResolved = ownership.State != HitOwnershipState.Unresolved,
         Defender = facts.NameOf(fact.DefIdx),
         AttackerIsSpell = fact.AttackerIsSpell,
         Total = fact.Total,

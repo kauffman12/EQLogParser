@@ -177,12 +177,13 @@ public sealed class ChartSeriesBuilderTest
   public void GroupLookupUsesTheCombinedPetSeriesWithoutChangingItsInputs()
   {
     var points = Build((100, 600), (140, 600));
-    points[0].PlayerName = "Owner";
+    points[0].RowCredit = DamageCreditId.Combined("Owner");
     var group = new GroupEntry
     {
-      Name = "Group 1", Members = [new PlayerStats { Name = "Owner +Pets", OrigName = "Owner" }]
+      Name = "Group 1",
+      Members = [new PlayerStats { Name = "Owner +Pets", OrigName = "Owner", CreditRow = DamageCreditId.Combined("Owner") }]
     };
-    var result = ChartAggregation.AggregateGroups(new() { ["Owner +Pets"] = points }, [group]);
+    var result = ChartAggregation.AggregateGroups(new() { [DamageCreditId.Combined("Owner")] = points }, [group]);
     Assert.AreEqual(1, result.Count);
     Assert.AreEqual("Group 1", result[0][0].Name);
     Assert.AreEqual(1200, result[0][^1].Total);

@@ -215,7 +215,7 @@ namespace EQLogParser
         foreach (var stats in treeGrid.View.Nodes.Where(node => node.Level == 0).Select(node => node.Item).Cast<PlayerStats>())
         {
           results.Add(stats);
-          if (CurrentStats.Children.TryGetValue(stats.Name, out var child))
+          if (stats.IsTopLevel && CurrentStats.Children.TryGetValue(stats.CreditRow, out var child))
           {
             results.AddRange(child);
           }

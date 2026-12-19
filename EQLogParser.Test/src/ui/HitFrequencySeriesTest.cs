@@ -154,14 +154,14 @@ public sealed class HitFrequencySeriesTest
   [TestMethod]
   public void CombinedChildrenDetermineThePlayerAndPetChoicesWithoutOwnerFolding()
   {
-    var selected = new PlayerStats { Name = "Owner +Pets" };
+    var selected = new PlayerStats { Name = "Owner +Pets", CreditRow = DamageCreditId.Combined("Owner") };
     selected.SubStatOf("Combined", Labels.Dd).RecordHitTotal(999, false);
     var owner = new PlayerStats { Name = "Owner" };
     owner.SubStatOf("Owner Spell", Labels.Dd).RecordHitTotal(100, false);
     var pet = new PlayerStats { Name = "Pet" };
     pet.SubStatOf("Bite", "Melee").RecordHitTotal(200, false);
     var combined = new CombinedStats();
-    combined.Children[selected.Name] = [owner, pet];
+    combined.Children[selected.CreditRow] = [owner, pet];
 
     var players = HitFrequencySeries.ForPlayers(selected, combined);
     CollectionAssert.AreEqual(new[] { "Owner", "Pet" }, players.Keys.ToArray());
@@ -181,7 +181,7 @@ public sealed class HitFrequencySeriesTest
     untouched.RecordHitTotal(200, false);
     var combined = new CombinedStats();
     combined.StatsList.Add(other);
-    combined.Children[other.Name] = [other];
+    combined.Children[DamageCreditId.Combined(other.Name)] = [other];
 
     var players = HitFrequencySeries.ForPlayers(selected, combined);
     CollectionAssert.AreEqual(new[] { "Solo" }, players.Keys.ToArray());

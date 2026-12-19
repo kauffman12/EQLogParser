@@ -298,6 +298,7 @@ namespace EQLogParser
                     {
                       _raidTotals.Total += record.Total;
                       var stats = StatsUtil.CreatePlayerStats(individualStats, record.Defender);
+                      stats.CreditRow = DamageCreditId.Actor(record.Defender);
                       var isNewFrame = StatsUtil.CheckNewFrame(prevPlayerTimes, stats.Name, block.BeginTime);
                       var swing = swings.Observe(record, block.BeginTime);
                       StatsUtil.UpdateDamageStats(stats, record, isNewFrame, swing: swing, incoming: true);

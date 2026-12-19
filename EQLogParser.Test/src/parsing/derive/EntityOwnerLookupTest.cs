@@ -31,4 +31,19 @@ public sealed class EntityOwnerLookupTest
     Assert.IsNull(timeline.LatestOwnerOf("A wolf"));
     Assert.IsNull(timeline.LatestOwnerOf("Unknown"));
   }
+
+  [TestMethod]
+  public void AnOpenOwnerlessCharmStillSuppressesOnlyRememberedOwnership()
+  {
+    var timeline = new EntityTimeline();
+    timeline.AddAffiliation(AffiliationKind.PetOfPlayer, "A wolf", double.NegativeInfinity, double.PositiveInfinity,
+      RuleStrength.Strong, RegistrySeed.PetMappingSourcePrefix + "Savedowner", "Savedowner");
+    timeline.AddAffiliation(AffiliationKind.Friendly, "A wolf", 10, double.PositiveInfinity,
+      RuleStrength.Certain, "R9-charm");
+    Assert.IsNull(timeline.LatestOwnerOf("A wolf"));
+
+    timeline.AddAffiliation(AffiliationKind.PetOfPlayer, "A wolf", double.NegativeInfinity, double.PositiveInfinity,
+      RuleStrength.Manual, "Manual:Chosenowner", "Chosenowner");
+    Assert.AreEqual("Chosenowner", timeline.LatestOwnerOf("A wolf"));
+  }
 }

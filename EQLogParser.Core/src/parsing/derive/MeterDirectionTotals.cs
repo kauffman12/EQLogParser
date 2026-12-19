@@ -1,27 +1,11 @@
+#nullable enable annotations
+
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace EQLogParser;
-
-internal sealed class MeterCoverage
-{
-  internal TimeRange Range { get; } = new();
-  internal double Seconds { get; private set; }
-
-  internal void Add(double begin, double end)
-  {
-    Seconds += Range.AddAndMeasure(new TimeSegment(begin, end));
-  }
-}
-
-internal sealed class MeterActivity(double time)
-{
-  internal double Begin = time;
-  internal double Last = time;
-}
-
-internal readonly record struct MeterFirst(string Name, string Owner, bool Valid, int Block, int Position);
 
 internal readonly record struct MeterAmount(long Total, uint Hits)
 {
@@ -29,74 +13,12 @@ internal readonly record struct MeterAmount(long Total, uint Hits)
   internal MeterAmount Add(MeterAmount other) => new(Total + other.Total, Hits + other.Hits);
 }
 
-// One life's removable contribution. There are no records, spell breakdowns, or per-hit amounts here.
-internal sealed class MeterDirectionSlice
-{
-  internal readonly Dictionary<string, MeterActivity> Activity = new(StringComparer.Ordinal);
-  internal readonly Dictionary<(string Name, string Owner), MeterAmount> Amounts = [];
-  internal readonly Dictionary<string, (string Owner, double Time)> Owners = new(StringComparer.Ordinal);
-  internal readonly List<double> Blocks = [];
-  internal readonly Dictionary<(string Name, string Owner, bool Valid), List<MeterFirst>> First = [];
-  /*
-   * Six seconds of the same amounts, keyed the same way, so a withdrawn life loses both together; windowed against the
-   * capture's newest second, never against the instant this update ran.
-   */
-  internal readonly MeterRecentWindow Recent = new();
-  internal int OrderVersion;
-  private int _position;
-  internal double Begin = double.NaN;
-  internal double Last = double.NaN;
-  internal double Latest = double.NegativeInfinity;
-
-  internal bool Add(MeterHit hit, bool tanking, MeterDamageFilter filter, long windowEdge)
-  {
-    var name = tanking ? hit.Defender : hit.Attacker;
-    if (Blocks.Count == 0 || Blocks[^1] != hit.Time)
-    {
-      Blocks.Add(hit.Time);
-      _position = 0;
-      OrderVersion++;
-    }
-    var valid = tanking || filter.Allows(hit);
-    var orderKey = (name, tanking ? string.Empty : hit.Owner ?? string.Empty, valid);
-    if (!First.TryGetValue(orderKey, out var candidates)) First[orderKey] = candidates = [];
-    if (candidates.Count > 0 && hit.Time < Blocks[candidates[0].Block]) candidates.Clear();
-    if (candidates.Count == 0 || hit.Time == Blocks[candidates[0].Block] && candidates[^1].Block != Blocks.Count - 1)
-    {
-      candidates.Add(new MeterFirst(orderKey.Item1, orderKey.Item2, valid, Blocks.Count - 1, _position));
-      OrderVersion++;
-    }
-    _position++;
-    Latest = Math.Max(Latest, hit.Time);
-    var backwards = Activity.TryGetValue(name, out var activity) && hit.Time < activity.Last;
-    if (activity is null) Activity[name] = activity = new MeterActivity(hit.Time);
-    activity.Last = hit.Time;
-    Begin = double.IsNaN(Begin) ? hit.Time : tanking ? Begin : Math.Min(Begin, hit.Time);
-    Last = double.IsNaN(Last) ? hit.Time : tanking ? hit.Time : Math.Max(Last, hit.Time);
-
-    if (!tanking && !string.IsNullOrEmpty(hit.Owner) && !Labels.IsUnassignedOwner(hit.Owner)
-      && (!Owners.TryGetValue(name, out var prior) || hit.Time >= prior.Time))
-      Owners[name] = (hit.Owner, hit.Time);
-
-    if (valid)
-    {
-      var ownerKey = tanking ? string.Empty : hit.Owner ?? string.Empty;
-      var key = (name, ownerKey);
-      Amounts.TryGetValue(key, out var amount);
-      Amounts[key] = amount.Add(hit.Total, StatsUtil.CountsAsDamageHit(hit.Type));
-      Recent.Add(name, ownerKey, hit.Time, hit.Total, windowEdge);
-    }
-    return backwards;
-  }
-}
-
 internal readonly record struct MeterDamageFilter(bool Assassinate, bool Bane, bool DamageShield,
   bool FinishingBlow, bool Headshot, bool SlayUndead)
 {
   internal static MeterDamageFilter Current => new(AppSettings.IsAssassinateDamageEnabled,
     AppSettings.IsBaneDamageEnabled, AppSettings.IsDamageShieldDamageEnabled,
-    AppSettings.IsFinishingBlowDamageEnabled, AppSettings.IsHeadshotDamageEnabled,
-    AppSettings.IsSlayUndeadDamageEnabled);
+    AppSettings.IsFinishingBlowDamageEnabled, AppSettings.IsHeadshotDamageEnabled, AppSettings.IsSlayUndeadDamageEnabled);
 
   internal bool Allows(MeterHit hit) => DamageValidator.IsDamageValid(hit.Modifiers, hit.Type,
     Assassinate, Bane, DamageShield, FinishingBlow, Headshot, SlayUndead);
@@ -107,38 +29,26 @@ internal readonly record struct MeterDamageFilter(bool Assassinate, bool Bane, b
 
 internal sealed class MeterDirectionTotals(bool tanking)
 {
-  private readonly Dictionary<string, MeterCoverage> _activity = new(StringComparer.Ordinal);
-  private readonly Dictionary<(string Name, string Owner), MeterAmount> _amounts = [];
-  private readonly Dictionary<string, (string Owner, double Time)> _owners = new(StringComparer.Ordinal);
+  private readonly Dictionary<MeterCreditKey, MeterAmount> _amounts = [];
+  private readonly Dictionary<string, (string? Owner, double Time)> _owners = new(StringComparer.OrdinalIgnoreCase);
   private readonly MeterCoverage _raid = new();
-  private Dictionary<string, HashSet<string>> _groups = new(StringComparer.Ordinal);
-  private readonly Dictionary<string, MeterCoverage> _groupTime = new(StringComparer.Ordinal);
-  private readonly Dictionary<string, List<MeterCoverage>> _memberGroups = new(StringComparer.Ordinal);
   private double _last = double.NaN;
   private readonly MeterOrdering _ordering = new();
+  private readonly List<(MeterActivityRuns Runs, int Version)> _coverageLayout = [];
+  private readonly Dictionary<DamageCreditId, MeterCoverage> _rowTime = [];
+  private Dictionary<string, string?> _coverageFallback = new(StringComparer.OrdinalIgnoreCase);
 
-  // Recent damage the row resolver could not place on the last publish, reported on the build's Debug line. Zero is the
-  // only sane answer: every counted recent amount comes from a hit that already earned its encounter row.
+  // Any unplaced rolling amount is diagnostic: it should already have earned an encounter row.
   internal long RecentUnresolved { get; private set; }
 
   internal void AddAmounts(MeterHit hit, MeterDamageFilter filter)
   {
-    var name = tanking ? hit.Defender : hit.Attacker;
-    if (!tanking && !string.IsNullOrEmpty(hit.Owner) && !Labels.IsUnassignedOwner(hit.Owner)
-      && (!_owners.TryGetValue(name, out var prior) || hit.Time >= prior.Time))
-      _owners[name] = (hit.Owner, hit.Time);
+    var key = hit.ActivityKey(tanking);
+    if (!tanking && hit.Ownership.IsOwned)
+      _owners[key.Actor] = DamageOwnerEvidence.Add(_owners.GetValueOrDefault(key.Actor), hit.Ownership.Owner, hit.Time);
     if (!tanking && !filter.Allows(hit)) return;
-    var key = (name, tanking ? string.Empty : hit.Owner ?? string.Empty);
     _amounts.TryGetValue(key, out var amount);
     _amounts[key] = amount.Add(hit.Total, StatsUtil.CountsAsDamageHit(hit.Type));
-  }
-
-  internal void AddActivity(string name, MeterActivity activity)
-  {
-    if (!_activity.TryGetValue(name, out var coverage)) _activity[name] = coverage = new MeterCoverage();
-    coverage.Add(activity.Begin, activity.Last);
-    if (_memberGroups.TryGetValue(name, out var groups))
-      foreach (var group in groups) group.Add(activity.Begin, activity.Last);
   }
 
   internal void AddBounds(MeterDirectionSlice slice)
@@ -156,68 +66,74 @@ internal sealed class MeterDirectionTotals(bool tanking)
       _amounts[pair.Key] = old.Add(pair.Value);
     }
     foreach (var pair in slice.Owners)
-      if (!_owners.TryGetValue(pair.Key, out var prior) || pair.Value.Time >= prior.Time)
-        _owners[pair.Key] = pair.Value;
-    foreach (var pair in slice.Activity) AddActivity(pair.Key, pair.Value);
+      _owners[pair.Key] = DamageOwnerEvidence.Merge(_owners.GetValueOrDefault(pair.Key), pair.Value);
     AddBounds(slice);
   }
 
   internal CombinedStats Publish(string target, TimeRange allRanges, IReadOnlyList<MeterDirectionSlice> slices,
-    long windowEdge, out MeterDirectionRates rates)
+    long windowEdge, Func<string, string?> ownerLookup, out MeterDirectionRates rates)
   {
     rates = MeterDirectionRates.None;
     RecentUnresolved = 0;
     if (double.IsNaN(_last)) return null;
-    var rows = new Dictionary<string, PlayerStats>(StringComparer.Ordinal);
-    var groups = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-    var mapped = new Dictionary<string, string>(StringComparer.Ordinal);
-    var owners = new HashSet<string>(StringComparer.Ordinal);
-    if (!tanking)
+
+    var rows = new Dictionary<DamageCreditId, PlayerStats>();
+    var mapped = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+    var names = new DamageCreditNames();
+    foreach (var slice in slices)
     {
-      foreach (var name in _activity.Keys)
+      foreach (var key in slice.Activity.Keys)
       {
-        var owner = _owners.TryGetValue(name, out var known) ? known.Owner : IdentityLookup.OwnerOf(name);
-        if (string.IsNullOrEmpty(owner) || Labels.IsUnassignedOwner(owner)) continue;
-        mapped[name] = owner;
-        owners.Add(owner);
+        names.Attackers.Add(key.Actor);
+        if (key.Ownership.Owner is { } owner) names.Owners.Add(owner);
       }
     }
 
+    foreach (var slice in slices)
+    {
+      foreach (var key in slice.Activity.Keys)
+      {
+        if (key.State != HitOwnershipState.Unresolved || mapped.ContainsKey(key.Actor)) continue;
+        var owner = DamageOwnerEvidence.Resolve(key.Actor, _owners.GetValueOrDefault(key.Actor).Owner, ownerLookup);
+        mapped[key.Actor] = owner; // Cache a refusal too, even when the actor appears in more than one life.
+        if (owner is not null) names.Owners.Add(owner);
+      }
+    }
+
+    var effective = new Dictionary<MeterCreditKey, (DamageCreditId Row, DamageContributorId Contributor)>();
     long total = 0;
     foreach (var (key, amount) in _amounts)
     {
-      var owner = !string.IsNullOrEmpty(key.Owner) ? key.Owner
-        : mapped.TryGetValue(key.Name, out var assigned) ? assigned : null;
-      var aggregate = !tanking && !Labels.IsUnassignedOwner(owner)
-        && (owner is not null || owners.Contains(key.Name));
-      var original = aggregate ? owner ?? key.Name : key.Name;
-      var name = aggregate ? original + " +Pets" : original;
-      if (!rows.TryGetValue(name, out var row))
+      var answer = key.Ownership.WithFallback(mapped.GetValueOrDefault(key.Actor));
+      var id = RowOf(key.Actor, answer);
+      effective[key] = (id, new DamageContributorId(key.Actor, answer.Owner));
+      if (!rows.TryGetValue(id, out var row))
       {
-        rows[name] = row = StatsUtil.CreatePlayerStats(name, original);
-        groups[name] = new HashSet<string>(StringComparer.Ordinal);
+        rows[id] = row = StatsUtil.CreatePlayerStats(id.DisplayName, id.Person);
+        row.CreditRow = id;
       }
       row.Total += amount.Total;
       row.Hits += amount.Hits;
       total += amount.Total;
-      groups[name].Add(key.Name);
     }
 
-    if (!SameGroups(groups))
+    if (!CoverageMatches(slices, mapped))
     {
-      _groups = groups;
-      _groupTime.Clear();
-      _memberGroups.Clear();
-      foreach (var pair in groups)
+      var admitted = new HashSet<DamageContributorId>(effective.Values.Select(key => key.Contributor));
+      _coverageLayout.Clear();
+      _rowTime.Clear();
+      _coverageFallback = mapped;
+      foreach (var slice in slices)
       {
-        var coverage = new MeterCoverage();
-        foreach (var child in pair.Value)
+        _coverageLayout.Add((slice.Activity, slice.Activity.Version));
+        slice.Activity.PublishEffective(mapped, (actor, answer, begin, end) =>
         {
-          foreach (var span in _activity[child].Range.TimeSegments) coverage.Add(span.BeginTime, span.EndTime);
-          if (!_memberGroups.TryGetValue(child, out var memberships)) _memberGroups[child] = memberships = [];
-          memberships.Add(coverage);
-        }
-        _groupTime[pair.Key] = coverage;
+          // Even excluded outcomes mark run boundaries, but only counted contributors publish their spans.
+          if (!admitted.Contains(new DamageContributorId(actor, answer.Owner))) return;
+          var id = RowOf(actor, answer);
+          if (!_rowTime.TryGetValue(id, out var coverage)) _rowTime[id] = coverage = new MeterCoverage();
+          coverage.Add(begin, end);
+        });
       }
     }
 
@@ -237,70 +153,48 @@ internal sealed class MeterDirectionTotals(bool tanking)
     };
     foreach (var row in rows.Values)
     {
-      row.TotalSeconds = _groupTime[row.Name].Seconds;
+      row.TotalSeconds = _rowTime.TryGetValue(row.CreditRow, out var coverage) ? coverage.Seconds : 0;
       StatsUtil.CalculateRates(row, raid, null);
       row.ClassName = PlayerRegistry.Instance.GetPlayerClass(row.OrigName, _last);
       combined.PlayerClasses.TryAdd(row.OrigName, row.ClassName);
       combined.StatsList.Add(row);
     }
-    _ordering.Assign(combined, slices, groups, _amounts, tanking, Resolve);
+    _ordering.Assign(combined, slices, effective, _amounts, tanking);
 
-    /*
-     * Rolling RDPS: sum the six buckets of every selected life, resolve each actor through the SAME row resolver as the
-     * encounter amounts (one pet grouping interpretation, never a second one), then divide once per row and once for the
-     * whole scope — that total from its own sum, never added up from rounded rows.
-     */
-    var recentAmounts = new Dictionary<(string Name, string Owner), long>();
-    for (var i = 0; i < slices.Count; i++) slices[i].Recent.SumInto(recentAmounts, windowEdge);
-
-    var byRow = new Dictionary<string, long>(StringComparer.Ordinal);
+    // Sum the rolling amounts into the same identities before dividing once per row.
+    var recentAmounts = new Dictionary<MeterCreditKey, long>();
+    foreach (var slice in slices) slice.Recent.SumInto(recentAmounts, windowEdge);
+    var byRow = new Dictionary<DamageCreditId, long>();
     var recentTotal = 0L;
-    foreach (var pair in recentAmounts)
+    foreach (var (raw, amount) in recentAmounts)
     {
-      var rowName = Resolve(pair.Key.Name, pair.Key.Owner);
-      /*
-       * Recent damage is a subset of counted damage by construction — same hit, same key, same admitted branch — so an
-       * unplaceable amount is a bug the column would hide. Counted for the build's Debug line rather than hushed.
-       */
-      if (!rows.ContainsKey(rowName))
+      if (!effective.TryGetValue(raw, out var key))
       {
-        RecentUnresolved += pair.Value;
+        RecentUnresolved += amount;
         continue;
       }
-      byRow.TryGetValue(rowName, out var prior);
-      byRow[rowName] = prior + pair.Value;
-      recentTotal += pair.Value;
+      byRow[key.Row] = byRow.GetValueOrDefault(key.Row) + amount;
+      recentTotal += amount;
     }
-
-    if (byRow.Count > 0)
-    {
-      // Dividing a value while enumerating the keys is legal; the copy only keeps "divide once, after the sum" obvious.
-      var rowNames = new string[byRow.Count];
-      byRow.Keys.CopyTo(rowNames, 0);
-      foreach (var rowName in rowNames) byRow[rowName] = StatsUtil.RateOverWholeSeconds(byRow[rowName], RollingWindow.Seconds);
-    }
-
-    // Do not retain a separate empty map in every published result.
-    IReadOnlyDictionary<string, long> rateRows = byRow.Count > 0 ? byRow : MeterDirectionRates.EmptyByRow;
+    foreach (var key in byRow.Keys.ToArray())
+      byRow[key] = StatsUtil.RateOverWholeSeconds(byRow[key], RollingWindow.Seconds);
+    var rateRows = byRow.Count > 0 ? byRow : MeterDirectionRates.EmptyByRow;
     rates = new MeterDirectionRates(rateRows, StatsUtil.RateOverWholeSeconds(recentTotal, RollingWindow.Seconds), windowEdge);
-
-    string Resolve(string name, string explicitOwner)
-    {
-      var owner = !string.IsNullOrEmpty(explicitOwner) ? explicitOwner
-        : mapped.TryGetValue(name, out var assigned) ? assigned : null;
-      return !tanking && !Labels.IsUnassignedOwner(owner) && (owner is not null || owners.Contains(name))
-        ? (owner ?? name) + " +Pets" : name;
-    }
     combined.FullTitle = StatsUtil.FormatTitle(combined.TargetTitle, combined.TimeTitle, combined.TotalTitle);
     combined.ShortTitle = StatsUtil.FormatTitle(combined.TargetTitle, combined.TimeTitle);
     return combined;
+
+    DamageCreditId RowOf(string actor, HitOwnership answer) => DamageCreditId.ForHit(
+      names.CanonicalOwner(actor) ?? actor, names.CanonicalOwner(answer.Owner), !tanking && names.Owners.Contains(actor));
   }
 
-  private bool SameGroups(Dictionary<string, HashSet<string>> groups)
+  private bool CoverageMatches(IReadOnlyList<MeterDirectionSlice> slices, Dictionary<string, string?> fallback)
   {
-    if (groups.Count != _groups.Count) return false;
-    foreach (var pair in groups)
-      if (!_groups.TryGetValue(pair.Key, out var prior) || !prior.SetEquals(pair.Value)) return false;
+    if (slices.Count != _coverageLayout.Count || fallback.Count != _coverageFallback.Count) return false;
+    for (var i = 0; i < slices.Count; i++)
+      if (_coverageLayout[i] != (slices[i].Activity, slices[i].Activity.Version)) return false;
+    foreach (var (actor, owner) in fallback)
+      if (!_coverageFallback.TryGetValue(actor, out var prior) || !StringComparer.OrdinalIgnoreCase.Equals(owner, prior)) return false;
     return true;
   }
 }

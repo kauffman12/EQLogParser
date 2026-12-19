@@ -54,19 +54,19 @@ internal static class ChartUpdateQuestion
 
     if (e.Selected is { Count: > 0 })
     {
-      foreach (var p in e.Selected)
-      {
-        Append(sb, p?.Name);
-      }
+      foreach (var player in e.Selected) AppendRow(sb, player);
     }
 
     Append(sb, "g" + (e.SelectedGroups?.Count ?? 0));
 
     if (e.SelectedGroups is { Count: > 0 })
     {
-      foreach (var g in e.SelectedGroups)
+      foreach (var group in e.SelectedGroups)
       {
-        Append(sb, g?.Name);
+        Append(sb, group?.Name);
+        Append(sb, "m" + (group?.Members.Count ?? 0));
+        if (group is not null)
+          foreach (var member in group.Members) AppendRow(sb, member);
       }
     }
 
@@ -80,6 +80,16 @@ internal static class ChartUpdateQuestion
    */
   internal static bool IsRepeat(string? key, string? lastAppliedKey, bool hasAppliedData)
     => key is not null && hasAppliedData && string.Equals(key, lastAppliedKey, System.StringComparison.Ordinal);
+
+  private static void AppendRow(System.Text.StringBuilder sb, PlayerStats? row)
+  {
+    // An actor label can equal a combined label, and the same pet can be selected under different owners.
+    Append(sb, row?.Name);
+    Append(sb, row?.OrigName);
+    Append(sb, row?.CreditRow.Person);
+    Append(sb, row?.CreditRow.Kind == DamageCreditRowKind.OwnerCombined ? "combined" : "actor");
+    Append(sb, row?.IsTopLevel == false ? "child" : "top");
+  }
 
   private static void Append(System.Text.StringBuilder sb, string? term)
   {

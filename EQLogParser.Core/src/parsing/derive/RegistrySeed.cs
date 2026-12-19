@@ -6,6 +6,8 @@ namespace EQLogParser;
 // semantics can never drift between them.
 internal static class RegistrySeed
 {
+  internal const string PetMappingSourcePrefix = "RegistrySeed:";
+
   // Below ClassificationRules tiers, above nothing else that writes identity.
   private const int SeedStrengthVerified = 8;
   private const int SeedStrengthYou = 10;
@@ -80,7 +82,7 @@ internal static class RegistrySeed
       // hand its damage to a raider who does not exist.
       var knownOwner = !Labels.IsUnassignedOwner(owner);
       timeline.AddAffiliation(AffiliationKind.PetOfPlayer, pet, double.NegativeInfinity, double.PositiveInfinity,
-                              RuleStrength.Strong, knownOwner ? $"RegistrySeed:{owner}" : "RegistrySeed",
+                              RuleStrength.Strong, knownOwner ? PetMappingSourcePrefix + owner : "RegistrySeed",
                               knownOwner ? owner : null);
 
       // The pet itself, when the log never verified it: a custom-named summon with no owner line in this capture

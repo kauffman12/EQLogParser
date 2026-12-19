@@ -128,7 +128,7 @@ public class PetAssignmentTest
         // holds that row equal to the sum of its children), so it reads Beorun's 1,300 plus the summon's 450.
         Assert.AreEqual(1750, aggregate.Total, "the aggregate is the person's own damage plus the claimed summon's");
 
-        var kids = after.Children.TryGetValue("Beorun +Pets", out var list) ? list : [];
+        var kids = after.Children.TryGetValue(aggregate.CreditRow, out var list) ? list : [];
         CollectionAssert.Contains(kids.Select(k => k.Name).ToList(), "Picklepaw");
         CollectionAssert.Contains(kids.Select(k => k.Name).ToList(), "Beorun");
         Assert.AreEqual(450, kids.First(k => k.Name == "Picklepaw").Total, "the summon's own 250 + 200, and nobody else's");
@@ -140,7 +140,7 @@ public class PetAssignmentTest
     }
 
     /// <summary>One full headless pass over the capture: seed → classify → project → materialize → build the damage board.</summary>
-    private static (IReadOnlyList<PlayerStats> Stats, Dictionary<string, List<PlayerStats>> Children, long Stamp) Board(
+    private static (IReadOnlyList<PlayerStats> Stats, Dictionary<DamageCreditId, List<PlayerStats>> Children, long Stamp) Board(
         PipelineHarness.DeriveRunResult run)
     {
         var timeline = new EntityTimeline();

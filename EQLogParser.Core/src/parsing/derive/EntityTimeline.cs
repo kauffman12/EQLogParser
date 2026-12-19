@@ -448,27 +448,46 @@ namespace EQLogParser
     // consumer asks for ("is this row somebody's pet, and whose") without re-deriving affiliation and
     // without treating "Friendly" as ownership: a mob under a raid buff and a mob someone charmed both
     // read Friendly, only the second one has an Owner.
-    public string OwnerOf(string name, double t)
-    {
-      if (!_affiliation.TryGetValue(name, out var list)) return null;
-
-      var bestStrength = int.MinValue;
-      string owner = null;
-      foreach (var iv in list)
-      {
-        if (iv.T0 > t) break;   // sorted by T0
-        if (t >= iv.T1 || string.IsNullOrEmpty(iv.Owner)) continue;
-        if (iv.Strength >= bestStrength)
-        {
-          owner = iv.Owner;
-          bestStrength = iv.Strength;
-        }
-      }
-      return owner;
-    }
+    public string OwnerOf(string name, double t) => OwnerOf(name, t, out _);
 
     // The open-ended owner, never the last expired charmer: +infinity itself is outside every half-open interval.
     public string LatestOwnerOf(string name) => OwnerOf(name, double.MaxValue);
+
+    // Only a name with no timed affiliations can fall back to the registry. A gap in known intervals is an answer.
+    internal string OwnerOf(string name, double t, out bool hasAffiliations)
+    {
+      hasAffiliations = _affiliation.TryGetValue(name, out var list);
+      if (!hasAffiliations) return null;
+
+      var best = FindOwner(list, t, includeSeed: true, out var ownerlessCharm);
+      // A charm with no caster can block a remembered guess, but cannot contradict a named claim from this capture.
+      return ownerlessCharm && IsSeededOwner(best.Source) ? FindOwner(list, t, includeSeed: false, out _).Owner : best.Owner;
+
+      static AffiliationInterval FindOwner(List<AffiliationInterval> intervals, double time, bool includeSeed,
+        out bool ownerlessCharm)
+      {
+        ownerlessCharm = false;
+        var best = default(AffiliationInterval);
+        var bestStrength = int.MinValue;
+        foreach (var iv in intervals)
+        {
+          if (iv.T0 > time) break;   // sorted by T0
+          if (time >= iv.T1) continue;
+          if (string.IsNullOrEmpty(iv.Owner))
+          {
+            ownerlessCharm |= IsCharmClaim(iv.Source);
+            continue;
+          }
+          if (iv.Strength < bestStrength || (!includeSeed && IsSeededOwner(iv.Source))) continue;
+          best = iv;
+          bestStrength = iv.Strength;
+        }
+        return best;
+      }
+
+      static bool IsSeededOwner(string source) =>
+        source is not null && source.StartsWith(RegistrySeed.PetMappingSourcePrefix, StringComparison.Ordinal);
+    }
 
     /*
      * True while an OWNERSHIP interval covers t - one that says the name fights for us: a possessive

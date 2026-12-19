@@ -21,7 +21,7 @@ public class MeterRecentWindowTest
   public void ABurstCountsSixLabelsThenLeavesTheWindow()
   {
     var window = new MeterRecentWindow();
-    window.Add("Illuminai", string.Empty, S, 60_000, S);
+    Add(window, "Illuminai", string.Empty, S, 60_000, S);
 
     Assert.AreEqual(10_000L, Sum(window, S) / RollingWindow.Seconds);
     for (var second = S; second <= S + 5; second++)
@@ -38,14 +38,14 @@ public class MeterRecentWindowTest
   public void AStampOutsideTheWindowIsRefusedBeforeItCanTouchACollidingBucket()
   {
     var window = new MeterRecentWindow();
-    window.Add("Illuminai", string.Empty, S, 500, S);
+    Add(window, "Illuminai", string.Empty, S, 500, S);
 
     // S - 6 lands in the same slot as S and is out of the window: taking it for the newest second would erase the burst.
-    window.Add("Illuminai", string.Empty, S - 6, 999, S);
+    Add(window, "Illuminai", string.Empty, S - 6, 999, S);
     Assert.AreEqual(500L, Sum(window, S), "an expired stamp may not rotate a live bucket out");
 
     // The future shares slot behaviour too: it is not in the current second merely because it is nearby.
-    window.Add("Illuminai", string.Empty, S + 1, 777, S);
+    Add(window, "Illuminai", string.Empty, S + 1, 777, S);
     Assert.AreEqual(500L, Sum(window, S));
   }
 
@@ -53,11 +53,11 @@ public class MeterRecentWindowTest
   public void AStaleStampSharingASlotIsReplacedRatherThanMerged()
   {
     var window = new MeterRecentWindow();
-    window.Add("Illuminai", string.Empty, S - 6, 900, S - 6);
+    Add(window, "Illuminai", string.Empty, S - 6, 900, S - 6);
     Assert.AreEqual(900L, Sum(window, S - 6));
 
     // Bucket for S-6 is also the bucket for S. The new label wins outright; nothing of the old one may survive.
-    window.Add("Illuminai", string.Empty, S, 1200, S);
+    Add(window, "Illuminai", string.Empty, S, 1200, S);
     Assert.AreEqual(1200L, Sum(window, S));
     Assert.AreEqual(1, EntryCount(window, S));
   }
@@ -66,8 +66,8 @@ public class MeterRecentWindowTest
   public void ALateArrivalInsideTheWindowKeepsItsOwnLabel()
   {
     var window = new MeterRecentWindow();
-    window.Add("Illuminai", string.Empty, S + 1, 200, S + 3);
-    window.Add("Bithika", string.Empty, S - 1, 1000, S + 3);
+    Add(window, "Illuminai", string.Empty, S + 1, 200, S + 3);
+    Add(window, "Bithika", string.Empty, S - 1, 1000, S + 3);
 
     Assert.AreEqual(1200L, Sum(window, S + 3), "out-of-order within the window adds to its own second");
 
@@ -83,7 +83,7 @@ public class MeterRecentWindowTest
   public void ASumIgnoresLabelsTheEdgeHasLeftBehindEvenWithoutAnAdvance()
   {
     var window = new MeterRecentWindow();
-    for (var offset = 0; offset <= 5; offset++) window.Add("Illuminai", string.Empty, S + offset, 100, S + offset);
+    for (var offset = 0; offset <= 5; offset++) Add(window, "Illuminai", string.Empty, S + offset, 100, S + offset);
 
     Assert.AreEqual(600L, Sum(window, S + 5), "all six labels are inside while the edge is second 5");
 
@@ -97,7 +97,7 @@ public class MeterRecentWindowTest
   public void AdvanceKeepsExactlySixLabels()
   {
     var window = new MeterRecentWindow();
-    for (var offset = 0; offset <= 7; offset++) window.Add("Illuminai", string.Empty, S + offset, 100, S + offset);
+    for (var offset = 0; offset <= 7; offset++) Add(window, "Illuminai", string.Empty, S + offset, 100, S + offset);
 
     window.Advance(S + 7);
     Assert.AreEqual(600L, Sum(window, S + 7), "labels S+0 and S+1 are gone, S+2 through S+7 remain");
@@ -107,7 +107,7 @@ public class MeterRecentWindowTest
   public void AClockJumpOfSixOrMoreClearsEveryBucket()
   {
     var window = new MeterRecentWindow();
-    for (var offset = 0; offset <= 5; offset++) window.Add("Illuminai", string.Empty, S + offset, 100, S + offset);
+    for (var offset = 0; offset <= 5; offset++) Add(window, "Illuminai", string.Empty, S + offset, 100, S + offset);
 
     Assert.AreEqual(600L, Sum(window, S + 5));
     window.Advance(S + 400);
@@ -119,8 +119,8 @@ public class MeterRecentWindowTest
   public void FractionalTimesShareTheirSecondLabelAndLeaveTogether()
   {
     var window = new MeterRecentWindow();
-    window.Add("Illuminai", string.Empty, S + 0.2, 300, S);
-    window.Add("Illuminai", string.Empty, S + 0.9, 400, S);
+    Add(window, "Illuminai", string.Empty, S + 0.2, 300, S);
+    Add(window, "Illuminai", string.Empty, S + 0.9, 400, S);
 
     Assert.AreEqual(700L, Sum(window, S));
     window.Advance(S + 6);
@@ -131,8 +131,8 @@ public class MeterRecentWindowTest
   public void AnOwnerKeyIsKeptApartFromItsActor()
   {
     var window = new MeterRecentWindow();
-    window.Add("Fluffy", "Illuminai", S, 100, S);
-    window.Add("Illuminai", string.Empty, S, 200, S);
+    Add(window, "Fluffy", "Illuminai", S, 100, S);
+    Add(window, "Illuminai", string.Empty, S, 200, S);
 
     var totals = NewTotals();
     window.SumInto(totals, S);
@@ -141,11 +141,24 @@ public class MeterRecentWindowTest
   }
 
   [TestMethod]
+  public void ActorCaseVariantsShareOneMeterLabel()
+  {
+    var window = new MeterRecentWindow();
+    Add(window, "Fluffy", string.Empty, S, 100, S);
+    Add(window, "fluffy", string.Empty, S, 200, S);
+
+    var totals = NewTotals();
+    window.SumInto(totals, S);
+    Assert.AreEqual(1, totals.Count);
+    Assert.AreEqual(300L, totals.Values.Single());
+  }
+
+  [TestMethod]
   public void ANonPositiveAmountIsNotBucketed()
   {
     var window = new MeterRecentWindow();
-    window.Add("Illuminai", string.Empty, S, 0, S);
-    window.Add("Illuminai", string.Empty, S + 1, -5, S + 1);
+    Add(window, "Illuminai", string.Empty, S, 0, S);
+    Add(window, "Illuminai", string.Empty, S + 1, -5, S + 1);
 
     Assert.AreEqual(0, EntryCount(window, S + 1), "a miss costs nothing and allocates nothing");
   }
@@ -154,8 +167,8 @@ public class MeterRecentWindowTest
   public void AmountsStayWideAcrossTheWindow()
   {
     var window = new MeterRecentWindow();
-    window.Add("Illuminai", string.Empty, S, 3_000_000_000L, S);
-    window.Add("Illuminai", string.Empty, S + 1, 3_000_000_000L, S + 1);
+    Add(window, "Illuminai", string.Empty, S, 3_000_000_000L, S);
+    Add(window, "Illuminai", string.Empty, S + 1, 3_000_000_000L, S + 1);
 
     Assert.AreEqual(6_000_000_000L, Sum(window, S + 1), "the rolling lane carries the same widths as the encounter total");
     Assert.AreEqual(1_000_000_000L, Sum(window, S + 1) / RollingWindow.Seconds);
@@ -173,11 +186,11 @@ public class MeterRecentWindowTest
   public void AWindowWithNoEdgeHoldsNothingAndSumsNothing()
   {
     var window = new MeterRecentWindow();
-    window.Add("Illuminai", string.Empty, S, 600, S);
+    Add(window, "Illuminai", string.Empty, S, 600, S);
     Assert.AreEqual(600L, Sum(window, S));
 
     // No edge means no window to be inside: an add is refused rather than landed on somebody else's label.
-    window.Add("Bithika", string.Empty, S, 600, MeterRecentWindow.NoSecond);
+    Add(window, "Bithika", string.Empty, S, 600, MeterRecentWindow.NoSecond);
     Assert.AreEqual(600L, Sum(window, S));
 
     window.Advance(MeterRecentWindow.NoSecond);
@@ -188,7 +201,7 @@ public class MeterRecentWindowTest
   public void TheRateIsAnIntegerAfterTheCompleteSumNotAPerBucketRounding()
   {
     var window = new MeterRecentWindow();
-    for (var offset = 0; offset <= 5; offset++) window.Add("Illuminai", string.Empty, S + offset, 101, S + 5);
+    for (var offset = 0; offset <= 5; offset++) Add(window, "Illuminai", string.Empty, S + offset, 101, S + 5);
 
     Assert.AreEqual(606L, Sum(window, S + 5));
     Assert.AreEqual(101L, Sum(window, S + 5) / RollingWindow.Seconds);
@@ -200,7 +213,7 @@ public class MeterRecentWindowTest
   public void TheWindowTakesNoBuildInstantAnywhere()
   {
     var window = new MeterRecentWindow();
-    for (var second = 95; second <= 100; second++) window.Add("Illuminai", string.Empty, second, 600, 100);
+    for (var second = 95; second <= 100; second++) Add(window, "Illuminai", string.Empty, second, 600, 100);
 
     // Repeating the same data edge cannot age the window.
     for (var repeat = 0; repeat < 3; repeat++)
@@ -221,14 +234,19 @@ public class MeterRecentWindowTest
   public void AStampAheadOfTheDataEdgeIsRefused()
   {
     var window = new MeterRecentWindow();
-    for (var second = 95; second <= 100; second++) window.Add("Illuminai", string.Empty, second, 600, 100);
-    window.Add("Illuminai", string.Empty, 107, 50_000, 100);
+    for (var second = 95; second <= 100; second++) Add(window, "Illuminai", string.Empty, second, 600, 100);
+    Add(window, "Illuminai", string.Empty, 107, 50_000, 100);
 
     Assert.AreEqual(3600L, Sum(window, 100), "six logged labels, and the future stamp is not in the sum");
     Assert.AreEqual(3000L, Sum(window, 101), "and label 95 leaves on the next second like any other");
   }
 
-  private static Dictionary<(string Name, string Owner), long> NewTotals() => new();
+  private static void Add(MeterRecentWindow window, string actor, string owner, double time, long amount, long edge) =>
+    window.Add(new MeterCreditKey(actor,
+      string.IsNullOrEmpty(owner) ? HitOwnershipState.Unresolved : HitOwnershipState.Owned,
+      string.IsNullOrEmpty(owner) ? null : owner), time, amount, edge);
+
+  private static Dictionary<MeterCreditKey, long> NewTotals() => new();
 
   private static long Sum(MeterRecentWindow window, long edge)
   {

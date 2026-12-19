@@ -37,7 +37,7 @@ internal sealed class MeterRecentWindow
       if (_buckets[i].Second < oldest) _buckets[i].Clear();
   }
 
-  internal void Add(string name, string owner, double timeS, long amount, long edge)
+  internal void Add(MeterCreditKey key, double timeS, long amount, long edge)
   {
     if (edge == NoSecond || amount <= 0 || !double.IsFinite(timeS)) return;
     var second = SecondOf(timeS);
@@ -51,12 +51,12 @@ internal sealed class MeterRecentWindow
       bucket.Second = second;
     }
 
-    var amounts = bucket.Amounts ??= new Dictionary<(string Name, string Owner), long>();
-    amounts.TryGetValue((name, owner), out var prior);
-    amounts[(name, owner)] = prior + amount;
+    var amounts = bucket.Amounts ??= [];
+    amounts.TryGetValue(key, out var prior);
+    amounts[key] = prior + amount;
   }
 
-  internal void SumInto(Dictionary<(string Name, string Owner), long> totals, long edge)
+  internal void SumInto(Dictionary<MeterCreditKey, long> totals, long edge)
   {
     if (edge == NoSecond) return;
     var oldest = edge - (RollingWindow.Seconds - 1);
@@ -89,7 +89,7 @@ internal sealed class MeterRecentWindow
   {
     // A sentinel second keeps an unused bucket empty without allocating its dictionary.
     internal long Second = NoSecond;
-    internal Dictionary<(string Name, string Owner), long> Amounts;
+    internal Dictionary<MeterCreditKey, long> Amounts;
 
     internal void Clear()
     {
@@ -100,27 +100,26 @@ internal sealed class MeterRecentWindow
 }
 
 /*
- * Detached rolling rates keyed by final row name, with pet folding already applied. Published maps must not be mutated.
+ * Detached rolling rates keyed by credited row identity. Published maps must not be mutated.
  * WindowSecond is the captured log-time edge; silence cannot age the rates. The lifecycle owns display expiry.
  */
 internal sealed class MeterDirectionRates
 {
   // Empty publications share one row map; publication still needs its temporary aggregation maps.
-  internal static readonly IReadOnlyDictionary<string, long> EmptyByRow = new Dictionary<string, long>(StringComparer.Ordinal);
+  internal static readonly IReadOnlyDictionary<DamageCreditId, long> EmptyByRow = new Dictionary<DamageCreditId, long>();
 
   internal static readonly MeterDirectionRates None = new(EmptyByRow, 0L, MeterRecentWindow.NoSecond);
 
-  internal MeterDirectionRates(IReadOnlyDictionary<string, long> byRow, long total, long windowSecond)
+  internal MeterDirectionRates(IReadOnlyDictionary<DamageCreditId, long> byRow, long total, long windowSecond)
   {
     ByRow = byRow;
     Total = total;
     WindowSecond = windowSecond;
   }
 
-  internal IReadOnlyDictionary<string, long> ByRow { get; }
+  internal IReadOnlyDictionary<DamageCreditId, long> ByRow { get; }
   internal long Total { get; }
   internal long WindowSecond { get; }
 
-  internal long RateFor(string rowName) =>
-    rowName is not null && ByRow.TryGetValue(rowName, out var rate) ? rate : 0L;
+  internal long RateFor(DamageCreditId row) => ByRow.GetValueOrDefault(row);
 }

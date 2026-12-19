@@ -107,6 +107,63 @@ public sealed class LineChartSelectionTest
     CollectionAssert.AreEqual(new long[] { 6_000_000, 12_000_000 }, aggregateAmounts);
   }
 
+  [TestMethod]
+  public void PetsViewFiltersTheSamePetByItsCreditedOwner()
+  {
+    var shown = new List<(string Label, long Total)>();
+    var personal = new List<(string Label, long Total)>();
+    Sta.Run(() =>
+    {
+      var app = Application.Current ?? new Application();
+      app.Resources["EQTitleStyle"] ??= new Style(typeof(Label));
+      app.Resources["EQIconStyle"] ??= new Style(typeof(ImageAwesome));
+      var previousFont = ThemeConfig.CurrentFontSize;
+      ThemeConfig.CurrentFontSize = 12;
+      var chart = new LineChart(["Aggregate Damage"], true);
+      try
+      {
+        var fight = new Fight { Name = "A training dummy", BeginDamageTime = 100, LastDamageTime = 103 };
+        foreach (var (actor, owner, amount) in new[]
+        {
+          ("Fluffy", "Alice", 100L), ("Fluffy", "Bob", 250L), ("Fluffy", "Alice", 70L), ("Alice", "", 500L)
+        })
+        {
+          var block = new ActionGroup { BeginTime = 100 + fight.DamageBlocks.Count };
+          block.Actions.Add(new DamageRecord
+          {
+            Attacker = actor, Defender = fight.Name, AttackerOwner = owner, AttackerOwnerResolved = true,
+            Type = Labels.Melee, SubType = Labels.Melee, Total = amount
+          });
+          fight.DamageBlocks.Add(block);
+        }
+        var builder = new DamageStatsBuilder();
+        builder.EventsGenerationStatus += _ => { };
+        builder.EventsUpdateDataPoint += chart.HandleUpdateEvent;
+        var options = new GenerateStatsOptions { Source = "WPF pet chart test" };
+        options.Npcs.Add(fight);
+        builder.BuildTotalStats(options);
+        var board = builder.GetLastStats()?.CombinedStats ?? throw new AssertFailedException("no damage board");
+        Select("Alice", Labels.PetOption, shown);
+        Select("Bob", Labels.PetOption, shown);
+        Select("Alice", Labels.PlayerOption, personal);
+
+        void Select(string owner, string view, List<(string Label, long Total)> destination)
+        {
+          builder.FireChartEvent("SELECT", [board.StatsList.Single(row => row.CreditRow == DamageCreditId.Combined(owner))]);
+          chart.petOrPlayerList.SelectedItem = view;
+          foreach (var series in chart.sfLineChart.Series)
+            if (series.ItemsSource is List<DataPoint> points) destination.Add((series.Label, points[^1].Total));
+        }
+      }
+      finally
+      {
+        CloseChart(chart, previousFont);
+      }
+    });
+    CollectionAssert.AreEqual(new[] { ("Fluffy (Alice)", 170L), ("Fluffy (Bob)", 250L) }, shown);
+    CollectionAssert.AreEqual(new[] { ("Alice", 500L) }, personal);
+  }
+
   private static List<DataPoint> PlayerPoints(LineChart chart) =>
     chart.sfLineChart.Series.First(series => series.Label == "Player").ItemsSource is List<DataPoint> points
       ? points : throw new InvalidOperationException("Player series has no chart data");

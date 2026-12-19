@@ -110,7 +110,8 @@ namespace EQLogParser
             details = FormatDetails(
               [.. players.OrderByDescending(p => p.Total)], opts, p =>
               {
-                var name = opts.ShowPetLabel ? p.Name : p.Name.Replace(" +Pets", "");
+                var name = !opts.ShowPetLabel && p is PlayerStats { IsCombinedDamageRow: true } player
+                  ? player.CreditRow.Person : p.Name;
                 var namePart = opts.RankPlayers ? string.Format(CultureInfo.CurrentCulture, StatsUtil.PlayerRankFormat, p.Rank, name)
                   : string.Format(CultureInfo.CurrentCulture, StatsUtil.PlayerFormat, name);
                 var damagePart = opts.ShowDps ? string.Format(CultureInfo.CurrentCulture, StatsUtil.TotalFormat, StatsUtil.FormatTotals(p.Total), "", StatsUtil.FormatTotals(p.Dps))

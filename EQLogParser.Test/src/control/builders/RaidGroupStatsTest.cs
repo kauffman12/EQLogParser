@@ -82,6 +82,25 @@ public sealed class RaidGroupStatsTest
     Assert.AreEqual(group.Dps, exported.Rate);
   }
 
+  [TestMethod]
+  public void ReslicingKeepsOwnerSpansSeparateAndRetainsTheOrdinaryExclusionClock()
+  {
+    var scope = Scope(
+      MakeFight(1, "First target", (0, [Hit("Fluffy", 60, owner: "Akira")]),
+        (5, [Hit("Fluffy", 5000, Labels.Ds, "Akira")])),
+      MakeFight(2, "Second target", (10, [Hit("Fluffy", 120, owner: "Bryn")]),
+        (15, [Hit("Fluffy", 120, owner: "Bryn")])));
+    var (builder, full) = Desktop(scope);
+    var akira = full.StatsList.Single(row => row.OrigName == "Akira");
+    Assert.AreEqual(60L, akira.Total);
+    Assert.AreEqual(6d, akira.TotalSeconds, "excluded damage still sets the coverage boundary, but not the Busy mark");
+    Assert.AreEqual(1d, akira.BusySeconds);
+    var sliced = Slice(builder, scope, 13);
+    Assert.AreEqual(6d, sliced.StatsList.Single(row => row.OrigName == "Akira").TotalSeconds);
+    Assert.AreEqual(3d, sliced.StatsList.Single(row => row.OrigName == "Bryn").TotalSeconds);
+    Assert.AreEqual(3d, sliced.Children[DamageCreditId.Combined("Bryn")].Single().SubStats.Single().TotalSeconds);
+  }
+
   private static (DamageStatsBuilder Builder, CombinedStats Stats) Desktop(RaidReportScope scope)
   {
     var builder = new DamageStatsBuilder(collectDamageSeconds: true);
@@ -127,7 +146,7 @@ public sealed class RaidGroupStatsTest
   }
 
   private static DamageRecord Hit(string attacker, long total, string type = Labels.Melee, string? owner = null) =>
-    new() { Attacker = attacker, Total = total, Type = type, SubType = "Hits", AttackerOwner = owner };
+    new() { Attacker = attacker, Total = total, Type = type, SubType = "Hits", AttackerOwner = owner, AttackerOwnerResolved = owner is not null };
 
   private static Fight MakeFight(int id, string name, params (int Offset, DamageRecord[] Hits)[] blocks)
   {

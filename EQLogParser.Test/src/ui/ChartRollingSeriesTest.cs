@@ -178,8 +178,9 @@ public sealed class ChartRollingSeriesTest
     {
       window.Advance(time);
       while (cursor < source.Count && source[cursor].CurrentTime == time)
-        window.Add("Player", "", time, source[cursor++].TotalPerSecond, time);
-      var totals = new Dictionary<(string Name, string Owner), long>();
+        window.Add(new MeterCreditKey("Player", HitOwnershipState.Unresolved, null), time,
+          source[cursor++].TotalPerSecond, time);
+      var totals = new Dictionary<MeterCreditKey, long>();
       window.SumInto(totals, time);
       var expected = totals.Values.Sum();
       while (point + 1 < plotted.Count && plotted[point + 1].CurrentTime <= time) point++;

@@ -10,7 +10,7 @@ internal readonly record struct ChartBucket(double Time, long Total, long Attemp
 
 // Allocated only after an out-of-order timestamp. Keep per-time amounts, never records or synthetic gap markers.
 // docs/DesignNotes.md → "Sparse chart buckets: cumulative correctness and calculation cost".
-internal sealed class ChartSeriesRecovery(string name, string playerName, IReadOnlyList<DataPoint> points)
+internal sealed class ChartSeriesRecovery(string name, string playerName, DamageCreditId credit, IReadOnlyList<DataPoint> points)
 {
   private readonly Dictionary<double, ChartBucket> _buckets = Seed(points);
   private bool _dirty;
@@ -26,7 +26,7 @@ internal sealed class ChartSeriesRecovery(string name, string playerName, IReadO
     if (!_dirty) return;
     var ordered = new List<ChartBucket>(_buckets.Values);
     ordered.Sort(static (a, b) => a.Time.CompareTo(b.Time));
-    var rebuilt = new ChartSeriesBuilder(name, playerName);
+    var rebuilt = new ChartSeriesBuilder(name, playerName, credit);
     foreach (var bucket in ordered) rebuilt.AddBucket(bucket);
     rebuilt.Finish();
     destination.Clear();

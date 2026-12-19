@@ -2,41 +2,18 @@ using System.Collections;
 
 namespace EQLogParser
 {
-  /*
-   * THE LAW OF THIS FILE: a walk hands out THE SAME `DataPoint` object on every record, and a consumer must use each value
-   * inside its own loop body and let it go.
-   *
-   * It used to build two fresh objects per record — a `RecordWrapper` and a `DataPoint` — which on a whole-capture selection
-   * (measured: 4,660,915 damage records on eqlog_Kizant_xegony-09-03-26.txt) is 960 MB of garbage per walk, charged to the
-   * UI thread that paints the chart and to whichever board asked first. Reusing one instance costs nothing and deletes the
-   * garbage; the price is aliasing, which is why the only consumers are the three chart series builders that aggregate in
-   * the loop (LineChart.AddDataPoints) and nothing may `.ToList()`/`Select()` a walk into storage. A walk is single-pass and
-   * one-at-a-time by construction: the cursors live on the collection itself, so a second `foreach` resumes where the first
-   * stopped — anything wanting two passes builds a second collection, exactly as the builders do per publish.
-   *
-   * Because the instance is reused, EVERY field gets written on every record: `Fill` clears the whole DTO before a subclass
-   * sets its own five, so a value can never be inherited from the previous record.
-   */
   internal class DamageGroupCollection : RecordGroupCollection
   {
     private readonly DamageValidator _damageValidator;
-    private readonly Func<DamageRecord, string> _creditedRow;
-
-    /*
-     * "Which raid member owns this attacker name" is a property of the NAME for the length of one walk, and asking the
-     * identity stores per record meant 4.6 M lookups where there are dozens of distinct names (measured: 69 on a whole night).
-     * Memoizing is also fresher than it looks: the lookup takes no time argument, so every answer in one walk came from the
-     * same snapshot anyway — this only stops re-asking.
-     */
-    private readonly Dictionary<string, string> _ownerByAttacker = [];
+    private readonly Func<DamageRecord, DamageHitCredit> _creditOf;
 
     internal DamageGroupCollection(List<List<ActionGroup>> recordGroups, DamageValidator validator = null,
-      Func<DamageRecord, string> creditedRow = null) : base(recordGroups)
+      Func<DamageRecord, DamageHitCredit> creditOf = null) : base(recordGroups)
     {
       _damageValidator = validator ?? new DamageValidator(AppSettings.IsAssassinateDamageEnabled, AppSettings.IsBaneDamageEnabled,
         AppSettings.IsDamageShieldDamageEnabled, AppSettings.IsFinishingBlowDamageEnabled, AppSettings.IsHeadshotDamageEnabled,
         AppSettings.IsSlayUndeadDamageEnabled);
-      _creditedRow = creditedRow;
+      _creditOf = creditOf;
     }
 
     protected override bool IsValid(RecordWrapper wrapper)
@@ -49,26 +26,21 @@ namespace EQLogParser
       if (wrapper.Record is not DamageRecord record) return false;
 
       var attacker = record.Attacker;
-      if (_creditedRow is not null)
-      {
-        into.PlayerName = _creditedRow(record);
-      }
-      else
-      {
-        if (!_ownerByAttacker.TryGetValue(attacker, out var owner))
-        {
-          owner = IdentityLookup.OwnerOf(attacker);
-          _ownerByAttacker[attacker] = owner;
-        }
-
-        into.PlayerName = owner ?? (!string.IsNullOrEmpty(record.AttackerOwner) ? record.AttackerOwner : null);
-      }
+      var credit = _creditOf?.Invoke(record) ?? DefaultCredit(attacker, record);
+      into.PlayerName = credit.IsPetContribution ? credit.Row.Person : null;
+      into.RowCredit = credit.Row;
       into.Type = record.Type;
       into.Total = record.Total;
       into.ModifiersMask = record.ModifiersMask;
       into.Name = attacker;
       into.CurrentTime = wrapper.BeginTime;
       return true;
+    }
+
+    private static DamageHitCredit DefaultCredit(string attacker, DamageRecord record)
+    {
+      var ownership = HitOwnership.FromRecord(record);
+      return new DamageHitCredit(DamageCreditId.ForHit(attacker, ownership.Owner, false), ownership.IsOwned);
     }
   }
 
@@ -88,6 +60,7 @@ namespace EQLogParser
       if (wrapper.Record is not HealRecord record) return false;
 
       into.Name = record.Healer;
+      into.RowCredit = DamageCreditId.Actor(record.Healer);
       into.Type = record.Type;
       into.Total = record.Total;
       into.ModifiersMask = record.ModifiersMask;
@@ -116,6 +89,7 @@ namespace EQLogParser
       if (wrapper.Record is not DamageRecord record) return false;
 
       into.Name = record.Defender;
+      into.RowCredit = DamageCreditId.Actor(record.Defender);
       into.Type = record.Type;
       into.Total = record.Total;
       into.ModifiersMask = record.ModifiersMask;
@@ -124,9 +98,9 @@ namespace EQLogParser
     }
   }
 
+  // A walk is single-pass and clears then reuses one DataPoint. Aggregate each value immediately; never retain it.
   internal abstract class RecordGroupCollection : IEnumerable<DataPoint>
   {
-    /* The two objects a walk used to rebuild per record. One instance each, written in place. See the law at the top of the file. */
     private readonly RecordWrapper _wrapper = new();
     private readonly DataPoint _point = new();
 
@@ -200,6 +174,7 @@ namespace EQLogParser
     {
       into.Name = null;
       into.PlayerName = null;
+      into.RowCredit = default;
       into.Type = null;
       into.Total = 0;
       into.ModifiersMask = 0;

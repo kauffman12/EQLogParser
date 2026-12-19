@@ -3,6 +3,8 @@ using System.Reflection;
 using EQLogParser;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
+#nullable enable annotations
+
 namespace EQLogParser;
 
 /*
@@ -18,8 +20,8 @@ namespace EQLogParser;
  *  - **every field written or reset per record** (`AnUntouchedFieldNeverSurvivesIntoTheNextRecord`), checked by reflection so a
  *    new `DataPoint` property is covered the day somebody adds it — a stale carry-over would otherwise be a value from the
  *    previous record wearing the current one;
- *  - **placement unchanged**: pet owner from the store first and the line's own possessive word second, memoized per walk but
- *    never across walks (`TheOwnerMemoAnswersPerNameAndNeverGoesStaleAcrossWalks`).
+ *  - **placement**: the supplied resolver is the only ownership door; a raw record's unconfirmed owner word
+ *    and a global name lookup may not reopen it behind a build.
  *
  * Board totals themselves are pinned elsewhere — DamageBoardGoldenTest/TankingBoardGoldenTest cover the same walk through
  * the real builder, and they are what says this is a performance change rather than a numbers change.
@@ -67,7 +69,7 @@ public class RecordGroupCollectionTest
     /* Fields a damage walk answers with. Everything else on the DTO has to read default on every record it yields. */
     var written = new HashSet<string>
     {
-      nameof(DataPoint.Name), nameof(DataPoint.PlayerName), nameof(DataPoint.Type),
+      nameof(DataPoint.Name), nameof(DataPoint.PlayerName), nameof(DataPoint.RowCredit), nameof(DataPoint.Type),
       nameof(DataPoint.Total), nameof(DataPoint.ModifiersMask), nameof(DataPoint.CurrentTime),
     };
 
@@ -98,45 +100,38 @@ public class RecordGroupCollectionTest
     Assert.AreEqual(2, walked);
   }
 
-  // ── placement: same answer, fewer questions ───────────────────────────
+  // ── placement: one supplied answer, no hidden questions ───────────────
 
   [TestMethod]
-  public void TheOwnerMemoAnswersPerNameAndNeverGoesStaleAcrossWalks()
+  public void TheWalkUsesTheSuppliedOwnershipAnswerAndAsksNothingElse()
   {
-    var groups = Groups(Block(T0, Damage("Fido", "an ice lion", 100)));
-
-    /* No opinion anywhere: the line's own possessive word is what places it. */
-    foreach (var point in new DamageGroupCollection(Groups(Block(T0,
-       new DamageRecord { Attacker = "Fido", AttackerOwner = "Reisil", Defender = "an ice lion", Total = 100, Type = Labels.Melee, SubType = Labels.Melee }))))
-    {
-      Assert.AreEqual("Reisil", point.PlayerName, "the record's own owner word has to place the pet");
-    }
-
-    /* The store answers first when it has an answer, and one name is asked once per walk. */
     var asks = 0;
-    IdentityLookup.LiveOwner = pet =>
+    IdentityLookup.LiveOwner = _ =>
     {
       asks++;
-      return pet.Equals("Fido", StringComparison.OrdinalIgnoreCase) ? "Kilsa" : null;
+      return "Kilsa";
     };
 
-    var twiceRepeating = Groups(Block(T0,
-        new DamageRecord { Attacker = "Fido", AttackerOwner = "Reisil", Defender = "an ice lion", Total = 100, Type = Labels.Melee, SubType = Labels.Melee },
-        new DamageRecord { Attacker = "Fido", AttackerOwner = "Reisil", Defender = "an ice lion", Total = 50, Type = Labels.Melee, SubType = Labels.Melee }));
+    var knownUnowned = Damage("Fido", "an ice lion", 50);
+    knownUnowned.AttackerOwnerResolved = true;
+    var owned = Damage("Fido", "an ice lion", 100);
+    owned.AttackerOwnerResolved = true;
+    owned.AttackerOwner = "Reisil";
+    var unconfirmed = Damage("Fido", "an ice lion", 75);
+    unconfirmed.AttackerOwner = "Reisil";
 
-    foreach (var point in new DamageGroupCollection(twiceRepeating))
+    var owners = new List<string?>();
+    foreach (var point in new DamageGroupCollection(
+               Groups(Block(T0, knownUnowned), Block(T0 + 1, owned), Block(T0 + 2, unconfirmed))))
     {
-      Assert.AreEqual("Kilsa", point.PlayerName, "the store's answer outranks the line's, as it always did");
+      owners.Add(point.PlayerName);
+      if (point.RowCredit.Kind == DamageCreditRowKind.OwnerCombined) Assert.AreEqual(point.PlayerName, point.RowCredit.Person);
+      else Assert.IsNull(point.PlayerName);
     }
 
-    Assert.AreEqual(1, asks, "one name is one question per walk, not one per record");
-
-    /* A walk started after the world changed must not inherit the memo of the walk before it. */
-    IdentityLookup.LiveOwner = pet => null;
-    foreach (var point in new DamageGroupCollection(twiceRepeating))
-    {
-      Assert.AreEqual("Reisil", point.PlayerName, "a fresh walk re-asks: the memo lives on the collection, not the type");
-    }
+    CollectionAssert.AreEqual(new[] { (string?)null, "Reisil", null }, owners,
+      "a timed answer owns the point; an unconfirmed word and a saved owner may not place it");
+    Assert.AreEqual(0, asks, "the ownership door is the resolver already supplied to this walk");
   }
 
   [TestMethod]
