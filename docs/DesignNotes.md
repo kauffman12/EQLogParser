@@ -20061,8 +20061,10 @@ context, **DPS Summary · Healing · Tanking**, then the supporting views (Spell
 under **More** on narrow screens). One pane is visible at a time; without script the ordinary links reach all panes in document order.
 Exact timestamps and the read-only Damage, Healing and Tanking settings live in **Raid details**. Each setting says
 *Included* or *Excluded* in words; the header flags exclusions using those same statuses.
-The writer encodes user text and ships inline CSS, SVG and fixed script; nothing reaches for the network. This is the only
-HTML export. It reads the selected fights, not the open summary panes. Excel keeps its separate raw-row contract.
+Board markup, supporting panes, SVG charts and browser controls are separate source files for one HTML document.
+The renderer shares one `RenderContext`: untrusted text goes through `Text` or `Attribute`, never raw markup or script.
+It does not recalculate board numbers. CSS, SVG and script are inline; nothing reaches for the network. The report reads
+the selected fights, not the open summary panes. Excel keeps its separate raw-row contract.
 
 **DPS Summary opens first. Every summary ranks by total**, ties by stable name. Damage is the primary column on DPS Summary
 and Tanking; its bars are relative to the largest damage total in that export and do not rescale after filtering. DPS sits
