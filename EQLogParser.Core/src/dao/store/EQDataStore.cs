@@ -172,6 +172,8 @@ namespace EQLogParser
       ("Hobble of Spirits Snare", SpellClass.Bst)
     ];
 
+    internal const string GrowlHealPrefix = "Growl of ";
+
     // singleton with set for unit test
     internal static EQDataStore Instance { get; set; } = new();
 
@@ -207,6 +209,7 @@ namespace EQLogParser
     private readonly ConcurrentDictionary<string, byte> _classAmbiguousFamilyRanks = new();
 
     private readonly SpellNameRules _spellNames;
+    private readonly FrozenSet<string> _beastlordPetGrowlHeals;
     private readonly ConcurrentDictionary<string, List<SpellData>> _spellsNameDb = new();
     private readonly ConcurrentDictionary<string, SpellData> _unknownSpellDb = new();
     private readonly ConcurrentDictionary<string, string> _classColors = new();
@@ -333,6 +336,18 @@ namespace EQLogParser
           Log.Error("Error reading spell data", ex);
         }
       }
+
+      // An older Growl can share its exact name with a self variant. Every row must agree before the name proves a pet.
+      _beastlordPetGrowlHeals = spellList
+        .Where(static spell => spell.Name.StartsWith(GrowlHealPrefix, StringComparison.OrdinalIgnoreCase))
+        .GroupBy(static spell => spell.Name, StringComparer.OrdinalIgnoreCase)
+        .Where(static group => group.All(static spell => spell is
+        {
+          IsBeneficial: true, Damaging: < 0, ClassMask: (ushort)SpellClass.Bst,
+          Target: (byte)SpellTarget.Pet or (byte)SpellTarget.Pet2
+        }))
+        .Select(static group => group.Key)
+        .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
       // The word trees are written only while this data file is read; freeze them at the end of it. Freezing is what
       // swaps in the compact read form that SearchSpellPath probes by span, and it releases the builder dictionaries.
@@ -492,6 +507,7 @@ namespace EQLogParser
     internal bool IsKnownNpc(string npc) => !string.IsNullOrEmpty(npc) && _allNpcs.ContainsKey(StringCache.GetOrAdd(npc));
     internal bool IsKnownMerc(string merc) => !string.IsNullOrEmpty(merc) && _allMercs.ContainsKey(StringCache.GetOrAdd(merc));
     internal bool IsPlayerSpell(string name) => GetSpellByName(name)?.ClassMask > 0;
+    internal bool IsBeastlordPetGrowlHeal(string name) => name is not null && _beastlordPetGrowlHeals.Contains(name);
     internal bool IsCharmSpell(string name) => !string.IsNullOrEmpty(name) && _charmSpells.Contains(name);
     internal bool HasCharmCandidateMessage(string name) => _charmCastMessages.ContainsKey(name);
 

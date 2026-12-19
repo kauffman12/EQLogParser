@@ -301,14 +301,22 @@ namespace EQLogParser
       var flags = (byte)0;
       if (HasOwnershipInName(r.Healer)) flags |= HealFact.FlagOwnerInLine;
 
+      // Even names listed as Pet-only are printed on self-heals. The two actors must be distinct.
+      var growl = r.SubType?.StartsWith(EQDataStore.GrowlHealPrefix, StringComparison.OrdinalIgnoreCase) is true
+        && !string.Equals(r.Healer, r.Healed, StringComparison.OrdinalIgnoreCase)
+        && !PlayerRegistry.IsPersonWord(r.Healed) && !PlayerRegistry.IsPersonWord(r.Healer)
+        && PlayerRegistry.IsPossiblePlayerName(r.Healer) && EQDataStore.Instance.IsBeastlordPetGrowlHeal(r.SubType);
+
       lock (_gate)
       {
-        MarkTs(e.BeginTime);
+        var timeS = MarkTs(e.BeginTime);
+        var healerIdx = _heals.InternName(r.Healer);
+        var healedIdx = _heals.InternName(r.Healed);
         _heals.AddHeal(new HealFact(
           seq: ++_sequence,
-          timeS: ToTimeS(e.BeginTime),
-          healerIdx: _heals.InternName(r.Healer),
-          healedIdx: _heals.InternName(r.Healed),
+          timeS: timeS,
+          healerIdx: healerIdx,
+          healedIdx: healedIdx,
           total: r.Total,
 
           // Verbatim, zero included — see HealFact.OverTotal for what normalising it would quietly cost.
@@ -317,6 +325,11 @@ namespace EQLogParser
           flags: flags,
           modMask: r.ModifiersMask,
           subIdx: _heals.InternSpell(r.SubType)));
+        if (growl)
+        {
+          _facts.AddEvidence(new EvidenceFact(++_sequence, timeS, _facts.InternName(r.Healed),
+            EvidenceFact.EvPetGrowlHeal, _facts.InternAux(r.Healer)));
+        }
       }
     }
 

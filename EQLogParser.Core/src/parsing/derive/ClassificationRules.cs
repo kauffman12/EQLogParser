@@ -89,6 +89,7 @@ namespace EQLogParser
     internal const int TargetedNpcStrength = 65;
     internal const int MercDatabaseStrength = 80;
     internal const int PetLeaderStrength = 80;
+    internal const int PetGrowlStrength = 75;
 
     // Channels whose speech proves the sender is on your side (R3). Say/tell excluded: hostile
     // mobs speak those, and a pet's "X tells you" reports would be misattribution bait. In these
@@ -225,7 +226,8 @@ namespace EQLogParser
        * in `data/mercs.txt`").
        */
       RunStage("R27 mercs.txt", outcome, () => ApplyMercDatabase(facts, timeline));
-      RunStage("R5 named leader", outcome, () => ApplyPetLeaders(timeline, state));
+      RunStage("R5 named leader", outcome, () => ApplyPetOwnerSightings(timeline, state.PetLeaders, "R5-leader", PetLeaderStrength));
+      RunStage("R5 Growl heals", outcome, () => ApplyPetGrowls(timeline, state));
       // Establish parser-recorded effects before name heuristics: those heuristics describe creatures, not effects.
       RunStage("R21 spell effects", outcome, () => ApplySpellEffects(facts, heals, timeline, state));
       RunStage("R6 npcs.txt", outcome, () => ApplyNpcDatabase(facts, timeline));
@@ -595,6 +597,10 @@ namespace EQLogParser
             state.PetLeaders.Add((name, facts.AuxOf(e.AuxIdx), e.TimeS));
             break;
 
+          case EvidenceFact.EvPetGrowlHeal:
+            state.PetGrowlOwners.Add((name, facts.AuxOf(e.AuxIdx), e.TimeS));
+            break;
+
           case EvidenceFact.EvCharmStart:
             // A charmed mob is an NPC that is temporarily on your side (identity Npc stays the
             // stable answer; the Friendly interval is time-scoped, per D3). One write is enough even though a
@@ -670,28 +676,40 @@ namespace EQLogParser
       }
     }
 
-    // Delayed until direct evidence, frames and the merc database are complete. Re-evaluate instead of replaying
-    // guarded claims, so late person evidence retracts the earlier pet interpretation on the next fresh timeline.
-    private static void ApplyPetLeaders(EntityTimeline timeline, ClassificationState state)
+    private static void ApplyPetGrowls(EntityTimeline timeline, ClassificationState state)
     {
-      // Weak registry memory cannot veto a sentence in this capture; positive person evidence still can.
-      var candidates = state.PetLeaders.GroupBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
+      if (state.PetGrowlOwners.Count == 0) return;
+
+      var candidates = state.PetGrowlOwners.Where(row => !string.IsNullOrEmpty(row.Owner)
+        && timeline.Identity(row.Owner) is IdentityKind.Player or IdentityKind.Unknown
+        && (OwnerInName(row.Name) is not { } named || string.Equals(named, row.Owner, StringComparison.OrdinalIgnoreCase)));
+      ApplyPetOwnerSightings(timeline, candidates, "R5-growl", PetGrowlStrength);
+    }
+
+    // Re-evaluate after frames and the merc database so later proof of a person retracts the inferred pair.
+    private static void ApplyPetOwnerSightings(EntityTimeline timeline,
+      IEnumerable<(string Name, string Owner, long Time)> sightings, string rule, int strength)
+    {
+      var candidates = sightings.GroupBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
         .Where(rows => !timeline.ClaimsOf(rows.Key).Any(claim =>
           claim.Kind is IdentityKind.Player or IdentityKind.Merc && claim.Strength >= RuleStrength.Medium)).ToArray();
-      foreach (var sightings in candidates)
+      foreach (var group in candidates)
       {
-        var name = sightings.Key;
-        var ordered = sightings.OrderBy(row => row.Time).ToArray();
-        for (var i = 0; i < ordered.Length; i++)
+        var name = group.Key;
+        var ordered = group.OrderBy(row => row.Time).ToArray();
+        for (var i = 0; i < ordered.Length;)
         {
-          var owner = ordered[i].Owner;
-          var source = string.IsNullOrEmpty(owner) ? "R5-leader" : $"R5-leader:{owner}";
-          timeline.SetIdentity(name, IdentityKind.Pet, PetLeaderStrength, source);
+          var first = i;
+          var owner = ordered[i++].Owner;
+          // Only a different owner starts an interval; repeated ticks must not invalidate projection reuse.
+          while (i < ordered.Length && string.Equals(owner, ordered[i].Owner, StringComparison.OrdinalIgnoreCase)) i++;
+          var source = string.IsNullOrEmpty(owner) ? rule : $"{rule}:{owner}";
+          timeline.SetIdentity(name, IdentityKind.Pet, strength, source);
           if (string.IsNullOrWhiteSpace(owner) || owner.Contains(',', StringComparison.Ordinal)) continue;
-          timeline.SetIdentity(owner, IdentityKind.Player, RuleStrength.Medium, "R5-leader");
-          var from = i == 0 ? double.NegativeInfinity : ordered[i].Time;
-          var to = i + 1 == ordered.Length ? double.PositiveInfinity : ordered[i + 1].Time;
-          timeline.AddAffiliation(AffiliationKind.PetOfPlayer, name, from, to, PetLeaderStrength, source, owner);
+          timeline.SetIdentity(owner, IdentityKind.Player, RuleStrength.Medium, rule);
+          var from = first == 0 ? double.NegativeInfinity : ordered[first].Time;
+          var to = i == ordered.Length ? double.PositiveInfinity : ordered[i].Time;
+          timeline.AddAffiliation(AffiliationKind.PetOfPlayer, name, from, to, strength, source, owner);
         }
       }
     }

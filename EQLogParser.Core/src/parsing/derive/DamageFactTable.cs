@@ -354,6 +354,7 @@ namespace EQLogParser
      * decides what it means (docs/DesignNotes.md → "A summon's own sentence about its master").
      */
     public const byte EvPetLeader = 20;
+    public const byte EvPetGrowlHeal = 21;  // a named recipient of a pet-only Growl heal; aux is the healer
 
     public readonly int Seq;
     public readonly long TimeS;

@@ -58,7 +58,7 @@ namespace EQLogParser
       /// <summary>Unix seconds of the last auto-confirmation, 0 for a hand-typed entry that never proved itself.</summary>
       public double LastSeenUnixSeconds { get; init; }
 
-      /// <summary>Owner learned from petmapping.txt / an "X's pet" line, null when nothing claims ownership.</summary>
+      /// <summary>The pet's open-ended owner, or the registry's answer when the capture has none.</summary>
       public string? PetOwner { get; init; }
 
       /// <summary>What the legacy roster (players.txt + typed PlayerName) answers for this name today.</summary>
@@ -443,7 +443,9 @@ namespace EQLogParser
       // so every class the engine LEARNED from casting (CastLineParser's records - including what R4's
       // signature families write) was invisible in the one window built to show identities. The legacy
       // Verified Players grid displayed learned classes; the replacement must not read less than it did.
-      var petOwner = NullIfEmpty(registry?.GetPlayerFromPet(name));
+      // Owner is the open-ended pair for this Pet row, not the transient charmer of an NPC.
+      var capturedOwner = kind == IdentityKind.Pet ? timeline?.LatestOwnerOf(name) : null;
+      var petOwner = capturedOwner ?? NullIfEmpty(registry?.GetPlayerFromPet(name));
       var legacyPlayer = registry?.IsVerifiedPlayer(name) ?? false;
       double lastSeen = 0;
       var known = registry is not null && registry.TryGetVerifiedEntry(name, out lastSeen);

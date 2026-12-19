@@ -19311,7 +19311,9 @@ memory does not veto current evidence: with an NPC frame and a confession, a sta
 the cold Pet verdict into NPC. `PetLeaderEvidenceGuardTest` checks warm/cold agreement and preserves positive person guards.
 Sightings, not guarded claims, are
 carried across passes: late player/merc evidence retracts the pet interpretation on the next fresh timeline. The first
-owner is retroactive, and each subsequent confession starts a new half-open ownership interval at its log time. The leader's 80 outranks the NPC frame's 65, but remains below Certain line proof (100) and manual decisions (1000);
+owner is retroactive, and each subsequent change of owner starts a new half-open ownership interval at its log time.
+Consecutive sightings naming the same owner, without case, share one interval; a return to an earlier owner is still a new
+interval. The leader's 80 outranks the NPC frame's 65, but remains below Certain line proof (100) and manual decisions (1000);
 the master is Medium because, exactly as R5-owner says, the line proves the summon and the pair, not the person. A comma in the
 owner text is one summon with two masters (`Akini, Xanathan`s Warder`): the pet claim holds, no raider is invented — same guard
 `RegistrySeed.ApplyPetMappings` applies. `ChatDB` keeps the chat archive and still writes `AddVerifiedPlayer` / `AddPetToPlayer`
@@ -19367,6 +19369,35 @@ Older builds do not understand the new owner-bearing override values; retaining 
 exception, later automatic mappings,
 reloading the override file, replacement, take-back, and legacy kind-only rows. Assignment/take-back fixtures now reset
 the override singleton as well as the registry; materialized-board tests apply the manual override stage just as the host does.
+
+## A Beastlord's pet-only Growl names a warder and its owner
+
+`R5-growl` reads accepted heal lines, not casts or landing text. `Growl of ` narrows the search (including *Growl of
+Yasil*), but **every shipped row with the full spell name** must be a beneficial Beastlord heal targeting Pet/Pet2.
+Ambiguous older names and unknown ranks prove nothing. The named recipient also has to differ from the healer: `Beza`,
+`Caza` and older Pet-only names appear on self-ticks. The heal remains credited to its original healer.
+
+Growl evidence shares the timed R5 ownership path at 75: it beats an NPC frame and weak saved pairs, but loses to the pet's
+leader confession and explicit ownership. Independent Player/Mercenary evidence refuses the claim; a different owner
+written in the pet's name cannot be replaced by the heal. It is capture evidence, not a registry or ledger write. The Identity
+Table shows the Pet row's open-ended owner, and damage uses the owner at the hit's second. The census and the live
+ownership seam both ask `EntityTimeline.LatestOwnerOf`: probe the last finite timestamp, not the exclusive positive-infinity
+endpoint, and never resurrect an expired charmer. Growl-only pairs therefore reach FCT and pet class filtering without
+being copied into the registry. `EntityOwnerLookupTest` pins finite edges and open-ended lookup;
+`PetGrowlHealTest` drives a captured Growl through the live seam, and the Windows-only `LiveOwnerLookupTest` pins the engine's
+actual wiring and disposal.
+
+Growl ticks and leader confessions share consecutive-owner coalescing. Repeated sightings must add neither boundaries nor
+provenance claims to the published timeline: more than 64 redundant intervals would push its bounded answer walk onto the
+count-based fallback, invalidate the answer stamp and rebuild every fight on each subsequent tick. `PetOwnerSightingsTest`
+pins unchanged stamps and continued projection beyond that bound, case-insensitive repeats, time-order sorting, real
+transfers and a return to an earlier owner, for both evidence kinds. Captured sightings remain intact and guarded claims
+are still recomputed against each fresh timeline.
+
+The example-log scan yielded 2,127 Growl heal lines: 2,022 self-ticks, 45 non-self ticks with mixed-target spell names, and
+four passives without a healer. Replaying them captured only 56 owner sightings: Puzzling → Bark (27), Mewtayshun → Ugly (14),
+and Spothog → Butters (2) or Spothog's warder (13). The four full captures preserved those pairs; Bark also had an NPC frame.
+`PetGrowlHealTest` holds the positive ranks, refusal cases, owner/credit, and retraction after a later player frame.
 
 ## The NPC frame gets its own rung: 65
 

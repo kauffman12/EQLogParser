@@ -467,6 +467,9 @@ namespace EQLogParser
       return owner;
     }
 
+    // The open-ended owner, never the last expired charmer: +infinity itself is outside every half-open interval.
+    public string LatestOwnerOf(string name) => OwnerOf(name, double.MaxValue);
+
     /*
      * True while an OWNERSHIP interval covers t - one that says the name fights for us: a possessive
      * owner line (R5-owner), a pet the operator mapped in petmapping.txt (RegistrySeed) or a bare custom

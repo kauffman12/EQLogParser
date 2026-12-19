@@ -91,6 +91,7 @@ namespace EQLogParser
 
     // Re-evaluated after independent evidence on every pass; guarded claims must not replay unconditionally.
     internal readonly List<(string Name, string Owner, long Time)> PetLeaders = [];
+    internal readonly List<(string Name, string Owner, long Time)> PetGrowlOwners = [];
 
     // Carried so the ladder needs only unseen rows; it still runs (over the full carried sets) every pass.
     internal readonly HashSet<string> TargetNpc = new(StringComparer.Ordinal);
@@ -148,6 +149,7 @@ namespace EQLogParser
       EvidenceClaims.Clear();
       EvidenceClaimed.Clear();
       PetLeaders.Clear();
+      PetGrowlOwners.Clear();
       TargetNpc.Clear();
       TargetPlayer.Clear();
       PlayerBehavior.Clear();

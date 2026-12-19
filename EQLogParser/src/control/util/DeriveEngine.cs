@@ -302,18 +302,14 @@ namespace EQLogParser
         return double.IsPositiveInfinity(t) ? timeline.Identity(name) : timeline.IdentityAt(name, t);
     }
 
-    /*
-     * "Whose pet, according to this capture?" — the charm window's owner (docs/DesignNotes.md -> "A charm takes a mob off
-     * the enemy list"), which lives nowhere else: no file records that tonight's `a bone walker` belonged to Kylo. Same
-     * locking law as LiveKindAt above: this answers UI-thread questions, and nothing may escape the lock but a string. The frozen
-     * carried timeline means there is no writer to race; the lock stays so the two hops have one shape and one rule.
-     */
+    // Capture-only pairs must reach live consumers without a registry write. Only the open-ended owner answers here.
+    // The frozen timeline follows LiveKindAt's locking law; no collection escapes the lock.
     private string? LiveOwnerOf(string? name)
     {
       if (name is null || _carriedTimeline is not { } timeline) return null;
 
       lock (timeline.SyncRoot)
-        return timeline.OwnerOf(name, double.PositiveInfinity);
+        return timeline.LatestOwnerOf(name);
     }
 
     // Same handoff as export: freeze under the derive gate, then do the expensive walk outside it.

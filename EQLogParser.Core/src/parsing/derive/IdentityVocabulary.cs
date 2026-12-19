@@ -245,7 +245,8 @@ internal static class IdentityVocabulary
     ["R1-target"] = 90, ["R3-merc"] = 90, ["R13-merc"] = 90, ["R2-who"] = 90, ["R0-local"] = 90, ["R1-conflict"] = 90,
     ["R3-chat"] = 80, ["R3-joinraid"] = 80, ["R3-leader"] = 80, ["R22-guildmate"] = 80,
     ["R3-joingroup"] = 80, ["R3-leaveraid"] = 80, ["R3-leftgroup"] = 80,
-    ["R9-charm"] = 70, ["R5-owner"] = 70, ["R5-leader"] = 70, ["R5-companion"] = 70, ["R19-eyeowner"] = 70, ["R17-selffeed"] = 70,
+    ["R9-charm"] = 70, ["R5-owner"] = 70, ["R5-leader"] = 70, ["R5-growl"] = 70, ["R5-companion"] = 70,
+    ["R19-eyeowner"] = 70, ["R17-selffeed"] = 70,
     ["R20-petspell"] = 70, ["R4-spell"] = 70, ["R15-healed"] = 70, ["R18-healedpet"] = 70, ["R24-petslot"] = 70,
     ["R7-graph"] = 60, ["R7-side"] = 60,
     ["R6-npcdb"] = 50, ["R14-shape"] = 50, ["R16-comma"] = 50, ["R23-loot"] = 50,
@@ -400,6 +401,8 @@ internal static class IdentityVocabulary
        * the master it named ("Named Bovon Its Leader"), and with no tail it still says what the line did.
        */
       "R5-leader" => detail is null ? "Said Who Its Leader Is" : $"Named {detail} Its Leader",
+      "R5-growl" => detail is not null ? $"Healed by {detail}'s Growl"
+        : kind == IdentityKind.Player ? "Cast a Pet Growl Heal" : "Healed by a Pet Growl",
       // npcs.txt is the game's creature database this app ships, and "NPC DB" is what an operator calls it.
       "R6-npcdb" => "In the NPC DB",
       // The bot table. Same phrase shape as its neighbour on purpose: a reader who knows one of these hovers knows this one,
@@ -558,6 +561,7 @@ internal static class IdentityVocabulary
     ["R5-owner"] = "Owner in Pet Name",
     // The cell cannot print the master (that is the Owner column's job), so it says what the summon did.
     ["R5-leader"] = "Named Its Master",
+    ["R5-growl"] = "Pet Growl Heal",
     ["R6-npcdb"] = "NPC DB",
 
     /*
