@@ -477,8 +477,7 @@ namespace EQLogParser
      * The window is LOCATED inside the list lock and only its own groups are copied out. This used to copy every group of
      * the night and then binary-search the copy, so a question about five minutes of a raid paid for all of it — the whole
      * capture's spell history copies 4.6 MB per call on a real log, and any narrower window was throwing that copy away.
-     * The work inside the lock is comparisons and a sized array copy, no calls out; ordering is unchanged: ascending by
-     * group time, or the same run walked backwards for `reverse`.
+     * Forward reads keep append order within a second. Reverse reads reverse both the seconds and the records inside them.
      */
     private IEnumerable<(double, object)> GetDuring(string type, double beginTime, double endTime, bool reverse = false)
     {
@@ -492,7 +491,7 @@ namespace EQLogParser
 
         foreach (var group in window)
         {
-          foreach (var record in ProcessRecordList(group))
+          foreach (var record in ProcessRecordList(group, reverse))
           {
             yield return record;
           }
@@ -520,7 +519,7 @@ namespace EQLogParser
       return window;
     }
 
-    private static IEnumerable<(double, object)> ProcessRecordList(RecordList recordList)
+    private static IEnumerable<(double, object)> ProcessRecordList(RecordList recordList, bool reverse)
     {
       object[] recordsCopy;
       lock (recordList)
@@ -528,6 +527,7 @@ namespace EQLogParser
         recordsCopy = [.. recordList.Records];
       }
 
+      if (reverse) Array.Reverse(recordsCopy);
       foreach (var record in recordsCopy)
       {
         yield return (recordList.BeginTime, record);

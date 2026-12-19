@@ -1188,7 +1188,8 @@ namespace EQLogParser
         if (SyncFusionUtil.OpenWindow(out var window, typeof(SpellCountTable), "spellCountsWindow", "NPC Spell Counts")
           && window.Content is SpellCountTable table)
         {
-          table.Init(spellCounts.Counts, title, Math.Max(1, spellCounts.End - spellCounts.Begin + 1));
+          table.Init(spellCounts.Counts, title, Math.Max(1, spellCounts.End - spellCounts.Begin + 1),
+            includeInterruptedOnly: true);
         }
       }
       catch (Exception ex)

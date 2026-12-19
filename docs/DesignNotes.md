@@ -20042,9 +20042,14 @@ messages for that name, without case, from the first fight second through its ob
 or infer a cast from a damage tick. Two same-named NPCs in a window cannot be distinguished by a name-only spell line.
 
 Read the bounded spell-store window on a worker under the capture gate, then publish only if the same capture is open.
-Interruptions match the most recent recorded caster and full spell name, including multi-word NPC names. A received message
-without a resolved spell uses the ordinary no-class fallback without rewriting its record. `SpellCountBuilderTest` pins the
-parser-to-count path and both window edges; the WPF menu route is not exercised by it.
+Interruptions match the most recent recorded caster and full spell name, including multi-word NPC names. Reverse the arrival
+order within a second. Named casts can have concurrent same-name NPC attempts: after an already interrupted match, use the next
+unmatched cast from that same caster, spell and **cast second**. Never backtrack into an older second past an interrupted match,
+or backtrack for the local player: a duplicate notice is not evidence that an earlier cast failed. Completed casts and
+interruptions stay separate. NPC **Any Frequency** admits a spell with only interruptions (`0 (2)`); higher thresholds and
+ordinary player count views still use completed casts. A received message without a resolved spell uses the ordinary no-class
+fallback without rewriting its record. `SpellCountBuilderTest` pins the parser-to-count path, interleaved and concurrent casts,
+duplicate notices, frequency admission and both window edges; no test reaches the WPF menu route.
 
 ## The HTML raid report is one file, and its numbers are the boards' own
 

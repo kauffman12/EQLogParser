@@ -250,8 +250,11 @@ namespace EQLogParser
       var subject = split.JoinRaw(0, split.Length - 3);
       if (!self && !subject.Contains(possessive, StringComparison.Ordinal)) return false;
 
-      foreach (var (_, action) in RecordsStore.Instance.GetSpellsDuring(time - 10, time, reverse: true))
+      SpellCast newest = null;
+      var newestTime = 0d;
+      foreach (var (castTime, action) in RecordsStore.Instance.GetSpellsDuring(time - 10, time, reverse: true))
       {
+        if (newest is not null && castTime != newestTime) break;
         if (action is not SpellCast { Caster: { Length: > 0 } name } cast) continue;
         // Match the recorded caster as a whole; an NPC's name can contain spaces or its own possessive.
         if (self)
@@ -262,8 +265,17 @@ namespace EQLogParser
         else if (!subject.StartsWith(name, StringComparison.OrdinalIgnoreCase)
           || !subject.AsSpan(name.Length).StartsWith(possessive, StringComparison.Ordinal)
           || !subject.AsSpan(name.Length + possessive.Length).SequenceEqual(cast.Spell)) continue;
-        RecordsStore.Instance.MarkInterrupted(cast);
-        break;
+        // Same-named NPCs can have concurrent casts. Never use a duplicate notice to cancel an older second.
+        if (newest is not null && (!string.Equals(newest.Caster, name, StringComparison.OrdinalIgnoreCase)
+          || newest.Spell != cast.Spell)) break;
+        if (!cast.Interrupted)
+        {
+          RecordsStore.Instance.MarkInterrupted(cast);
+          break;
+        }
+        if (self || string.Equals(name, ConfigUtil.PlayerName, StringComparison.OrdinalIgnoreCase)) break;
+        newest ??= cast;
+        newestTime = castTime;
       }
       return true;
     }

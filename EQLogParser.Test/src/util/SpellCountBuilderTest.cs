@@ -139,6 +139,99 @@ namespace EQLogParser
       static void Parse(string action, double time) => CastLineParser.Process(new LineData { Action = action, BeginTime = time });
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void SameSecondInterruptionsBelongToTheMostRecentCast(bool self)
+    {
+      const double time = FixtureTime.Base;
+      const string spell = "Reckoning";
+      var caster = self ? "Testcaster" : "A mechanized tidebot";
+      var cast = self ? $"You begin casting {spell}." : $"{caster} begins casting {spell}.";
+      var interrupt = self ? $"Your {spell} spell is interrupted." : $"{caster}'s {spell} spell is interrupted.";
+      var previousPlayer = ConfigUtil.PlayerName;
+      ConfigUtil.PlayerName = "Testcaster";
+      try
+      {
+        Parse(cast);
+        Parse(interrupt);
+        Parse(cast);
+        Parse(interrupt);
+        // A completion after the interrupted attempts must not acquire either interrupt.
+        Parse(cast);
+
+        var recorded = RecordsStore.Instance.GetSpellsDuring(time, time).Select(entry => entry.Item2)
+          .OfType<SpellCast>().Select(entry => entry.Interrupted).ToArray();
+        CollectionAssert.AreEqual(new[] { true, true, false }, recorded);
+        var fight = new DerivedFight { Name = caster, BeginTime = time, LastTime = time };
+        var (counts, _, _) = SpellCountBuilder.GetNpcFightCounts(fight);
+        Assert.AreEqual(1u, counts.PlayerCastCounts[caster].Values.Single());
+        Assert.AreEqual(2u, counts.PlayerInterruptedCounts[caster][spell]);
+      }
+      finally
+      {
+        ConfigUtil.PlayerName = previousPlayer;
+      }
+
+      static void Parse(string action) => Assert.IsTrue(CastLineParser.Process(new LineData { Action = action, BeginTime = time }));
+    }
+
+    [TestMethod]
+    public void ConcurrentNpcInterruptionsConsumeSameSecondAttemptsButNotAnOlderCast()
+    {
+      const double time = FixtureTime.Base;
+      const string caster = "A mechanized tidebot";
+      const string spell = "Reckoning";
+      var cast = $"{caster} begins casting {spell}.";
+      var interrupt = $"{caster}'s {spell} spell is interrupted.";
+      Parse(cast, time - 1);
+      Parse(cast, time);
+      Parse(cast, time);
+      Parse(interrupt, time + 1);
+      Parse(interrupt, time + 1);
+      Parse(interrupt, time + 1);
+
+      var recorded = RecordsStore.Instance.GetSpellsDuring(time - 1, time + 1).Select(entry => entry.Item2)
+        .OfType<SpellCast>().Select(entry => entry.Interrupted).ToArray();
+      CollectionAssert.AreEqual(new[] { false, true, true }, recorded);
+      var fight = new DerivedFight { Name = caster, BeginTime = time, LastTime = time + 1 };
+      var (counts, _, _) = SpellCountBuilder.GetNpcFightCounts(fight);
+      var id = counts.PlayerCastCounts[caster].Keys.Single();
+      Assert.AreEqual(0u, counts.PlayerCastCounts[caster][id]);
+      Assert.AreEqual(0u, counts.MaxCastCounts[id]);
+      Assert.AreEqual(2u, counts.PlayerInterruptedCounts[caster][spell]);
+      Assert.IsTrue(SpellCountBuilder.PassesFrequency(counts, id, caster, false, 0, includeInterruptedOnly: true));
+      Assert.IsFalse(SpellCountBuilder.PassesFrequency(counts, id, caster, false, 1, includeInterruptedOnly: true));
+      Assert.IsFalse(SpellCountBuilder.PassesFrequency(counts, id, caster, false, 0, includeInterruptedOnly: false));
+      Assert.IsFalse(SpellCountBuilder.PassesFrequency(counts, id, caster, true, 0, includeInterruptedOnly: true));
+
+      static void Parse(string action, double second) =>
+        Assert.IsTrue(CastLineParser.Process(new LineData { Action = action, BeginTime = second }));
+    }
+
+    [TestMethod]
+    public void DuplicateLocalNoticeDoesNotCancelAnotherCastInTheSameSecond()
+    {
+      const double time = FixtureTime.Base;
+      var previousPlayer = ConfigUtil.PlayerName;
+      ConfigUtil.PlayerName = "Testcaster";
+      try
+      {
+        Parse("You begin casting Reckoning.");
+        Parse("You begin casting Reckoning.");
+        Parse("Your Reckoning spell is interrupted.");
+        Parse("Your Reckoning spell is interrupted.");
+        var casts = RecordsStore.Instance.GetSpellsDuring(time, time).Select(entry => entry.Item2).OfType<SpellCast>();
+        CollectionAssert.AreEqual(new[] { false, true }, casts.Select(cast => cast.Interrupted).ToArray());
+      }
+      finally
+      {
+        ConfigUtil.PlayerName = previousPlayer;
+      }
+
+      static void Parse(string action) => Assert.IsTrue(CastLineParser.Process(new LineData { Action = action, BeginTime = time }));
+    }
+
     /* Interrupted casts add zero to the per-player count, and the table's default 'Any Frequency' filter is
      * maxCounts > 0 - so a spell whose casts were all interrupted never shows, which is easy to mistake for 'unknown
      * spells don't appear'. Pinned here because it applies to unknown spells exactly like known ones. */

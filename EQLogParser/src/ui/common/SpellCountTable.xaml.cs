@@ -37,6 +37,7 @@ namespace EQLogParser
     private readonly TotalColumnComparer _totalColumnComparer = new();
     private int _currentCountType;
     private int _currentMinFreqCount;
+    private bool _includeInterruptedOnly;
     private string _title;
 
     public SpellCountTable()
@@ -63,9 +64,10 @@ namespace EQLogParser
       Init(SpellCountBuilder.GetSpellCounts(selected, raidStats), currentStats.ShortTitle, raidStats.TotalSeconds);
     }
 
-    internal void Init(SpellCountData counts, string title, double seconds)
+    internal void Init(SpellCountData counts, string title, double seconds, bool includeInterruptedOnly = false)
     {
       _theSpellCounts = counts;
+      _includeInterruptedOnly = includeInterruptedOnly;
       _title = title;
       _time = seconds;
       _playerList = [.. counts.UniquePlayers.Keys];
@@ -123,7 +125,7 @@ namespace EQLogParser
             {
               if (PassFilters(_theSpellCounts.UniqueSpells[id], false))
               {
-                totalCasts = UpdateMaps(id, player, _theSpellCounts.PlayerCastCounts[player][id], _theSpellCounts.MaxCastCounts,
+                totalCasts = UpdateMaps(id, player, _theSpellCounts.PlayerCastCounts[player][id],
                   totalCountMap, uniqueSpellsMap, filteredPlayerMap, false, totalCasts);
               }
             }
@@ -135,7 +137,7 @@ namespace EQLogParser
             {
               if (PassFilters(_theSpellCounts.UniqueSpells[id], true))
               {
-                totalCasts = UpdateMaps(id, player, value[id], _theSpellCounts.MaxReceivedCounts,
+                totalCasts = UpdateMaps(id, player, value[id],
                   totalCountMap, uniqueSpellsMap, filteredPlayerMap, true, totalCasts);
               }
             }
@@ -241,7 +243,7 @@ namespace EQLogParser
       row[player] = theValue;
     }
 
-    private uint UpdateMaps(string id, string player, uint playerCount, Dictionary<string, uint> maxCounts, Dictionary<string, uint> totalCountMap,
+    private uint UpdateMaps(string id, string player, uint playerCount, Dictionary<string, uint> totalCountMap,
       Dictionary<string, uint> uniqueSpellsMap, Dictionary<string, Dictionary<string, uint>> filteredPlayerMap, bool received, uint totalCasts)
     {
       var name = _theSpellCounts.UniqueSpells[id].NameAbbrv;
@@ -251,7 +253,8 @@ namespace EQLogParser
         name = "Received " + name;
       }
 
-      if (!_hiddenSpells.ContainsKey(name) && maxCounts[id] > _currentMinFreqCount)
+      if (!_hiddenSpells.ContainsKey(name) && SpellCountBuilder.PassesFrequency(_theSpellCounts, id, player, received,
+        _currentMinFreqCount, _includeInterruptedOnly))
       {
         AddValue(totalCountMap, player, playerCount);
         AddValue(uniqueSpellsMap, name, playerCount);

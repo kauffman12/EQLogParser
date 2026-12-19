@@ -99,6 +99,17 @@ namespace EQLogParser
       bool IsNpc(string name) => string.Equals(fight.Name, name, StringComparison.OrdinalIgnoreCase);
     }
 
+    internal static bool PassesFrequency(SpellCountData counts, string spellId, string player, bool received,
+      int minimum, bool includeInterruptedOnly)
+    {
+      var maximums = received ? counts.MaxReceivedCounts : counts.MaxCastCounts;
+      if (maximums.GetValueOrDefault(spellId) > minimum) return true;
+      // Any Frequency includes interrupted attempts for NPCs without changing the completed-cast count.
+      return includeInterruptedOnly && !received && minimum == 0
+        && counts.PlayerInterruptedCounts.TryGetValue(player, out var interrupted)
+        && interrupted.GetValueOrDefault(counts.UniqueSpells[spellId].NameAbbrv) > 0;
+    }
+
     /// <summary>Copy each occurrence once, without taking a live cast or landing out of the store.</summary>
     internal static List<ReportSpellEvent> CaptureReportSpells(TimeRange scope, CancellationToken stop)
     {
