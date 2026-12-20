@@ -16,6 +16,13 @@ You are an expert AI assistant maintaining this C#/WPF/.NET 10 project.
   it, never assume it exists in a fresh clone, delete it once its durable half is in `DesignNotes.md`.
 - **A comment may not cite what a fresh clone cannot read**: no non-whitelisted `docs/<note>.md`, and no type or UI verb
   that no longer exists. If a name in a comment has zero declarations (`rg -c '\bTypeName\b'`) the comment is fiction.
+- **A sample is cited by shape and number, never by file or by player.** In `docs/`, in a comment, and in a commit message:
+  "the 998 MB raid capture", "a group capture", "a heal-over-time capture" — not `eqlog_<name>_<zone>-<date>.txt` (the corpus is
+  gitignored, so that citation points nowhere a reader can go) and never a character's name beside its parse numbers. Format-era
+  words (`EMU`, `TSS`, `Heroes Forge`) and game content names (NPCs, spells) are vocabulary, not references. Where a name *is* the
+  subject write it as a role: `<owner>`, `<pet>`, `<boss>`. Test **data** keeps its invented names — several (`Strangle`, `Rune`,
+  `Mojo`) are chosen because they collide with spell words, which is what those tests pin — and the gated real-log test keeps the
+  literal filename it must find on disk.
 - **Numbers and history live in `docs/DesignNotes.md`**, not here: this file states the law and the anchor, and points.
 - **A DesignNotes section is the law plus what must not break**, readable in a minute by someone about to change that area — detail only
   where the subject is genuinely easy to break. No dates on headings or as labels (git answers "when"), no per-commit validation tallies
