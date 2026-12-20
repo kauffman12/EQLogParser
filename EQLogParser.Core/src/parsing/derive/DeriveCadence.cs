@@ -9,7 +9,7 @@ namespace EQLogParser
    *   "Somebody is watching."    A live tail never goes quiet for two whole ticks during a raid; a line arrives every
    *                             fraction of a second all fight long. Waiting for silence there means the fight list, the
    *                             summaries and the damage meter hold one snapshot for the whole encounter and only move
-   *                             when somebody forced a pass by hand. Measured on `eqlog_Kizant_xegony.txt` (2,931,939 facts):
+   *                             when somebody forced a pass by hand. Measured on the raid-night capture (2,931,939 facts):
    *                             one pass costs about 650 ms, so refreshing while data is dirty is affordable — and
    *                             therefore necessary, not a luxury.
    *
@@ -49,7 +49,7 @@ namespace EQLogParser
 
     /*
      * Ingest this fast is a file being read, not a raid fighting (measured ~170,000 facts/second while chewing
-     * `eqlog_Kizant_xegony.txt` against tens per second live): leave it to quiescence. A RATE rather than a growth-per-
+     * the raid-night capture against tens per second live): leave it to quiescence. A RATE rather than a growth-per-
      * check, for the same reason as above — a per-check allowance would stop seeing bulk load purely by checking more
      * often, which is the one moment re-deriving would park ingest.
      */

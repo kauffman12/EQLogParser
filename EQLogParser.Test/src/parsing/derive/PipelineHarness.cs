@@ -180,7 +180,7 @@ internal static class PipelineHarness
         // does not Save() anything.
         //
         // RecordsStore is part of the reset set, and that one line closes a drift this project spent two investigations on:
-        // running eqlog_Incogitable_xegony.txt twice in one process used to route 102,420 facts tanking-side the first time and
+        // running the name-heavy capture twice in one process used to route 102,420 facts tanking-side the first time and
         // 104,126 the second - verified pets 182 -> 178, with Squirticus (1,625 facts), Plimpy (61) and Stormclaw (20) reading
         // Pet/RegistrySeed on the first parse and Unknown on the second. Same file, same fact count, same rows: only the split moved,
         // because IsRaidVictimAt(defender) answers raid-side for an UNPLACED name and not for a Pet.

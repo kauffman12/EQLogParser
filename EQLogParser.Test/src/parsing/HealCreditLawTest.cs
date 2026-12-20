@@ -4,7 +4,7 @@ namespace EQLogParser;
 
 /*
  * Who gets the credit for a heal, shape by shape (issue #191). Reconciling the spreadsheet export against a real log
- * turned each of these from an opinion into a number on one 560k-line capture - `local/exports/eqlog_Kizant_xegony-selected.txt`:
+ * turned each of these from an opinion into a number on one 560k-line capture - the selected raid capture:
  * pet self-heals 29,660 lines / 52,124,455 landed, spaced NPC healers 2,297 lines / 16,522,613, negative HOT ticks 84.
  * Every one of those lines used to be dropped for want of a healer name; the operator ruled on each case, and this file
  * is the ruling in testable form:

@@ -439,7 +439,7 @@ public class NpcCombatStatsTest
   [TestMethod]
   public void LowReadingsDoNotDragTheEstimateDown()
   {
-    // Rounded per-life readings from eight priceable pools of the Incogitable capture's jade criminal.
+    // Rounded per-life readings from eight priceable pools of the name-heavy capture's jade criminal.
     // Low damage alone does not prove a wounded pull; keep those readings without letting them set the estimate.
     var visits = new (int Lives, long PerLife)[]
     {

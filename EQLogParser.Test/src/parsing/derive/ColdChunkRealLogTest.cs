@@ -47,7 +47,7 @@ public class ColdChunkRealLogTest
     /*
      * The claim is about ROWS, so it is measured against rows. EstimatedBytes is a bigger number ON PURPOSE: beside the blobs it carries the warm decode
      * cache (WarmLimit chunks plus the append tail, charged at full row price because those bytes really are resident) and the four un-chunked event queues -
-     * deaths, identity events, taunts, and EVIDENCE, which takes one row per cast line. On eqlog_Incogitable_xegony.txt that queue alone held 352,673 rows in
+     * deaths, identity events, taunts, and EVIDENCE, which takes one row per cast line. On the name-heavy capture that queue alone held 352,673 rows in
      * a 524,288-slot array (16.0 MB of capacity, ~11 MB trimmed) against 50.8 MB of damage rows, so the whole estimate sat at 31.8 MB over a 25.4 MB half
      * while the FACTS themselves had gone 50.8 MB -> 6.7 MB, 7.6x. Asking the cold store to halve is the real guard; asking it to out-shrink a different
      * queue is a question about capture shape, and it is why this assert used to fail on a capture with no defect in it.

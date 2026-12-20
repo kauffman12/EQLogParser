@@ -88,7 +88,7 @@ namespace EQLogParser
     public long EstimatedBytes => (DamageFactCount + TankingFactCount) * 4L;
 
     /*
-     * The doubling slack a per-row List<int> carries (up to its own count), for the derive report and tests. Kizant xegony-2
+     * The doubling slack a per-row List<int> carries (up to its own count), for the derive report and tests. the 467 MB raid capture
      * measured 3,500,000 slots against 2,268,615 ordinals - 4.7 MiB of address space a compact can hand back.
      */
     internal long OrdinalSlots

@@ -29,7 +29,7 @@ internal enum BoardFanoutMode
  * `MainWindow.BuildBoards` materializes a selection and then builds damage, tanking and healing in
  * a LINE. The boards share no state — each has its own lock, its own traced handle, its own events, its own output rows — so the
  * line is not a dependency, it is an accident of the method body. Measured on 4 cores over the 998 MB farm night, the build wall
- * goes 4,074 ms → 2,615 ms (×1.56) and the end-to-end ask ×1.32; on Incogitable ×1.29 / ×1.07, because there materialize is the
+ * goes 4,074 ms → 2,615 ms (×1.56) and the end-to-end ask ×1.32; on the name-heavy capture ×1.29 / ×1.07, because there materialize is the
  * bigger term and fan-out does not touch it. The saving is capped by the slowest board (see the crossover below), which is why the
  * fan-out's ratio settles near 1.5 rather than 3 on a memory-bound walk. The win holds from 18 cores down to 2 (the walks are memory-latency bound), which is
  * why there is no core-count branch: three workers, always, above the threshold.

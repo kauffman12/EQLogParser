@@ -13,7 +13,7 @@ namespace EQLogParser;
  * rule forbids.
  *
  * The scope test is the one that matters most (`NewNamesBeingPlacedNeverFireTheWatch`), because it is what makes the rule cheap instead of
- * a rename of the flicker: measured over `eqlog_Incogitable_xegony.txt` replayed as 7 growing prefixes, the identity digest moved on 6 of 6
+ * a rename of the flicker: measured over the name-heavy capture replayed as 7 growing prefixes, the identity digest moved on 6 of 6
  * passes while ZERO already-placed verdicts flipped — every move was a name seen for the first time (median 58, max 220). A gate on the
  * digest rebuilds once per pass. A gate on displayed names rebuilt none of them.
  */

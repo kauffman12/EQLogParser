@@ -9,7 +9,7 @@ namespace EQLogParser;
  * (`var ttl = fight.LastTime - fight.BeginTime + 1;` → "Time Alive: 46s"), and FightSummarySource reproduces that text
  * so a derived row's summary matches the legacy one word for word. Subtracting two timestamps here instead would make
  * the grid disagree with both of them, and disagree worst exactly where it matters: a mob hit once inside a second
- * (`A corrupted egg`, 18:52:46, 36.5M damage in one second on eqlog_Kizant_xegony.txt) would show "00:00" while its own
+ * (`A corrupted egg`, 18:52:46, 36.5M damage in one second on the raid-night capture) would show "00:00" while its own
  * summary prints "Time Alive: 1s" and divides that damage by one second. A zero-length duration is not a short fight;
  * it is an infinity-shaped hole in every rate built on it.
  */

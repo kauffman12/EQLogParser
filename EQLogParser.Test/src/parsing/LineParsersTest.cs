@@ -62,7 +62,7 @@ namespace EQLogParser
     /*
      * `Bastion of Divinity Rk. II healed Xxuro …` puts a SPELL in the healer slot and names no person. The period of
      * "Rk." is not a sentence end, so the parser must not read "the word after the last period" as the actor: it used to,
-     * and the identity list filled with rows called "II" and "III" (measured on eqlog_Kizant_xegony-2.txt). The line is
+     * and the identity list filled with rows called "II" and "III" (measured on the 467 MB raid capture). The line is
      * refused whole, like every other caster-less heal subject; what must never happen again is a rank fragment walking
      * out of this parser as an entity name.
      */
@@ -552,7 +552,7 @@ namespace EQLogParser
      * Asserted in both directions on purpose - a guard that claimed every line would satisfy "the tilde line is
      * dropped" while quietly deleting the raid, so each test below keeps an ordinary sentence as its control.
      *
-     * The tilde line is the newest shape (`~ Kizant wonders.`): the client writes it for a thought of its own and
+     * The tilde line is the newest shape (``~ <name> wonders.``): the client writes it for a thought of its own and
      * nothing downstream has any use for it. It claims nothing either, which the second test pins - a name inside a
      * line nobody watched ACT is not evidence.
      */

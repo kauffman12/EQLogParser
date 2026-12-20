@@ -154,17 +154,17 @@ namespace EQLogParser
           // [Sun Feb 02 22:43:51 2020] You receive 28 platinum, 7 gold, 2 silver and 5 copper as your split.
           // [Sun Feb 02 23:31:23 2020] You receive 57 platinum as your split.
           // [Tue Jul 25 11:34:22 2023] You receive 112 platinum, 5 gold and 5 silver from the corpse
-          // [Fri Feb 07 22:01:20 2020] --Kizant has looted a Lesser Engraved Velium Rune from Velden Dragonbane's corpse.--
+          // [Fri Feb 07 22:01:20 2020] --<name> has looted a Lesser Engraved Velium Rune from Velden Dragonbane's corpse.--
           // [Sat Feb 08 01:20:26 2020] --Proximoe has looted a Velium Infused Spider Silk from a restless devourer's corpse.--
           // [Sun Aug 17 19:18:27 2025] --Aldryn left an Energized Minor Engram on a weathered chest .--
           // [Sat Feb 08 21:21:36 2020] --You have looted a Cold-Forged Cudgel from Queen Dracnia's corpse.--
           // [Mon Apr 27 22:32:04 2020] Restless Tijoely resisted your Stormjolt Vortex Effect!
           // [Fri Oct 27 17:29:29 2023] Test Ten resisted Xartik's Arcane Harmony Strike II!
           // [Mon Apr 27 20:51:22 2020] Kazint's Scorching Beam Rk. III spell has been reflected by a shadow reflection.
-          // [Sun Mar 28 19:42:46 2021] A Draconic Lava Chain Feet Ornament was given to Aldryn.
+          // [Sun Mar 28 19:42:46 2021] A Draconic Lava Chain Feet Ornament was given to <name>.
           // [Mon Apr 05 19:42:24 2021] Hacket won the need roll on 1 item(s): Restless Velium Tainted Pelt with a roll of 996.
-          // [Thu Jan 27 22:33:54 2022] **A Magic Die is rolled by Kizant. It could have been any number from 1 to 1000, but this time it turned up a 11.
-          // [Thu Jan 27 22:34:03 2022] **A Magic Die is rolled by Incogitable. It could have been any number from 1 to 1000, but this time it turned up a 405.
+          // [Thu Jan 27 22:33:54 2022] **A Magic Die is rolled by <name>. It could have been any number from 1 to 1000, but this time it turned up a 11.
+          // [Thu Jan 27 22:34:03 2022] **A Magic Die is rolled by <name>. It could have been any number from 1 to 1000, but this time it turned up a 405.
 
           string looter = null;
           var awakenedIndex = -1;

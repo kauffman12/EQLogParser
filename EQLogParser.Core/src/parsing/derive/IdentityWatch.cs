@@ -11,7 +11,7 @@ namespace EQLogParser;
  * capture-wide content stamp as a rebuild trigger (and the selection-scoped fingerprint built on the same day, whose remaining half was
  * still "my rows' numbers moved" — see docs/DesignNotes.md → "Snapshot unless a name changed what it is").
  *
- * So why not just gate on the identity digest? Measured over `eqlog_Incogitable_xegony.txt` replayed as 7 growing prefixes: the digest
+ * So why not just gate on the identity digest? Measured over the name-heavy capture replayed as 7 growing prefixes: the digest
  * moved on **6 of 6** passes, and every single one of those moves was a name being placed for the FIRST time (median 58 newly placed per
  * pass, max 220) with **zero** flips of an already-placed name. New names cannot change what a board that lists fixed names displays —
  * digest-gating would have rebuilt once per pass and looked exactly like the flicker being fixed. Scope is the whole idea: remember the

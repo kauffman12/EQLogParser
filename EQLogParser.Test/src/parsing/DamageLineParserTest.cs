@@ -693,7 +693,7 @@ namespace EQLogParser
     }
 
     [TestMethod]
-    public void TestParseLine_KizantesPetSlain()
+    public void TestParseLine_OwnersPetSlain()
     {
       var record = ParseAction("Kizante`s pet was slain by a rockborn!");
       Assert.IsNull(record);
@@ -964,7 +964,7 @@ namespace EQLogParser
 
     /*
      * These two asserted `IsNull` — they pinned the parser's behaviour rather than a reason, and the cost of that pin was
-     * measured on eqlog_Kizant_xegony-2.txt: **16,076 of its 21,277 riposte lines** end in `(Strikethrough)`, and with no record
+     * measured on the 467 MB raid capture: **16,076 of its 21,277 riposte lines** end in `(Strikethrough)`, and with no record
      * they reached nothing. Not RiposteHits or MeleeAttempts (StatsUtil counts those from the LABEL), not the Strikethrough
      * modifier tally (which needs a record to carry the mask at all), not the attempt as hostility evidence for R7/R15 — nothing.
      * Same-shape blocks, parries and dodges tagged (Strikethrough) were always kept (see TestBlock_MissRiposteStrikethrough just
@@ -1009,7 +1009,7 @@ namespace EQLogParser
 
     /*
      * `from  by X.` — an empty spell slot with the effect's own name in the caster slot. Stripping the sentence period is not
-     * cosmetic: the dotted spelling entered the NAME pool (3 of 262 names on eqlog_Kizant_xegony-2.txt) and the SUBTYPE table,
+     * cosmetic: the dotted spelling entered the NAME pool (3 of 262 names on the 467 MB raid capture) and the SUBTYPE table,
      * both of which are keyed so that a spell's key must match exactly — spells.txt cannot answer "Infected Magic.", so R21's
      * third proof failed, the clean twin read `Spell` and its dotted shadow sat in the identity list as Unplaced. One key per
      * effect is the law; this is the seam where a second one was being minted.
@@ -1079,7 +1079,7 @@ namespace EQLogParser
 
     #endregion
 
-    #region Real Log Data from eqlog_Kizant_xegony-selected.txt
+    #region Real Log Data from the selected raid capture
 
     [TestMethod]
     public void TestRealLog_NnikiFlurry()

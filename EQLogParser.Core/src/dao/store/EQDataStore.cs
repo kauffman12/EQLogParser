@@ -111,7 +111,7 @@ namespace EQLogParser
       // heal lines naming the spell claim nothing, per the target rule.
       ("Spirit of the Wood", SpellClass.Dru),
       // The enchanter pair (user-added 2026-10): Gather Mana, 12 DB ranks all single-bit Enc(8192),
-      // every one of the 45 `begins casting` lines a proper noun (Incogitable 27, Willmez,
+      // every one of the 45 `begins casting` lines a proper noun (the name-heavy capture: 27 for one caster,
       // Trystych...); Eldritch Rune, 44 DB ranks all single-bit Enc, 175 cast lines with zero
       // article-shaped casters (Sabrienah, Eilelyen, Erowydd...). Both claim the caster; targets of
       // any heal/detriments naming them claim nothing, per the standing target rule.

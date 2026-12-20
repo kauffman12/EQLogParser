@@ -6,7 +6,7 @@ namespace EQLogParser;
  * R9 charm windows: an OPEN window with state-based closes (CharmWindowPolicy).
  *
  * The log gives one fact — "<npc> has been charmed." — and no bookkeeping. Charm expiry is never
- * written: eqlog_Kizant_xegony-01-06-24 carries 3,825 "spell has worn off of" lines and not one ends a
+ * written: a 2024 raid capture carries 3,825 "spell has worn off of" lines and not one ends a
  * charm. So the window has to be closed by what happens next (the mob turns on the raid, the mob dies,
  * six minutes pass) rather than by an expected line, and the name is the key, which is what makes six
  * charms of "an exiled bloodhound" one pet entry instead of six rows.
@@ -95,7 +95,7 @@ public class CharmWindowPolicyTest
     [TestMethod]
     public void ARealCharmWearOffClosesTheWindowAndNamesTheOwner()
     {
-        // "Your Charm XVII spell has worn off of …" — the seven lines in eqlog_Incogitable_xegony that are
+        // "Your Charm XVII spell has worn off of …" — the seven lines in the name-heavy capture that are
         // actual charm ends, out of 15,943 wear-offs. "Your" resolves to the log author's own key ("You").
         var outcome = Run(out var timeline, out var facts,
             "[Sun Apr 26 18:00:06 2026] You begin casting Charm XVII.",
@@ -172,7 +172,7 @@ public class CharmWindowPolicyTest
     [TestMethod]
     public void OurOwnCharmCastIsWhatMakesThePetOurs()
     {
-        // Measured Δ = 4 s twice in eqlog_Incogitable_xegony ("You begin casting Charm XVII." → success),
+        // Measured Δ = 4 s twice in the name-heavy capture ("You begin casting Charm XVII." → success),
         // with an interrupt/resume line in one of the two. The cast is the only ownership signal a success
         // line ever gets.
         var outcome = Run(out var timeline, out _,
@@ -204,7 +204,7 @@ public class CharmWindowPolicyTest
     {
         // Segments are spans, and a hold that begins and ends in the same timestamp spans nothing — if the
         // window's owner were read back out of the segment list it would come out null and the only charmer
-        // the log ever named would be lost. (This is how one whipgrass window in eqlog_Kizant_xegony-01-06-24
+        // the log ever named would be lost. (This is how one whipgrass window in a 2024 raid capture
         // reads, and dropping the fallback measured 5 owned windows → 4.)
         var outcome = Run(out _, out _,
             "[Sun Apr 26 19:20:00 2026] Incogitable begins casting Charm XVII.",
@@ -268,7 +268,7 @@ public class CharmWindowPolicyTest
     public void ReCharmsOfTheSameMobAreOneWindow()
     {
         // The point of keying on the name: an evening of charming "an exiled bloodhound" is one entry in
-        // the pet list. These two sightings are the shape measured at 13:11:03 / 13:12:15 in the Kizant
+        // the pet list. These two sightings are the shape measured at 13:11:03 / 13:12:15 in the raid-night capture
         // capture — the second lands inside the first window, so they merge and the clock restarts there.
         var outcome = Run(out _, out _,
             "[Sun Apr 26 18:29:56 2026] You begin casting Charm XVII.",

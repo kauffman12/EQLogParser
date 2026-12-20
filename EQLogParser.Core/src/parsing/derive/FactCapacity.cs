@@ -8,7 +8,7 @@ namespace EQLogParser
    * Both tables grow by doubling (that law is pinned: `HealFactCaptureTest`, and the slack it leaves is reclaimed
    * by `CombatCapture.CompactRows` at end of file). Doubling is the right policy when you cannot see ahead — a live
    * tail, a socket, anything without a length — but a log file HAS a length, and paying for it in overshoot is
-   * choice: on the 998 MB capture `eqlog_Kizant_xegony-09-03-26.txt` the arrays ended up holding 4,832,102 damage
+   * choice: on the 998 MB raid capture the arrays ended up holding 4,832,102 damage
    * facts in 8,388,608 slots and 2,670,809 heals in 4,194,304, i.e. **about 162 MB of address space holding
    * nothing at the moment the load finished**, plus roughly 480 MB of memcpy across the doublings that got there.
    * Both tables' constructors already say a caller may estimate from file size; this is that estimate.
@@ -18,8 +18,8 @@ namespace EQLogParser
    *
    * | capture | bytes | damage facts | heal facts |
    * |---|---|---|---|
-   * | `eqlog_Kizant_xegony-2.txt` | 467 MB | 2,286,368 (1 per 204 B) | 1,247,984 (1 per 374 B) |
-   * | `eqlog_Kizant_xegony-09-03-26.txt` | 998 MB | 4,832,102 (1 per 206 B) | 2,670,809 (1 per 374 B) |
+   * | the 467 MB raid capture | 467 MB | 2,286,368 (1 per 204 B) | 1,247,984 (1 per 374 B) |
+   * | the 998 MB raid capture | 998 MB | 4,832,102 (1 per 206 B) | 2,670,809 (1 per 374 B) |
    *
    * `MarginPercent` then decides which error is cheaper. Undershooting by a hair is the WORST outcome — one fact
    * past capacity doubles the array, so a 1 % miss costs 100 % more slots; overshooting costs exactly the overshoot,

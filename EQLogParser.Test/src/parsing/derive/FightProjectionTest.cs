@@ -91,7 +91,7 @@ public class FightProjectionTest
     }
 
     /*
-     * A mob beating a name no rule placed is NOT mob-on-mob noise. Measured on eqlog_Incogitable_xegony.txt the names
+     * A mob beating a name no rule placed is NOT mob-on-mob noise. Measured on the name-heavy capture the names
      * in that bucket are raiders — `Worthless` takes 159 facts / 1,479,310 while spending 322 of its own swings on
      * `A cunning scrykin` and `A crazed flesh horror`, `Boner` 186 / 1,389,581, `Morris` 68 / 1,360,995 — and
      * `Ddread`, who the roster knows, lost 80 of her 85 incoming facts there because her registry verification
@@ -243,7 +243,7 @@ public class FightProjectionTest
 
     /*
      * A death may only close a row that was open when the death happened. The slain queue is keyed by NAME, and one
-     * name carries many mobs in a night: on `eqlog_Kizant_xegony.txt` `A corrupted egg` is slain at 18:52:52, then
+     * name carries many mobs in a night: on the raid-night capture `A corrupted egg` is slain at 18:52:52, then
      * 18:52:56, then again at 18:52:56 while the raid is already swinging at the next egg that answers to that name.
      * Applying a queued death without asking whether its mob was ever alive inside the row killed a newborn row at its
      * own first second, and the grid printed two `A corrupted egg` rows both beginning 18:52:58 - one of them living
@@ -306,7 +306,7 @@ public class FightProjectionTest
 
     /*
      * The gap that splits rows is legacy's expiry (FightManager.FightTimeout = 30 s), and the number was 300 until
-     * one pull was read off `local/eqlog_Kizant_xegony.txt`. `Waxwork Abolishion` is hit from 18:34:08 to 18:34:53,
+     * one pull was read off `the raid-night capture. `Waxwork Abolishion` is hit from 18:34:08 to 18:34:53,
      * the raid spends 135 s on the adds that came out of it, and the boss returns at 18:37:08 for a 162 s second
      * life. At 300 s that was ONE row of 342 s: one entry fewer in a list whose entire job is counting encounters,
      * and a duration of "5 minutes" on a fight that ran 46 seconds. The quiet cost was the DPS clock — legacy's

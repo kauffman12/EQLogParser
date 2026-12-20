@@ -186,7 +186,7 @@ namespace EQLogParser
       {
         if (origSpan[i] == ' ')
         {
-          // [Wed Jan 17 23:35:13 2024] Useless says, 'My leader is Incogitable.'
+          // [Wed Jan 17 23:35:13 2024] <pet> says, 'My leader is <owner>.'
           // EMU Support Test says 'My leader is Test'
           var start = origSpan[..i];
           if (start.EndsWith("'My leader is") && start.Length > "'My leader is".Length)

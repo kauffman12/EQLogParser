@@ -54,7 +54,7 @@ namespace EQLogParser
      * Hard ceiling on a charm window. Not a guess about EQ's charm duration: the log never reports
      * expiry, so this is the amount of time we are willing to keep crediting a mob name as "ours" with no
      * supporting evidence, taken from how an operator actually re-charms (measured in
-     * eqlog_Kizant_xegony-01-06-24: charms of "an imbued whipgrass" at 13:11:03 and 13:12:15 — the second
+     * a 2024 raid capture: charms of "an imbued whipgrass" at 13:11:03 and 13:12:15 — the second
      * sighting lands inside the first window and merges, which is the behaviour this constant tunes).
      */
     internal const double MaxWindowS = 360;
@@ -241,7 +241,7 @@ namespace EQLogParser
           if (s.Owner is not null) { finalOwner = s.Owner; break; }
         // A hold that closed in the same second it opened records no span, so the segments cannot answer
         // who cast it — but the window still knows, and dropping it here would lose the only owner a
-        // sighting ever had (measured: one whipgrass window in eqlog_Kizant_xegony-01-06-24).
+        // sighting ever had (measured: one whipgrass window in a 2024 raid capture).
         finalOwner ??= owner ?? closeOwner;
         windows.Add(new CharmWindow
         {

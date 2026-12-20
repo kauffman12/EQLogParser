@@ -9,7 +9,7 @@ namespace EQLogParser;
  * block IS its second. So bundling is only sound because every record in a block shares that exact second, and these tests hold that.
  *
  * The shape used to be one `ActionGroup` (plus the backing array its `Actions` list allocated on first Add) per heal LINE: measured on
- * `eqlog_Kizant_xegony-09-03-26.txt`, **2,643,370 blocks holding 2,643,370 actions**, where those heals live in only **10,153 distinct
+ * the 998 MB raid capture, **2,643,370 blocks holding 2,643,370 actions**, where those heals live in only **10,153 distinct
  * seconds** — 2,238 ms and 766 MB allocated per whole-capture build, versus **1,409 ms and 503 MB** bundled (the A/B lives in
  * docs/DesignNotes.md). The healing golden proves the figures did not move; this file proves the pool's shape is what its readers assume.
  */

@@ -205,7 +205,7 @@ public class FightProjectionIncrementTest
      * whether a charmed name's row hides (`FightProjection` asks it before treating a Friendly interval as "this row is a pet"). The answer
      * really moved, so the carry must refuse.
      *
-     * This is not a theoretical case: replaying memory over eqlog_Incogitable_xegony.txt flips this one predicate for **7 of 1,649** names,
+     * This is not a theoretical case: replaying memory over the name-heavy capture flips this one predicate for **7 of 1,649** names,
      * while no name's resolved kind moves at all. A digest that folded only winners would carry those seven rows across the change.
      */
     [TestMethod]

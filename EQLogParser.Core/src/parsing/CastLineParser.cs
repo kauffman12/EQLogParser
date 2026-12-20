@@ -43,7 +43,7 @@ namespace EQLogParser
           // [Mon Mar 02 19:33:49 2020] Iggokk begins singing Shauri's Sonorous Clouding III.
           // [Tue Dec 25 09:58:20 2018] Sylfvia begins to cast a spell. <Syllable of Mending Rk. II>
           // [Tue Dec 25 14:19:57 2018] Sonozen begins to sing a song. <Lyre Leap>
-          // [Thu Apr 18 01:38:10 2019] Incogitable's Dizzying Wheel Rk. II spell is interrupted.
+          // [Thu Apr 18 01:38:10 2019] the name-heavy capture's Dizzying Wheel Rk. II spell is interrupted.
           // [Thu Apr 18 01:38:00 2019] Your Stormjolt Vortex Rk. III spell is interrupted.
           // [Sun Mar 01 22:34:58 2020] You have entered The Eastern Wastes.
           if (split[0] == "You")
@@ -163,7 +163,7 @@ namespace EQLogParser
       }
 
       // old logs sometimes had received messages on the same line as a heal
-      // [Sun Aug 04 23:39:56 2019] You are generously healed. You healed Kizant for 35830 (500745) hit points by Staunch Recovery.
+      // [Sun Aug 04 23:39:56 2019] You are generously healed. You healed <name> for 35830 (500745) hit points by Staunch Recovery.
       var bound = split.Length - 1;
       for (var i = 0; i < split.Length; i++)
       {

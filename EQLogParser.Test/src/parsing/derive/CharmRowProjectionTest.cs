@@ -86,7 +86,7 @@ public class CharmRowProjectionTest
          * must stay apart. The raid's last swing is a minute and change before the mesmerist lands the charm — the
          * two acts are by different people, so the gap between them says nothing about whether the fight is over;
          * what ends it is the charm. Under the 30 s that now splits rows this row would sit there reading "still
-         * going" while its mob was already the raid's pet (12 such rows on Incogitable).
+         * going" while its mob was already the raid's pet (12 such rows on the name-heavy capture).
          */
         var outcome = Run(out var timeline, out var facts,
             "[Sun Apr 26 18:00:00 2026] You hit a rune-etched warblade for 900 points of damage.",

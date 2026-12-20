@@ -87,7 +87,7 @@ namespace EQLogParser
      * A spell's RANK formulation is not a sentence end. The client writes `Bastion of Divinity Rk. II healed Xxuro
      * over time for 6670 hit points by Bastion of Divinity Effect II.` with the SPELL as subject and nobody named, and
      * the old test read the period of "Rk." as a sentence end: it took the word after it and minted a healer called
-     * "II" (measured on eqlog_Kizant_xegony-2.txt: 8 such lines, names "II" and "III", both landing in the identity
+     * "II" (measured on the 467 MB raid capture: 8 such lines, names "II" and "III", both landing in the identity
      * list as permanent Unknown rows - the only way a rank fragment can be born anywhere in this parser, since no
      * other branch takes a name from after a period). With the marker recognised the subject is what it always was,
      * not a person, and the line is dropped exactly like its rank-free sibling "Bastion of Divinity healed Xxuro over

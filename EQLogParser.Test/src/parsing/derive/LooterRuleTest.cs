@@ -10,7 +10,7 @@ namespace EQLogParser;
  * decide who is a player").
  *
  * The census before the rule, because a claim about who is a person needs one: over the live corpus the shape is CLEAN and
- * SMALL — 11 distinct looters on eqlog_Incogitable_xegony.txt and 24 on eqlog_Kizant_xegony-09-20-25.txt, ZERO of them
+ * SMALL — 11 distinct looters on the name-heavy capture and 24 on a 2025 raid capture, ZERO of them
  * article-shaped or possessive. Clean means it may claim; small is why it claims MEDIUM (30) and not Strong: enough to
  * place a silent raider who never casts where a rule is watching, never enough to outvote what the capture watched that
  * same name do.

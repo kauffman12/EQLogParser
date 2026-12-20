@@ -26,7 +26,7 @@ namespace EQLogParser
    * The carried memory of ClassificationRules.Apply: cursors into the capture's append-only streams plus the
    * per-rule aggregates the expensive stages build over them. Without it every full pass re-walks every fact,
    * death, and heal a capture holds — measured as the remaining ~265 ms of a 309 ms classify on
-   * eqlog_Incogitable_xegony (R9 charm windows 83, R18 healed-pet intervals 67, R15 heal breadth 54, R7 graph 36,
+   * the name-heavy capture (R9 charm windows 83, R18 healed-pet intervals 67, R15 heal breadth 54, R7 graph 36,
    * line evidence 15-25, R5 ownership 15), paid again at the full-pass cadence for the whole night.
    *
    * WHAT THE DESIGN PRESERVES, first, because it is the reason the design is shaped this way: a classifying

@@ -510,7 +510,7 @@ internal static class IdentityVocabulary
      * refused above; a name carrying an owner word inside it ("Tuona`s ward") is refused here, because that spelling IS the
      * evidence and the dropdown could only be wrong.
      *
-     * A name that merely equals a spell keeps its pencil. Two raid members in eqlog_Kizant_xegony-2.txt are exactly that -
+     * A name that merely equals a spell keeps its pencil. Two raid members in the 467 MB raid capture are exactly that -
      * "Strangle" (9,346 attack facts) and "Rune" (19,339), both verdicted Player through R4-spell, both names the shipped
      * spells.txt answers for (level 128 / mask 8192 and level 126 / mask 8192 - player-castable rows) - and the shape test
      * this replaced took their pencil away: a mis-claim on a real person could not be corrected from this window at all, the

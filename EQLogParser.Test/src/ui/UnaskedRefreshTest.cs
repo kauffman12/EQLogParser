@@ -71,7 +71,7 @@ namespace EQLogParser.Tests.Ui
     {
       /*
        * The field case that killed the flat ceiling: a raid selects the encounter it is fighting (280,690 outcomes over the three
-       * largest rows of `eqlog_Kizant_xegony-09-03-26.txt`, measured at 807 ms for the whole board) and a pass moves under it.
+       * largest rows of the 998 MB raid capture, measured at 807 ms for the whole board) and a pass moves under it.
        */
       var running = Fights(280_690);
 
@@ -189,7 +189,7 @@ namespace EQLogParser.Tests.Ui
     public void TheBudgetIsCountedInHitsNotInRows()
     {
       /*
-       * Cost follows outcomes, not row count: on Incogitable 40 rows cost 27-56 ms and 4,646 rows cost 1.5 s, while the biggest single
+       * Cost follows outcomes, not row count: on the name-heavy capture 40 rows cost 27-56 ms and 4,646 rows cost 1.5 s, while the biggest single
        * encounter on the 998 MB capture is ONE row that costs 0.81 s. `OutcomeCount` reads both directions of a row's work, because
        * being hit is counted into the tanking board too.
        */

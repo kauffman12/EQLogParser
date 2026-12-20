@@ -13,7 +13,7 @@ namespace EQLogParser;
  * appearing without this digest being told about it.
  *
  * The stamp is INCREMENTAL — each accepted insertion adds a term to a running value — because walking 2,436 names per pass
- * measured ~250 ms on Incogitable, more than the fold it was guarding. Two properties follow and both are pinned below:
+ * measured ~250 ms on the name-heavy capture, more than the fold it was guarding. Two properties follow and both are pinned below:
  * replaying the same evidence must not move it (that is what makes a live refresh cheap), and any verdict that differs in
  * content must (that is what keeps a stale row off the screen).
  */

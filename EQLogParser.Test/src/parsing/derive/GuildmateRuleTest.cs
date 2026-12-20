@@ -11,7 +11,7 @@ namespace EQLogParser;
  * captures and EVERY one reads "Your guildmate <name> has completed" — no other verb on any capture; the 433 distinct
  * names across two of them are letters only, no dots, no server qualifiers; and not one of those names is placed Npc
  * or Pet by the rule book. It matters because the alternative evidence for these people does not exist: of the roster
- * names a cold pass could not place on Incogitable, exactly ONE has any attack fact at all, and 107 of 136 have no
+ * names a cold pass could not place on the name-heavy capture, exactly ONE has any attack fact at all, and 107 of 136 have no
  * identity evidence of any kind.
  *
  * The refusals are tested alongside it: tells, shout/ooc, zone chatter and `begins singing` claim NOTHING, because each

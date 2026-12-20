@@ -335,7 +335,7 @@ namespace EQLogParser
               /*
                * This used to add `&& "(Strikethrough)" != split[^1]`, which threw away the line rather than downgrading it —
                * including the branch's own documented example (`An enchanted Syldon stalker tries to crush YOU, but YOU riposte!
-               * (Strikethrough)`, eight comments above). Measured on eqlog_Kizant_xegony-2.txt: **16,076 of 21,277** riposte lines
+               * (Strikethrough)`, eight comments above). Measured on the 467 MB raid capture: **16,076 of 21,277** riposte lines
                * end in that tag, and with no record they contributed NOTHING at all — not RiposteHits or MeleeAttempts (StatsUtil
                * counts those from the label), not the Strikethrough mask tally, not the attempt as hostility evidence.
                *
@@ -944,7 +944,7 @@ namespace EQLogParser
           }
         }
       }
-      // [Mon Mar 09 22:26:05 2026] Kizante`s pet was slain by a rockborn!
+      // [Mon Mar 09 22:26:05 2026] <owner>`s pet was slain by a rockborn!
       // New slain message for npcs
       else if (!checkLineType && slainIndex > -1 && byIndex == (slainIndex + 1) && isIndex > 0 && stop > (slainIndex + 1) && split[isIndex] == "was")
       {

@@ -40,7 +40,7 @@ namespace EQLogParser
       {
         /*
          * A line whose data begins with a tilde is not a sentence about the world at all - the client writes it for a
-         * thought/emote of its own (`~ Kizant wonders.`) and nothing downstream has ever had a use for it. Claiming it here
+         * thought/emote of its own (``~ <name> wonders.``) and nothing downstream has ever had a use for it. Claiming it here
          * is the cheapest exit in the pipeline: the four real parsers each split the action and walk their own tables over
          * it today, and every one of them answers "not mine". Reported shape only (no local capture carries the form yet,
          * so this rests on the field example rather than on a census - see docs/DesignNotes.md), and deliberately narrow:

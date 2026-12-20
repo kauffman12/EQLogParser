@@ -84,7 +84,7 @@ namespace EQLogParser
      * thirteen claims already sit at exactly 60: R3-joinraid, R3-leaveraid, R3-joingroup, R3-leftgroup, R3-leader, R3-chat,
      * R3-merc, R22-guildmate, R17-selffeed, R19-eyeowner, R5-companion, R9-charm and R20-petspell. Sitting on that rung would
      * turn "was this name framed, or did it raid?" into a question about stage order. Measured blast radius of the move
-     * (Incogitable, Kizant-2026): 547 names carry a frame, 4 of them also carry a Strong-tier claim, 0 verdicts changed.
+     * (the name-heavy capture, the 998 MB raid capture): 547 names carry a frame, 4 of them also carry a Strong-tier claim, 0 verdicts changed.
      */
     internal const int TargetedNpcStrength = 65;
     internal const int MercDatabaseStrength = 80;
@@ -102,14 +102,14 @@ namespace EQLogParser
     /*
      * Name suffixes that carry ownership inside the name itself (R5). The vocabulary is CLOSED and
      * measured: two sweeps over six captures (2022-2026, ~3.7 GB) counting every `` `s <word> `` run give
-     *   pet        343,078 (Incogitable) / 1,884,906 (Kizant 2026)
+     *   pet        343,078 (the name-heavy capture) / 1,884,906 (the 998 MB raid capture)
      *   ward        11,354 /    96,250   <- the summon word in the 2025/2026 logs
      *   warder      42,915 /        43   <- the older spelling of the same thing, nearly extinct
      *   familiar       171 /        12
      *   mount           28 /         0
      * Everything else that turned up (`s corpse, `s Acolyte, `s Heart) is an NPC's own possessive text,
      * not ownership, so it stays out. Matching is case-insensitive, and not for decoration: all 28 of
-     * Incogitable's mount possessives are printed `` `s Mount `` (a case-sensitive sweep finds zero of them),
+     * the name-heavy capture's mount possessives are printed `` `s Mount `` (a case-sensitive sweep finds zero of them),
      * and the logs also print `` `s Warder ``.
      *
      * What this list CANNOT do is name a pet whose owner never appears in the text. Over the six captures,
@@ -173,7 +173,7 @@ namespace EQLogParser
      * 15 is above every hostile ever measured, including the crumb case, and below the weakest pet (19) with room
      * for a smaller raid. Volume alone would be the wrong dial: a boss rained on by raid AoE out-lines a pet.
      *
-     * What the gate deliberately MISSES, measured on eqlog_Kizant_xegony-09-03-26 (4.8 M damage facts, 2.67 M
+     * What the gate deliberately MISSES, measured on the 998 MB raid capture (4.8 M damage facts, 2.67 M
      * heals): the `X`s pet` names that R5 already owns bottom out at 11-12 distinct casters, so a CUSTOM-named pet
      * at that breadth is left on the enemy side rather than guessed at — the two names this rule does claim there
      * sit at 22 (`Stormclaw`, a wolf in npcs.txt buffed by the whole raid and biting The Colossus of Skylance,
@@ -513,7 +513,7 @@ namespace EQLogParser
             /*
              * R23: "--X has looted a … from Y's corpse.--", "X wins roll", corruption and currency splits. A mob does not
              * loot and the line names the taker. Measured clean in shape (0 article-shaped or possessive names among 11
-             * distinct looters on Incogitable, 24 on Kizant-09-20-25) and SMALL in yield, so it claims Medium: enough to
+             * distinct looters on the name-heavy capture, 24 on a 2025 raid capture) and SMALL in yield, so it claims Medium: enough to
              * catch a silent raider who never casts where a rule is watching, never enough to outvote what the capture
              * watched that name do. It replaces an AddVerifiedPlayer call, which wrote a store these rules never read
              * (docs/DesignNotes.md → "The checks that decide who is a player").
@@ -541,7 +541,7 @@ namespace EQLogParser
              * R22: "Your guildmate X has completed … achievement." The client prints this from its OWN guild list, so it
              * reports membership rather than inferring a person from behaviour - and it is the only line some silent
              * regulars ever give (docs/DesignNotes.md -> "What the cold misses actually are": of the roster names a cold
-             * pass cannot place on Incogitable, ONE has any attack fact at all, while 213 names arrive this way).
+             * pass cannot place on the name-heavy capture, ONE has any attack fact at all, while 213 names arrive this way).
              *
              * Strong, not Certain, on purpose: that keeps the rule under the frames the client produces from looking at the
              * entity itself, exactly like R17's drink and R19's eye. The half that matters for a roster is that it still
@@ -909,7 +909,7 @@ namespace EQLogParser
      * R14 - the article IS the game's own marker. A name the client writes as "a skeleton", "an aetherial
      * hydra" or "The Custodian" is a thing, not a person: player names never take an article, and custom pet
      * names are printed bare ("Useless", never "a Useless"). Measured across the six captures, of 872 names
-     * the existing rules already call Npc in Incogitable, 681 are article-shaped; among the 772 article-shaped
+     * the existing rules already call Npc in the name-heavy capture, 681 are article-shaped; among the 772 article-shaped
      * names only two read as Player, and both were Medium guesses, not line evidence.
      *
      * Strong? No - Medium, with two guards, because the shape has measured counterexamples:
@@ -997,21 +997,21 @@ namespace EQLogParser
      * R15 - a verified member of our side healing an unclassified name says more about the name than the
      * name says about itself. This is how a mercenary or a pet with a custom name and no owner line shows up:
      * it never speaks, never joins, owns nothing and casts nothing the DB can name - but half the raid keeps
-     * topping it up ("Trelania healed Triumph for 47587 … by Symbol of Sharosh"). Measured over six captures
-     * (docs/DesignNotes.md → "Breadth of evidence, measured"): the unfiltered heal graph offers 38 names in Kizant 2026
-     * and 217 in Incogitable; the gates below keep 23 and 65 of them, and what they take is 19-23 names per raid
+     * topping it up ("<healer> healed <summon name> for 47587 … by Symbol of Sharosh"). Measured over six captures
+     * (docs/DesignNotes.md → "Breadth of evidence, measured"): the unfiltered heal graph offers 38 names in the 998 MB raid capture
+     * and 217 in the name-heavy capture; the gates below keep 23 and 65 of them, and what they take is 19-23 names per raid
      * day carrying 6-14 % of that capture's damage facts. None of the claimed names on any of the six files is a
      * known NPC or ever carried the target frame's `Targeted (NPC)` verdict.
      *
      * What they ARE, checked against the operator's own registry: CUSTOM-NAMED PETS far more often than
      * mercenaries. Sep-2026 has 25 petmapping.txt names in the log and 20 of them read `R15-healed`
-     * (Bigboned=Goruuk, Heisenberg=Coas, Triumph=Jazrakhan, Xena=Rahoul, Dangle=Strangle); Incogitable gives
+     * (five pet/person pairs in one capture); the name-heavy capture gives
      * 16 of 59, and Squirticus is filed under `Unknown Pet Owner`. `Player` is therefore the least wrong label
      * a name-keyed timeline can write - "raid-side, never verified as a person" - and the owner stays unknown
      * unless the registry says it.
      *
      * The mirror image of that, and the reason heal volume alone must not move an NPC verdict: `Targeted (NPC)`
-     * FIRES ON PETS. `Useless` reads `Npc:R1-target` in Incogitable with 303,554 attack edges while the raid
+     * FIRES ON PETS. `Useless` reads `Npc:R1-target` in the name-heavy capture with 303,554 attack edges while the raid
      * healed it 47,752 times from 52 casters; `Dragon`, `Bark`, `Dangle`, `Speedbump`, `Cutie`, `Funky` are the
      * same story (0.4-18.8 % of each capture's facts sit on the enemy column this way). What separates a pet
      * from a mob that merely gets raid AoE is WHO heals it: pets take heals from 19-52 distinct casters, while
@@ -1136,7 +1136,7 @@ namespace EQLogParser
      * mean "the enemy's" (design doc §"Targeted (NPC) means not a player"). Identity is the wrong place to fix it -
      * Target-frame evidence outranks heal inference - so this writes an AffiliationKind.PetOfPlayer
      * interval over the heal span instead of relabelling the name. The projection reads the interval, sides the
-     * name with the raid, and its damage stops keying a mob row: that is the ~4% of Incogitable-style captures and
+     * name with the raid, and its damage stops keying a mob row: that is the ~4% of name-heavy captures and
      * roughly a third of the cross-check mismatch mass this branch carries.
      *
      * Gates, in order, each one a measured false positive:
@@ -1150,11 +1150,11 @@ namespace EQLogParser
      *   - ITS OWN SWINGS AT OUR SIDE stay under OurPetMaxRaidAttackShare. A pet hits mobs; a boss answers for
      *     itself by hitting the raid back, and that veto survives however much healing it received.
      *
-     * Measured over eqlog_Incogitable_xegony (1.89 M damage facts, 420 k heals) on the first run of this rule:
+     * Measured over the name-heavy capture (1.89 M damage facts, 420 k heals) on the first run of this rule:
      * ONE claim, `Useless`, at 34 distinct casters and 3,637 heal lines, moving 7,254,740,918 damage across
      * 303,554 attack edges off the enemy column - the exact name the audit named, and nothing else. In the whole
      * 6-14 caster neighbourhood of the gate there was not one NPC-verdict name: every near-miss was a raid member
-     * (Odin 12, Kizant 10) or a possessive-named pet (`Virul`s pet` 14), neither of which this rule is allowed to
+     * (two named players, 12 and 10 facts) or a possessive-named pet (`Virul`s pet` 14), neither of which this rule is allowed to
      * speak for. The charm gate below fired on nothing there, because these captures hold no hostile-side charm
      * text at all - "is under the influence of" appears ZERO times across the 2022, 2024 and 2026 captures, which
      * is why no rule parses one: R9's one-sidedness is what the log actually writes.
@@ -1557,8 +1557,8 @@ namespace EQLogParser
      * R24 - does the spell data say this spell's own TARGET SLOT is a pet (SpellTarget.Pet 14 / Pet2 38)?
      *
      * Ask it of a spell name taken from a damage line, never of an entity name and never of a heal/buff line. The
-     * census that makes this sound is per-fact, not per-name: across eqlog_Incogitable_xegony.txt and
-     * eqlog_Kizant_xegony-01-06-24.txt (3.57 M + 7.44 M lines) only 14 + 61 damage facts carry such a spell -
+     * census that makes this sound is per-fact, not per-name: across the name-heavy capture and
+     * a 2024 raid capture (3.57 M + 7.44 M lines) only 14 + 61 damage facts carry such a spell -
      * Elemental Conversion (shaman), Valiant/Relentless Symbiosis, Warder's Gift - 2.16 M + 5.29 M damage between
      * them, and every one of those 75 defenders is a custom summon name (Fred, Joann, Puksuu, Stormclaw, Bofa,
      * Wholewheat): ZERO named a mob (no article shape) and ZERO named a name any Targeted (Player) frame had given.
@@ -1588,7 +1588,7 @@ namespace EQLogParser
      * `HealingValidator` has used that same set for years as the board's AE-heal dial.
      *
      * It is a HEAL-SHAPE marker, not an identity marker, because mobs cast these spells constantly: on
-     * `eqlog_Incogitable_xegony.txt` the unplaced casters of AE/group heals are 51 names, and they read
+     * the name-heavy capture the unplaced casters of AE/group heals are 51 names, and they read
      * `A banshee soother`, `Enchanted Armor Mender`, `Rallosian Goblin Shaman`, `Fungal Fiend Alleviator` - healing
      * mobs, 0-65 % of their healed names raid-side - alongside player-shaped mob names (`Brynwen` 9.3 %, `Spiiritist`
      * 12 %) and one genuine unplaced raid cleric (`Amengi`, 80.1 % raid-side over 43 names). Claiming a caster from the

@@ -11,8 +11,8 @@ namespace EQLogParserTests.src.parsing.derive;
 
 /*
  * The Names pane's census reads the timeline the last expensive derive pass published, instead of running the rule book a second time
- * for itself (DeriveEngine.BuildNameCensus). Re-measured cost of the duplicate: 186 ms on eqlog_Kizant_xegony.txt, 261 ms on
- * eqlog_Incogitable_xegony.txt — and with the tab open the pane refreshes on every derive, floored at 2 s, so a farm night paid that twice
+ * for itself (DeriveEngine.BuildNameCensus). Re-measured cost of the duplicate: 186 ms on the raid-night capture, 261 ms on
+ * the name-heavy capture — and with the tab open the pane refreshes on every derive, floored at 2 s, so a farm night paid that twice
  * a second for verdicts that were already in hand.
  *
  * Reuse is only legitimate if it answers the same questions, which is what these tests hold:

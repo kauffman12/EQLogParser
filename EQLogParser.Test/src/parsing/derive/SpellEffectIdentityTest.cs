@@ -78,7 +78,7 @@ public class SpellEffectIdentityTest
   /*
    * R21 is a rule about what a NAME is; it may not change what a FACT did. Both endpoints of these lines read NPC-side - the
    * spell because R21 says it is not a person, the mob because a placed name hits a placed mob - and the branch that drops
-   * mob-on-mob noise was deleting the raid's own dot damage along with them. Measured on eqlog_Incogitable_xegony.txt: 382
+   * mob-on-mob noise was deleting the raid's own dot damage along with them. Measured on the name-heavy capture: 382
    * facts / 32,932,003 damage in exactly this condition; this fixture, one fact, produced no fight row at all. Legacy counted
    * it (FightManager's spell re-decision), so the fight list and the meter simply read low and nothing said so.
    *
@@ -185,7 +185,7 @@ public class SpellEffectIdentityTest
 
   /*
    * Self-target spell feedback is an EFFECT and is named as one — `You have taken 16690 damage from Cloudburst Strike
-   * Feedback XII.` (44 lines on eqlog_Kizant_xegony-2.txt) puts a spell where a caster belongs, so the name reads Spell, never
+   * Feedback XII.` (44 lines on the 467 MB raid capture) puts a spell where a caster belongs, so the name reads Spell, never
    * Unknown and never a side. What self-targeting decides is ROUTING: the sentence has no attacker, so its damage earns no fight
    * row and no board credit, which is what the two assertions below hold. IdentityRulesTest pins the same shape from the other
    * side (R7 scores no edge off it).

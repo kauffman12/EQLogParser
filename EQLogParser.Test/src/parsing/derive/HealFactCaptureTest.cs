@@ -337,7 +337,7 @@ public class HealFactCaptureTest
 
     /*
      * The heal shapes the parser refuses, and the one it no longer does. Pinned as measurements, not as guesses about
-     * whether they matter — counted on local/eqlog_Incogitable_xegony.txt (344 MB, 3.6M lines, ~448,600 heal-action lines):
+     * whether they matter — counted on the name-heavy capture (344 MB, 3.6M lines, ~448,600 heal-action lines):
      *
      *   "`s pet healed itself ..."         10,194 lines  STORED SINCE 2026-08-03 — the healer seat used to be left
      *                                              empty for any name with a space in it (only "`s ward" was folded),

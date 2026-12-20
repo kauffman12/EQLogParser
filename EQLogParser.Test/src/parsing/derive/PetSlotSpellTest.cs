@@ -5,7 +5,7 @@ namespace EQLogParser;
 /*
  * R24 - a spell whose own target slot is a pet proves that the name it HIT is a pet, and what that proof is worth.
  *
- * The fixture line is verbatim from eqlog_Incogitable_xegony.txt:
+ * The fixture line is verbatim from the name-heavy capture:
  *
  *   [Sat Jan 04 16:25:05 2025] Wanabe hit Fred for 176000 points of unresistable damage by Elemental Conversion VI.
  *
@@ -122,7 +122,7 @@ public class PetSlotSpellTest
     lines.Add($"[{Timestamp(19, 0, 0)}] You hit {Mob} for 900 points of damage.");
     lines.Add($"[{Timestamp(19, 0, 5)}] {Mob} hits You for 300 points of damage.");
 
-    // The fixture line, verbatim in shape from eqlog_Incogitable_xegony.txt.
+    // The fixture line, verbatim in shape from the name-heavy capture.
     lines.Add($"[{Timestamp(19, 0, 8)}] {Owner} hit {Pet} for 176000 points of unresistable damage by Elemental Conversion VI.");
     return lines;
   }

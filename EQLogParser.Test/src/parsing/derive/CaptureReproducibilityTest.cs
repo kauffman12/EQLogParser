@@ -13,7 +13,7 @@ namespace EQLogParserTests.src.parsing.derive;
  * Same input, same answer — inside one process.
  *
  * This is the assertion that was missing while "one real-log capture per process" was written down as a measurement rule. Running
- * `eqlog_Incogitable_xegony.txt` twice in one test process used to route 102,420 facts tanking-side on the first parse and 104,126 on the
+ * the name-heavy capture twice in one test process used to route 102,420 facts tanking-side on the first parse and 104,126 on the
  * second (verified pets 182 → 178: Squirticus 1,625 facts, Plimpy 61, Stormclaw 20 read Pet/RegistrySeed once and Unknown the next time),
  * with identical fact counts and identical rows — only the split moved, because `IsRaidVictimAt` answers raid-side for an unplaced name and
  * not for a pet. The cause was one store missing from `PipelineHarness`'s reset list: `EQDataStore.FindPreviousCast` resolves ambiguous

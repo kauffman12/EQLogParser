@@ -25,7 +25,7 @@ namespace EQLogParser;
  * refreshes every few seconds; a whole night about once a minute. Nothing is refused forever, and nothing hogs the UI thread.
  *
  * Why not the flat ceiling this file shipped with (100,000 outcomes, declined above it): measured over the biggest capture on
- * this machine (`eqlog_Kizant_xegony-09-03-26.txt`, 998 MB, 708 rows / 4,581,738 outcomes), ONE selected running boss is
+ * this machine (the 998 MB raid capture, 708 rows / 4,581,738 outcomes), ONE selected running boss is
  * 280,690 outcomes and costs 0.81 s while a whole night is 4.58 M outcomes and costs 9.76 s. A constant therefore sits either on
  * top of the case that must keep refreshing (the rows a live meter holds: ~3,255 outcomes, 0.12 s) or below a case it should
  * allow - and where it sits it acts as a cliff, not a rate: at 100,000 a selected running encounter was quietly never refreshed.

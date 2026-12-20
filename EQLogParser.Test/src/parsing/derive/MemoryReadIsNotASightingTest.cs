@@ -7,7 +7,7 @@ namespace EQLogParser;
 
 /*
  * A read of this application's memory may not CREATE memory (2026-11, found by replaying the reported gesture over
- * `eqlog_Kizant_xegony-09-03-26.txt`).
+ * the 998 MB raid capture).
  *
  * `PlayerRegistry.IsVerifiedPet` used to answer "is this a pet?" by ADDING an ownerless pet-map row whenever the name stood in
  * `petnames.txt`. Nothing distinguished that row from one a log line had earned — except the save path, which filters

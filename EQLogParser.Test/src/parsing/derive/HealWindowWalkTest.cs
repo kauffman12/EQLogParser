@@ -8,7 +8,7 @@ namespace EQLogParser;
  * The windowing laws of `HealSummarySource.Materialize` (docs/DesignNotes → "A window is searched, never walked").
  *
  * This call feeds the healing board for every derived selection, and it used to answer "is this second inside one of these spans?" by
- * scanning the span list from zero for every heal row of the capture. On Incogitable — 420k heals against a 2,653-span whole-capture
+ * scanning the span list from zero for every heal row of the capture. On the name-heavy capture — 420k heals against a 2,653-span whole-capture
  * window — that was **2,159 ms of a 2.2 s call**, twice the cost of building every record in it (the filter-free floor measures 34 ms),
  * and it repeated on every announce of a held selection. It now walks: enter the range by halving the clock, carry a cursor over the
  * spans, leave at the last one. 27 ms.

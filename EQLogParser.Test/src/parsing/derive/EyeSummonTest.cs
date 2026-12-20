@@ -173,12 +173,12 @@ public class EyeSummonTest
     // ---- fixture ----
 
     /*
-     * One pull, verbatim shapes from local/eqlog_Kizant_xegony.txt (2026) and eqlog_Kizant_xegony-9-18-22.txt.
+     * One pull, verbatim shapes from the raid-night capture (2026) and a 2022 raid capture.
      * The eye lines sit in the middle of a real fight so a test cannot pass because nothing was parsed.
      */
     private static IEnumerable<string> EyeFightLines()
     {
-        // Every eye line below is copied shape-for-shape out of local/eqlog_Kizant_xegony.txt: the strike is written
+        // Every eye line below is copied shape-for-shape out of the raid-night capture: the strike is written
         // in the past tense and carries its spell ("hit ... for 1 points of poison damage by <spell> Rk. III."),
         // which is a different parser branch from "hits ... for N points of damage." — both have to be refused, and
         // only one of them was what the first version of this fixture exercised.

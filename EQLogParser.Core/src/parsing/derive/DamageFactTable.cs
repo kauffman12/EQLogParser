@@ -349,7 +349,7 @@ namespace EQLogParser
      * Until now this sentence was an identity door only the WPF project could open: ChatDB wrote the pair straight into
      * PlayerRegistry, whose entire route into the rule book is RegistrySeed at strength 8 — so a `Targeted (NPC)` frame
      * (which the client also prints for every mercenary and every pet) outvoted the pet's own confession. Measured on
-     * Incogitable: ``Useless`` reads Npc with this line in the log; on Kizant-2026 ``Mgsk`` read Unplaced across 726 group
+     * In the name-heavy capture a pet-with-a-mob-word name reads Npc with this line in the log; on the 998 MB raid capture a summon row read Unplaced across 726 group
      * heal lines while naming Xxuro as its leader. The confession is what a line SAYS, so it belongs here and R5-leader
      * decides what it means (docs/DesignNotes.md → "A summon's own sentence about its master").
      */

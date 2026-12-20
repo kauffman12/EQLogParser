@@ -469,7 +469,7 @@ public class IdentityVocabularyTest
     Assert.IsTrue(IdentityVocabulary.CanOverrule("Useless", "R7-graph"),
                "a name the graph merely placed keeps its pencil — that verdict is a guess to correct");
     // What decides this is the EVIDENCE, not the string. The shipped spells.txt answers for both of these names, and both
-    // are raid members in eqlog_Kizant_xegony-2.txt (Strangle 9,346 attack facts, Rune 19,339, Player via R4-spell) - a
+    // are raid members in the 467 MB raid capture (Strangle 9,346 attack facts, Rune 19,339, Player via R4-spell) - a
     // shape test here silenced real people so completely that a wrong verdict on them could not be taken back at all.
     Assert.IsTrue(IdentityVocabulary.CanOverrule("Strangle", "R4-spell"),
                "a person whose name is also a spell keeps the pencil");

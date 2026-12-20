@@ -18,7 +18,7 @@ namespace EQLogParser;
  *    not a per-cell map, is the right key). (Tests below.)
  *
  * Measured reach (docs/DesignNotes.md → "What a cached walk is allowed to carry"; three captures): the record's own owner word covers 20.7 % / 30.0 %
- * / 45.1 % of records; the learned fallback carries up to **8.9 %** of a group night (312,944 of 3.5 M on eqlog_Roper_thj.txt); and the records whose
+ * / 45.1 % of records; the learned fallback carries up to **8.9 %** of a group night (312,944 of 3.5 M on the THJ group capture); and the records whose
  * placement would change if their owner claim were outside the selection are 0.010 %–7.79 %. So carry-and-stamp is cheap; ignoring ownership is not.
  *
  * Absolute numbers are asserted first throughout: an equality between two wrong boards would pass.

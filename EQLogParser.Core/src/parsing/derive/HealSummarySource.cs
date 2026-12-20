@@ -93,7 +93,7 @@ namespace EQLogParser
        * last span's end, and carry a cursor forward through the spans. O(rows in range + spans) with no per-row search, and
        * the answer is the same list in the same order because nothing here reorders anything.
        *
-       * Measured on Incogitable (420k heal rows against a 2,653-span whole-capture window, four cores): this call went
+       * Measured on the name-heavy capture (420k heal rows against a 2,653-span whole-capture window, four cores): this call went
        * **2,159 ms -> 27 ms**, and on the 2.67M-row farm night 528 -> 253 ms. The old shape asked "is this second in one of N
        * spans?" by scanning from span zero, which costs about N/2 comparisons per row — on a capture with thousands of
        * sections, that scan was the entire cost of opening the healing board, and it repeated on every announce of a held

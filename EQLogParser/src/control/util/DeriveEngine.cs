@@ -385,7 +385,7 @@ namespace EQLogParser
      *
      * It reads THE TIMELINE THE LAST EXPENSIVE PASS PUBLISHED (`_carriedTimeline`) instead of assembling a second one. It used to run
      * `RegistrySeed` + `ClassificationRules` again here, on a throwaway state, which is the same rule book the derive had just finished:
-     * measured 186 ms on Kizant and 261 ms on Incogitable per census (docs/DesignNotes.md → "The Names census reads the derive's own
+     * measured 186 ms on the raid-night capture and 261 ms on the name-heavy capture per census (docs/DesignNotes.md → "The Names census reads the derive's own
      * timeline"), paid again on every 2 s auto-refresh with the tab open, and landing on a thread of the app's choosing. Reusing the
      * published instance buys two further things beyond the time: the window cannot disagree with the grids any more (it read a rule book
      * that ran a few seconds LATER than the one behind the fight list, so a name could say Player in this pane and sit under another
@@ -444,7 +444,7 @@ namespace EQLogParser
      * THE GESTURE DOOR - somebody's click. Only a gesture records a debt in `_requests`, and this is the ONLY place that does.
      *
      * The pump used to come through here too, and that is where every pass bought a free twin. A field run over
-     * `eqlog_Kizant_xegony-10-06-26.txt` shows it on every single line: `Derive done: 511 fights, 940 ms (rebuilt)` immediately
+     * a 2026 raid-night capture shows it on every single line: `Derive done: 511 fights, 940 ms (rebuilt)` immediately
      * followed - same millisecond, same worker, same captured count - by `Derive starting over 6,917,650` and
      * `Derive done: 511 fights, 70 ms (continued)`. Not one of those pairs had a click in front of it; several had no operator
      * action at all. The mechanism: a full pass takes 600-940 ms, the pump ticks every 100 ms, and a tick that found the rule book
@@ -1088,7 +1088,7 @@ namespace EQLogParser
      * The expensive half of a pass: rebuild the verdicts from nothing. Fresh timeline each time, because the rules replay over the
      * facts from scratch — that is what lets manual overrides and mid-log registry changes re-apply cleanly (idempotent by design).
      *
-     * Runs inside the ingest gate, and its measured cost (186 ms on Kizant, 261 ms on Incogitable) is what paces it: rules that
+     * Runs inside the ingest gate, and its measured cost (186 ms on the raid-night capture, 261 ms on the name-heavy capture) is what paces it: rules that
      * re-run without learning anything are the entire price of a refresh, which is why the cheap lane exists at all.
      */
     private EntityTimeline Classify()

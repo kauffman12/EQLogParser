@@ -30,7 +30,7 @@ namespace EQLogParser
      * see live; a time gap is the classification-free, idempotent equivalent - and never invents a boundary
      * inside one continuous brawl.)
      *
-     * It is legacy's own expiry number, and it was 300 until one pull was read off `eqlog_Kizant_xegony.txt`:
+     * It is legacy's own expiry number, and it was 300 until one pull was read off the raid-night capture:
      * `Waxwork Abolishion` takes hits from 18:34:08 to 18:34:53, the raid spends 135 s beating adds, and the
      * boss comes back at 18:37:08 for a 162 s second life. At 300 s those two lives were ONE row of 342 s —
      * one entry fewer in a list whose whole job is counting encounters, a duration column reading "5 minutes"
@@ -55,7 +55,7 @@ namespace EQLogParser
      * the killing blow, and a charm sighting can trail the raid's last swing by more than silence worth
      * splitting a fight over. These two tail questions used to ride on EngagementGapS's 300, and they are not
      * the same question — tightening them with the split would have silently stopped closing charm rows that
-     * are measured real (12 of them on Incogitable), which is why they keep the wider window under a name
+     * are measured real (12 of them on the name-heavy capture), which is why they keep the wider window under a name
      * that says what it is for.
      */
     public const double EventTailWindowS = 300;
@@ -341,7 +341,7 @@ namespace EQLogParser
 
         /*
          * A death may only close a row that was OPEN when it happened. The queue is keyed by NAME, and one name
-         * carries many mobs in a night: on the Egg pull of `eqlog_Kizant_xegony.txt` `A corrupted egg` is slain at
+         * carries many mobs in a night: on the Egg pull of the raid-night capture `A corrupted egg` is slain at
          * 18:52:52, then 18:52:56, then again 18:52:56 while the raid is already swinging at the next egg that
          * answers to that name. A death sitting in the queue can therefore PREDATE the row created after it, and
          * applying it anyway killed that newborn row at its own first second - the grid showed two `A corrupted

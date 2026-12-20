@@ -212,7 +212,7 @@ namespace EQLogParser
              * Grouping by REFERENCE. The blocks handed here are `Fight.DamageBlocks` — already ActionGroups, already one per
              * second of that fight — and copying every one of them (a fresh list of up to a few hundred record references per
              * second of the raid) measured MORE expensive than counting them all: groups 1196 ms against walk 822 ms on the
-             * Incogitable capture. Nothing in the app mutates a finished group's Actions (the healing builder builds its own;
+             * the name-heavy capture. Nothing in the app mutates a finished group's Actions (the healing builder builds its own;
              * the timeline chart and the validators only read), so a block that stands alone in its second joins the group as
              * the object it already is, and a block is still built only where two fights really did share a second.
              *

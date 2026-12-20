@@ -10,8 +10,8 @@ namespace EQLogParser
    *
    * | capture | bytes | damage facts | heal facts |
    * |---|---|---|---|
-   * | `eqlog_Kizant_xegony-2.txt` | 467,635,613 | 2,286,368 | 1,247,984 |
-   * | `eqlog_Kizant_xegony-09-03-26.txt` | 997,656,755 | 4,832,102 | 2,670,809 |
+   * | the 467 MB raid capture | 467,635,613 | 2,286,368 | 1,247,984 |
+   * | the 998 MB raid capture | 997,656,755 | 4,832,102 | 2,670,809 |
    *
    * Seven months apart and the density is the same to within 1 % (one damage fact per ~205 bytes, one heal per ~375),
    * which is the only reason a fixed constant is defensible. Without a hint the arrays double from their defaults and

@@ -7,8 +7,8 @@ namespace EQLogParser;
  * Why this exists, with numbers. Every completed derive pass raises `Derived`, and the derived fight list answered by
  * replacing its whole collection: ~4,835 row objects rebuilt on a farm night, ~770 on a raid night, plus a selection that had to
  * be re-found by name + start time because nothing survived. Measured over real captures replayed as growing prefixes
- * (docs/DesignNotes.md → "Would an equality gate have saved anything?"), a pass is never a visual no-op — 0 of 11 on Incogitable,
- * 0 of 23 on Kizant at finer grain — but the rows it actually touch are few: median 42 of ~770 on a raid night, median 188 of
+ * (docs/DesignNotes.md → "Would an equality gate have saved anything?"), a pass is never a visual no-op — 0 of 11 on the name-heavy capture,
+ * 0 of 23 on the raid-night capture at finer grain — but the rows it actually touch are few: median 42 of ~770 on a raid night, median 188 of
  * ~4,835 on a farm night, i.e. **roughly five percent**. So the win is not a "did anything change at all" gate (which almost never
  * fires and charges a comparison every pass); it is updating only the rows that moved. An empty update set then IS the
  * only-when-needed behaviour the gate was after, obtained for free — and the pass where something did move costs 5 % instead of 100 %.
