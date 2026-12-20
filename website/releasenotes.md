@@ -1,3 +1,9 @@
+# 2.4.15 | 12/19/26
+1. Added new **HTML Raid Report** that replaces the summary table export.
+2. Added **Spell Counts** to NPC right-click on the Fight List.
+3. Updated **Best Sec** and **Busy** calculations for the Group View.
+4. Fixed some pet damage attribution issues and added better discovery of warders.
+
 # 2.4.14 | 12/08/26
 1. Fix sorting of the Fight list.
 2. Changed how received spells are found.
