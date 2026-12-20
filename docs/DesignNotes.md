@@ -19398,8 +19398,9 @@ transfers and a return to an earlier owner, for both evidence kinds. Captured si
 are still recomputed against each fresh timeline.
 
 The example-log scan yielded 2,127 Growl heal lines: 2,022 self-ticks, 45 non-self ticks with mixed-target spell names, and
-four passives without a healer. Replaying them captured only 56 owner sightings: Puzzling → Bark (27), Mewtayshun → Ugly (14),
-and Spothog → Butters (2) or Spothog's warder (13). The four full captures preserved those pairs; Bark also had an NPC frame.
+four passives without a healer. Replaying them captured only 56 owner sightings across three pairs — one with 27, one with 14,
+and one whose 15 split between the warder spelling and the summoned name. The four full captures preserved those pairs, and one
+of those names also carried an NPC frame.
 `PetGrowlHealTest` holds the positive ranks, refusal cases, owner/credit, and retraction after a later player frame.
 
 ## The NPC frame gets its own rung: 65
@@ -20054,6 +20055,12 @@ ordinary player count views still use completed casts. A received message withou
 fallback without rewriting its record. `SpellCountBuilderTest` pins the parser-to-count path, interleaved and concurrent casts,
 duplicate notices, frequency admission and both window edges; no test reaches the WPF menu route.
 
+Replays over five live captures — a raid capture, a selection from one, a second raid capture, a group capture and a Growl-heal
+capture — preserved the cast attempt stream and the received-spell records, and every changed attempt reconciles with the source
+lines' own cast and interrupt text: 53 interrupted attempts the old match dropped, seven marks moved to the attempt that owns them.
+The drops are name-shape failures rather than cast-shape ones: a multi-word NPC name struck by `Eminent Light Rk. II`, the versioned
+spell name whose `.` is not a sentence end.
+
 ## The HTML raid report is one file, and its numbers are the boards' own
 
 **File → Export Selected Fights → As HTML Raid Report** writes one offline `.html`. The table is the first thing to read: compact raid
@@ -20198,6 +20205,13 @@ mixed actors, adopts closed spans incrementally, and reprojects them on a releva
 changes a handoff replays that life's bounded prefix; ordinary and fallback-only publishes do not reread facts.
 `ReturningOwnerDoesNotSpanTheInterveningRun` pins board and spell spans, the production chart walk, HTML ranking and RDPS,
 including the filtered and known-unowned cases. Only the pet's participant page reunites its contributions across owners.
+
+The same five replays against the pre-change build preserved all 7,862,711 parsed damage and 4,767,607 heal record payloads in
+order; only sequence numbers shifted where a new Growl sighting was inserted. Fight projection, outgoing and incoming totals
+stayed put, and board and meter now agree on row amounts and active seconds in all five. The two behaviour changes carry no cost
+of their own: one pet's 629,064,527 damage moves onto its owner's combined row with the raid total unchanged, and a player whose
+damage stays at 325,653,578 sees the combined span of two owned pets fall from 4,749 to 4,171 seconds once their ownership
+handoffs split the row — an independent union of that player's credited spans gives the same shorter answer.
 
 **Row identity is not a contributor or a label.** `DamageCreditId` is the actor or combined recipient, from board rows and
 meter RDPS to chart selection and report reconciliation. A recipient's own swing can belong to that combined row while
