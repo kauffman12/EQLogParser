@@ -5,6 +5,21 @@ Read the relevant section before changing import, sharing or migration code so d
 quietly reversed. Style rules live in [CodingStandards.md](CodingStandards.md); this file answers
 *"why is it like this?"* and *"what must not change without a decision?"*.
 
+## What the measurements in this file are made of
+
+Claims about scale come from replays over local capture corpora: gitignored, in two grammars (the live client format and the
+emulator formats), and each referred to by **shape** — format, volume, fight-row count, the mechanic it is dense in. Never by a
+capture filename, and never by a character name.
+
+- **A fresh clone cannot read either corpus**, so a filename cites nothing. "A ten-million-line raid-night capture" tells a reader
+  whether their change sits inside the measured regime; a filename only told somebody where to look on one machine.
+- **The claim is about shape, not identity.** What rules break on is a pet whose ownership hands off mid-capture, a multi-word NPC
+  name struck by a versioned spell name, a nine-line duel with no heal anywhere. Those shapes stay describable when the sample is gone.
+- **A number stays when it carries weight** — a byte width, a threshold, a ratio, an order of magnitude — because it is what the next
+  measurement is compared against. A single sample's tally gets dropped and its conclusion keeps its sentence.
+- **Whatever is still re-runnable says how**: the `EQLP_EMU`-gated real-log battery, a named `*RealLogTest`, or a temporary probe that
+  is deleted once it answers. Where a figure came from a disposable probe, the section says so instead of implying a standing test.
+
 ## Discord webhook delivery
 
 Adapted from [Ewiclip's webhook implementation](https://github.com/Ewiclip/EQLogParser/commit/a9740777d6610fb0f892b56d75430d77b843904d).
@@ -190,7 +205,7 @@ inferred into them.
   opens on `Covers(facts)` **plus** an incremental content digest of the timeline — additive, order-free, replay-stable.
   Classification carries per-rule aggregates gated by each stage's own boundary digest; the timeline store stays FRESH
   per pass (each rule replays its carried claims in stage order) because a carried timeline leaked verdicts upstream
-  rules must not see. A quiet Full tick measured ~380 ms of rules → **2 ms** on Incogitable (1.89 M facts).
+  rules must not see. A quiet Full tick measured ~380 ms of rules → **2 ms** on a 1.9 M-fact raid capture.
 - Failure degrades one stage at a time: swallow-and-report, retire after five IN A ROW, session-level retry ladder
   1 s→60 s that also fires when the capture goes quiet, **parks** after `MaxQuietFailureRetries` attempts on a dead capture
   (one line says so; growth resumes it) and never runs *into* a bulk load; and in TESTS the same guard **rethrows**
@@ -283,7 +298,7 @@ lifetime contract preserved ("A duplicate store that is NOT a free delete").
 
 Open costs, stated honestly so nobody inherits them as surprises: classification keeps a ~250 ms floor *when a rule finds
 something* (R9 charm 83 ms,
-R18 67, R15 54 on Incogitable) — a carried quiet pass is ~2 ms, so what remains at stake there is only the 3 s → 1 s Full-pass floor; a superseded board
+R18 67, R15 54 on that same 1.9 M-fact raid capture) — a carried quiet pass is ~2 ms, so what remains at stake there is only the 3 s → 1 s Full-pass floor; a superseded board
 build is not cancelled (B4's open half); and `EQLogParser.Wpf.Test` has never been executed by the machine this file is
 maintained on, only compiled.
 (The GINA `{counter}` anchor question listed here when this was written has since been decided — see "A repeat window slides
@@ -3342,7 +3357,7 @@ surface and design, not leftovers bolted under a ranking list). What remains is 
 `DamageLineParser.EventsNewDeath` and `MiscLineParser.EventsNewMezBreak` alongside the existing taunt event wherever
 those records already hit storage, and `DamageRibbon` (Core) keeps the tested wording rules - mez break names its
 breaker, players/pets killed read as a will or a plain death, named pets shorten to their personal name
-(`Puksu`, never `Sancus`s pet Puksu`), generic unnamed pets and mob deaths never speak, taunts land on success only,
+(the personal name alone, never ``<owner>`s pet <name>``), generic unnamed pets and mob deaths never speak, taunts land on success only,
 and `PlayerRegistry.IsVerifiedPlayer` answers the player question behind a settable seam. Nothing subscribes at
 startup; whoever builds the real feed takes it from there.
 
@@ -4336,8 +4351,7 @@ began copying values, and the heal half went next (see "The heal repeat store is
 measurement of why a
 record-sharing cache looked cheap and was not — read it as history, not as a type you can open.
 
-Measured on one player's capture — `eqlog_Kizant_xegony.txt`, 6,066,108 lines, 3,359,001 damage events and 461,467 heals, 26
-Apr → 6 May 2026 —
+Measured on one live-format capture — 6,066,108 lines, 3,359,001 damage events and 461,467 heals, 26 Apr → 6 May 2026 —
 driven through the real pipeline (`DamageLineParser`/`HealingLineParser` and the real `FightManager`, so the `Attacker`
 rewrite happens too), keeping
 every damage record reachable the way grids and fight blocks do, then a full blocking collection with LOH compaction and the
@@ -4558,7 +4572,7 @@ chapter, which is where measured-and-not-asserted numbers belong.
 Resolving an ambiguous spell abbreviation (`EQDataStore.FindPreviousCast`) asks `RecordsStore.GetCastsBySpellName` what that
 spell name cast recently. Until now the answer cost in proportion to the whole capture: it allocated the result list with
 capacity for the spell's **entire history** and then walked all of it looking for a handful of entries. Measured over
-Incogitable by the parsing-performance review, and re-read here rather than taken on faith:
+a 3.6 M-line raid capture by the parsing-performance review, and re-read here rather than taken on faith:
 
 | | queries | entries visited | matches returned |
 |---|---:|---:|---:|
@@ -4692,7 +4706,7 @@ up, mint under a lock if new — for one of two words the table already holds; d
 `ConcurrentDictionary` lookup per event. Both are
 now one ordinal dictionary hit with no locking and nothing new to intern.
 
-**What this is worth on the big local capture** (`local/eqlog_Kizant_xegony-09-03-26.txt`, 997 MB, counted by pass rather
+**What this is worth on the largest capture in the corpus** (a 997 MB live raid-night file, counted by pass rather
 than driven through the pipeline:
 4,524,557 damage events and 3,288,435 heal lines). Retained figures need the distinct-instance assumption from the section
 above (measured there at 52.7% of
@@ -4849,7 +4863,7 @@ that a stop-the-world stops the
    watchdog so `beat delay` cannot see it, and that allocation during a parse (not rendering) is what stops this interface.
 
 
-Everything below was measured against `local/eqlog_Kizant_xegony-09-03-26.txt`: 10,015,348 lines, two full raid nights plus
+Everything below was measured against a live capture of 10,015,348 lines — two full raid nights plus
 some solo
 killing, which is about what a heavy player loads in one sitting. Instance sizes came from filling an array with half a
 million records and
@@ -5308,12 +5322,12 @@ All six damage-filter settings on (AppSettings' defaults), one boss, both lists 
 | | legacy board | derived board |
 |---|---|---|
 | raid total | 604,857 | **722,926** (+19.5 %) |
-| Rune, Ammeren, Triumph, Soell, Puksu, Kuma | 234065, 123456, 98636, 91356, 56666, 678 | identical, to the point |
-| Sancus +Pets | — | 114,811 |
-| Jazrakhan +Pets | — | 3,258 |
+| the six raiders legacy placed | 234065, 123456, 98636, 91356, 56666, 678 | identical, to the point |
+| one owner's `+Pets` row | — | 114,811 |
+| a second owner's `+Pets` row | — | 3,258 |
 
 Every raider legacy managed to place reads exactly the same on the derived board, and the whole difference is two pets.
-`PlayerRegistry` never learned them from this log: at the end of the run "Sancus`s pet" answers `IsPetOrPlayerOrMerc`
+`PlayerRegistry` never learned them from this log: at the end of the run the pet's possessive name answers `IsPetOrPlayerOrMerc`
 false, `IsPossiblePlayerName` false, `GetPlayerFromPet` null — so `FightManager.IsValidAttack` refused every one of their
 records and their damage entered **no fight at all**, neither the boss's row nor a row of their own. The line itself says
 whose pet it is; that is R5 evidence, stored as a flag on the fact and cut back out by `ClassificationRules.OwnerInName`
@@ -5398,7 +5412,7 @@ and never "zero was asked". A projection that summed it as extra healing would a
 ### What falls out of the heal capture before derivation ever sees it, measured
 
 The parser fires `EventsHealProcessed` only for lines it resolves to a named healer and target, so three shapes are
-dropped upstream — these counts are from the 393 MB capture (`local/eqlog_Incogitable_xegony.txt`), against ~448,600
+dropped upstream — these counts come from a 393 MB raid capture, against ~448,600
 heal-action lines (2.9 % total):
 
 | Line shape | Lines | Why |
@@ -5469,7 +5483,7 @@ use explicitly unlisted subjects so these data additions cannot bypass their inf
 custody rows are correctly hidden as pets now that they have independent NPC evidence, while the exact selected damage
 and tanking fact memberships and their totals remain unchanged.
 
-39 distinct name fields from `eqlog_Kizant_beta.txt` (344 MB, Oct 11) went through the shipped file and the rule book.
+39 distinct name fields from a 344 MB beta-grammar capture went through the shipped file and the rule book.
 **3 were already in it** (`Scorn`, `A wailing banshee`, `A forsaken banshee`), so **36 rows were added**: the
 `Era`mi`/`Calli`do`/`Mella`re` families, nine `Vazaelle Kaleine The …` forms and the `Gateway`/`goon`/`horror`/`wolf`
 classes, plus the bare words `Era`mi`, `Calli`do`, `Mella`re`, `Sorshkah`, `Moruuk`. Two of those five are corroborated
@@ -5530,7 +5544,7 @@ verdict.
 One trap in the shipped data: **corpse rows are written with a backtick** (``commander b`drabits`s corpse``, 40 of them)
 while the client writes corpses with an **apostrophe** — across the six captures, `'s corpse` appears in 6,748 lines and
 `` `s corpse `` in 4 — and nothing normalises either form, so those rows can never match by exact name. Do not "fix" it
-with a blanket replace: pets genuinely use the backtick (`` Kazcro`s pet ``). R13 takes the stripped base name for
+with a blanket replace: pets genuinely use the backtick (``<name>`s pet``). R13 takes the stripped base name for
 corpse identity anyway, which is why nothing has noticed.
 
 ## The bot table in `data/mercs.txt` (R27)
@@ -5599,7 +5613,7 @@ Words: Type cell **Mercenary**, Why cell **Mercenary DB**, hover **In the Mercen
 shipped-table lanes.
 
 **Initial implementation's real-capture A/B** (merc table at 60, before the NPC-frame/healing fixes above;
-`eqlog_Incogitable_xegony.txt`, 344 MB, where `A bloodbone fighter` appears 15 times;
+a 344 MB raid capture where `A bloodbone fighter` appears 15 times;
 the A run is the same build with the shipped `mercs.txt` emptied out): **fight rows 4,646 → 4,647**, **tanking hits
 119,703 → 120,189 (+486)**, pets 94 and unrouted 295,827 unchanged, and identical across both parses of the reproducibility
 gate either way. Rows go **up**, which is the fix rather than a contradiction of "bots leave the fight list": this bot had no
@@ -5618,15 +5632,15 @@ direction names in that file: `DamageToOwner` /
 
 ### Bloodbone protector: tanking and remaining identity-read audit
 
-A follow-up report said `A bloodbone protector` was absent from Tanking Summary. Replaying the current branch over
-`local/logs/live/eqlog_Incogitable_xegony.txt` with a disposable assertion found **486 incoming records / 6,554,690
+A follow-up report said `A bloodbone protector` was absent from Tanking Summary. Replaying the current branch over that
+344 MB raid capture with a disposable assertion found **486 incoming records / 6,554,690
 damage**, all present in its full tanking-summary row across **10 encounters**. Its verdict was **Merc at 80,
 R27-mercdb**, `IdentityLookup.IsPet` was false, and its class label was empty. This does not reproduce the reported
 UI omission: the tank builder has no player-name admission check, while the pane filters by Show Pets, selected classes,
 and damage type. An empty class survives Select All (16 classes), but not a narrowed class selection. Confirm the
 operator's selected log, Identity Table verdict, selected encounters and filters before changing tanking routing.
-The operator confirmed this capture and reported exactly five displayed names after Select All: **Useless, Bulgar,
-Shadow, Incogitable and Kizant**. A second disposable replay materialized every visible encounter plus overlapping hidden
+The operator confirmed this capture and reported exactly five displayed names after Select All, all of them players and none of
+them the bot in question. A second disposable replay materialized every visible encounter plus overlapping hidden
 pet rows, then ran `TankingStatsBuilder` with the full selection and each damage-type option. **All Damage returned
 325 rows / 7,347,890,680 damage**, including the protector's **6,554,690**; **Melee returned 290 rows**, also including
 it; **Non-Melee returned 158 rows**, excluding it because all of its incoming damage in this capture is melee.
@@ -5688,8 +5702,8 @@ spending operator data on inference:
   `RegistrySeed` withheld `Player` identity from an owner whose row had been struck. That machinery is deleted — see
   "A veto nobody could switch on" below for the git evidence that it never had a door — and what remains is the plain
   half of what the click always looked like.
-- **Removing a player never touches `petmapping.txt`.** "Goruuk's pet" being somebody's pet is a different fact from
-  Goruuk being on this server's roster — cascading into the pairs would throw away learned structure to express doubt
+- **Removing a player never touches `petmapping.txt`.** ``<name>`s pet`` being somebody's pet is a different fact from
+  that name being on this server's roster — cascading into the pairs would throw away learned structure to express doubt
   about one name. R5 still reads the line's own possessive text (`ClassificationRules.OwnerInName`) for the pet itself.
 
 Round-trip coverage lives in `EQLogParser.Test/src/store/PlayerRegistryPersistenceTest.cs` — there was none: no test
@@ -5778,14 +5792,14 @@ classification
 state, every time the window refreshed (which is every derive while the tab is open, floored at 2 s). It now reads
 **`_carriedTimeline`**,
 the instance the last expensive pass published, and runs only `ClassificationReport.Build`. Measured on
-`eqlog_Kizant_xegony.txt` (392 MB live capture) with the assertion that keeps the two answers identical:
+a 392 MB live raid capture with the assertion that keeps the two answers identical:
 
 ```
-[census-cost] eqlog_Kizant_xegony.txt: rule book (the half the pane no longer pays) 500 ms; report over the carried timeline
+[census-cost] <capture>: rule book (the half the pane no longer pays) 500 ms; report over the carried timeline
 93 ms; rows 280
 ```
-[census-cost] eqlog_Kizant_xegony.txt: rule book (the half the pane no longer pays) 500 ms; report over the carried timeline 93 ms; rows 280
-pass measured 186 ms (Kizant) / 261 ms (Incogitable) — the census paid that per refresh while the pass had just paid it.
+[census-cost] <capture>: rule book (the half the pane no longer pays) 500 ms; report over the carried timeline 93 ms; rows 280
+pass measured 186 ms on the 4.8 M-fact capture / 261 ms on the 1.9 M-fact capture — the census paid that per refresh while the pass had just paid it.
 
 **Why reuse is legitimate.** A census is a *display* of a timeline, so two timelines built from one capture must say the same
 thing; that
@@ -5841,15 +5855,15 @@ is missing.
 
 **The cost this removes.** With the Identity Table visible the pane asks for a census on every derive pass (floor 2 s), and each ask
 walked BOTH fact streams from ordinal nought. Measured on the app's own call path — each census taking its own decode holds, which is what
-`ClassificationReport.Build` does — that was 286-329 ms per ask on `eqlog_Incogitable_xegony.txt` (1,901,078 facts / 432,224 heals / 2,785
-names) and 966-1,046 ms on `eqlog_Kizant_xegony-09-03-26.txt` (4,832,106 facts / 3,286,553 heals / 412 names). The walk itself is not the
+`ClassificationReport.Build` does — that was 286-329 ms per ask on the 1.9 M-fact raid capture (1,901,078 facts / 432,224 heals / 2,785
+names) and 966-1,046 ms on a 4.8 M-fact raid-night capture (4,832,106 facts / 3,286,553 heals / 412 names). The walk itself is not the
 cost: with every chunk already decoded the same two passes take 14 ms and 32 ms. What the window paid was the cold store — every superseded
-chunk decoded again, then released, so the next ask decoded it once more (Kizant: 708 ms cold against 210 ms warm). The earlier "tens of
+chunk decoded again, then released, so the next ask decoded it once more (the 4.8 M-fact capture: 708 ms cold against 210 ms warm). The earlier "tens of
 milliseconds" note in this section described a warm, small capture and did not survive measurement on a night-sized one.
 
 **`CensusCarry` (Core, `src/parsing/derive/`) holds the fold**: per-name damage, healing and line counts, plus the shape of the damage as
 attacker/defender pair counts, plus the two hover-text proof tables. A census folds only the rows after its watermarks; new rows are hot. Once the carry and its lazy proofs are populated,
-steady-state asks cost 3-6 ms (Incogitable) and 0-1 ms (Kizant), including a census after 20,000 fresh facts. The first ask and
+steady-state asks cost 3-6 ms on the name-heavy capture and 0-1 ms on the big one, including a census after 20,000 fresh facts. The first ask and
 an invalidated healer crowd can still pay a whole-stream walk; these are not cold-start timings. Exact agreement with the
 whole-capture walk on every row of both captures was checked while measuring, and `CensusCarryTest` pins the same equality headlessly by
 comparing a carried census against a carry-free one phase by phase.
@@ -5857,7 +5871,7 @@ comparing a carried census against a carry-free one phase by phase.
 **Verdicts may not be folded into the totals, so they are not.** `Damaged Players / Pets / Mobs` bucket every fact by the defender's FINAL
 verdict, and verdicts move mid-capture. The fold therefore stores the verdict-FREE shape (how often each attacker hit each defender; self-hits
 separate, because a reflect is not "damaging players") and re-buckets that shape under the current verdicts on every census — 6,870 pairs on
-Kizant against 4,832,106 facts, 39,785 on Incogitable. That is why no stamp gates the numbers and why an operator write needs no special path:
+the 4.8 M-fact capture against 4,832,106 facts, 39,785 on the name-heavy one. That is why no stamp gates the numbers and why an operator write needs no special path:
 re-bucketing IS the re-read. A carry that froze the four side buckets instead would have been faster and wrong.
 
 **The one stamped thing is `CasterBreadth`**, because its entries depend on the healer's kind AND strength at each heal line's own second.
@@ -5866,7 +5880,7 @@ threshold; conversely, the same claims inserted in opposite order have the same 
 ties differently. Neither stamp alone suffices. Replacement timelines may continue the fold only when both stamps agree. The state stamp also
 rebuilds for provenance-only changes; that conservative cost is accepted. Board invalidation is unchanged. The crowd uses the same captured
 `healLimit` as healing totals, so rows appended during a census cannot appear in one but not the other.
-An invalidated crowd pays the earlier isolated walk measurements again (~55 ms on Incogitable, ~342 ms on Kizant); unchanged-state idle asks
+An invalidated crowd pays the earlier isolated walk measurements again (~55 ms on the name-heavy capture, ~342 ms on the big one); unchanged-state idle asks
 keep the carried path. `CensusCarryTest` pins strength changes and replacement timelines with opposite tie winners in both directions.
 
 **Ownership and failure.** One carry belongs to one `DeriveEngine`, hence one capture; a different table instance (a Clear All re-open), fewer
@@ -5978,15 +5992,15 @@ friendly-fire share vetoes the claim, because a boss answers for itself by swing
 Measured over eight captures: R15 alone moves **6–14 %** of each capture's damage facts onto a side with **zero** overlap
 against `Targeted (NPC)` or the NPC database. Its yield is mostly custom-named pets rather than unverified people — 20 of 25
 registry pets in the 2026 capture read `R15-healed`, while petmapping.txt holds 96 owner pairs and the log's own possessive
-lines prove just 18. Derived-vs-legacy parity is unchanged by it (2024: 691/691 field-matched; Incogitable: 4,473/4,473).
+lines prove just 18. Derived-vs-legacy parity is unchanged by it (2024: 691/691 field-matched; the name-heavy capture: 4,473/4,473).
 
 **Heal VOLUME must never flip an NPC verdict; caster BREADTH does.** Pets are healed by **19–52 distinct casters**; every
 genuine hostile measured tops out at **10** (Zelnithak, Captain Kar, Rufus Invictus, Tallongast, `an echo`). A mob standing
 in a raid AoE pool is healed by a handful of the raid by accident; a pet is kept alive by half of it on purpose.
 
-And **`Targeted (NPC)` means "not a player", never "not ours"** — it fires on pets. `Useless` reads `Npc:R1-target` in
-Incogitable with 303,554 attack edges while the raid healed it 47,752 times from 52 casters (`Dragon`, `Bark`, `Dangle`,
-`Speedbump`, `Cutie`, `Funky` behave the same way); 0.4–18.8 % of a capture's facts sit on the enemy column through this
+And **`Targeted (NPC)` means "not a player", never "not ours"** — it fires on pets. One pet name reads `Npc:R1-target` in
+the name-heavy capture with 303,554 attack edges while the raid healed it 47,752 times from 52 casters (six other pet names
+behave the same way); 0.4–18.8 % of a capture's facts sit on the enemy column through this
 shape. `Player` from R15 therefore reads "raid-side, never verified", and owner attribution still needs the registry.
 
 ### Pet allegiance precedes the fight graph without feeding itself
@@ -6009,7 +6023,7 @@ safe: a hostile that attacks graph-only players would then look like a pet. The 
 The two graph walks keep separate cursors, aggregates and boundary stamps in `ClassificationState`; both reset with the
 capture. Extending or retracting a pet interval invalidates the final graph's carry, including its cursor.
 
-**The full-log failure:** `eqlog_Kizant_beta.txt` contains `Targeted (NPC): Plimpy` at 19:12:35, absent from the selected
+**The full-log failure:** the beta-grammar capture contains `Targeted (NPC): Plimpy` at 19:12:35, absent from the selected
 Xev fights. Plimpy already qualifies for raid-side allegiance, but the old graph ran before that interval existed.
 Xev Bristlebane's 34 attacks on Plimpy and Lucksworn control's eight counted as hostile opposition, vetoing both NPC
 verdicts. Their caster-less Curse ticks then became incoming spell fights. Removing only that frame from a temporary
@@ -6024,8 +6038,8 @@ verdicts; no placed Player/Pet/Merc/Spell moves. Pet lists, charm counts and unr
 
 | Capture | Fight rows before → after | Damage-to-target change | Incoming change |
 |---|---:|---:|---:|
-| Kizant beta (full) | 678 → 505 | +54,159,403 | −55,111,165 |
-| Kizant xegony-9-18-22 | 1,143 → 1,141 | +151,575 | −151,575 |
+| the full beta capture | 678 → 505 | +54,159,403 | −55,111,165 |
+| the 2022 capture | 1,143 → 1,141 | +151,575 | −151,575 |
 
 The full beta's four Curse rows vanish. All 21 Curse ticks on Xev/Lucksworn control, **932,982 damage**, materialize under
 those NPCs with attacker **Unknown**. The 951,762 difference between its outgoing/incoming changes is 42 ordinary
@@ -6076,7 +6090,7 @@ of Shennron for 148 points` line put an `Eye of X | Unknown` row in the identity
 parser reports evidence on which R19 claims the **striker** Player at Strong.
 
 Two refusals follow from the same census. The **cast line is not evidence**: `begins casting Eye of Zomm` prints even where
-no eye ever materialises (Incogitable: 6 casters, 0 entities), and one magian can cast on another player's eye.
+no eye ever materialises (the name-heavy capture: 6 casters, 0 entities), and one magian can cast on another player's eye.
 And **ownership is never modelled**, because anyone can kill an eye — **5 of 376** eye deaths name a foreign raider — and a
 wrong owner is precisely what poisons R15. One recognizer, `ClassificationRules.EyeSummonOwnerInName`, is shared by the
 ignore gate and the rule (a meter and a rule must never disagree about where an eye name begins), it fires BEFORE
@@ -6108,10 +6122,10 @@ Four laws, each with a shape that would have gone wrong without the measurement:
   `ClassificationRules.IsClassSafeCast` accepts label-or-ambiguous as "the data knows this rank". Both directions are asserted
   because the null half fails silently if seeding ever regresses into labels, and a coin-flipped class column is worse than
   silence.
-- **`Hobble of Spirits Snare <rank>` is a different spell from `Hobble of Spirits <rank>`** — the pet's (~24k lines:
-  Stormclaw, Cutie, Bark) versus the beastlord's own (10 lines, cast by Paragon casters). The pet form claims its caster **Pet
+- **`Hobble of Spirits Snare <rank>` is a different spell from `Hobble of Spirits <rank>`** — the pet's (~24k lines) versus
+  the beastlord's own (10 lines, cast by Paragon casters). The pet form claims its caster **Pet
   at Strong** under `R20-petspell` and invents no owner; the rank anchor is exactly what stops the player prefix from
-  swallowing `Snare VI`. Stormclaw's own `says, 'My leader is Beorun.'` already feeds ownership through `ChatLineParser` —
+  swallowing `Snare VI`. A pet's own ``says, 'My leader is <owner>.'`` line already feeds ownership through `ChatLineParser` —
   ownership comes from those lines and the possessive words, never from a rule about spells.
 
 **Refused deliberately**: `Finishing Blow` — 8,204 lines, zero mob or pet attackers — because every attacker already held a
@@ -6335,24 +6349,26 @@ The parser sets the flag for `… from Effect by .`, `… from by Effect.`, `You
 `… has taken … damage by Effect.`. Named casters and `from your Effect` are entities, not effects. There is no currently
 supported grammar that substitutes an effect into the defender slot. A database name alone must never manufacture such a
 role. Self-targeting is a ROUTING fact, not a naming one: `You have taken 17741 damage from Cloudburst Strike Feedback XII.`
-(44 lines on `eqlog_Kizant_xegony-2.txt`) still types its name Spell, and only its damage is refused — on flagged occurrences,
+(44 lines on the 4.7 M-line raid capture) still types its name Spell, and only its damage is refused — on flagged occurrences,
 never on an ordinary attack by a similarly named entity. Projection and pending meter activity read the flag before the name's
 identity: an effect cannot borrow a player's damage credit, lose incoming damage as friendly fire, or become self-damage merely
 because its name equals its victim's. `AimedAtCombatAnchor` shares the role-aware direction between projection and pending
 activity: a flagged effect targets its anchor only when the defender is NPC-side, even when both names are equal. This
 keeps same-named player, pet, mercenary, ownership-only and unplaced victims incoming, while an NPC-side victim stays output;
 `SpellRoleIdentityTest.AnEffectMatchingItsVictimKeepsTheVictimsCombatDirection` pins routing, direction windows, pending panels
-and materialized board totals. No THJ/EMU capture in the local corpus produces a flagged fact (0 over Bulron, Ikkydruid
-and Roper — that format names its caster), so the slot swap in `DamageLineParser`'s EMU arm never moves a flag today.
+and materialized board totals. No THJ/EMU capture in the local corpus produces a flagged fact (0 over the 148 MB emulator group capture, the emulator TSS capture
+and the 790 MB emulator group capture — that format names its caster), so the slot swap in `DamageLineParser`'s EMU arm never moves a flag today.
 
-**The Strangle failure:** on `eqlog_Kizant_xegony-strangle.txt`, the original classified run captured 89,598 damage facts
-and 29 fights. `Player@30 / R5-owner` lost to `Spell@60 / R21-spelleffect`. All 371 outgoing hits (471,210,187 damage) were
-refused as NPC-versus-NPC. Boss damage on Strangle was also lost. The line
-`[Fri Oct 23 21:55:59 2026] Strangle has taken 178193 damage from Infected Magic by .` then opened a bogus Strangle fight.
+**The name-that-is-also-a-spell failure:** on the short-encounter raid capture, the original classified run captured 89,598
+damage facts and 29 fights. A raid member whose name is also a castable spell word had `Player@30 / R5-owner` lose to
+`Spell@60 / R21-spelleffect`. All 371 of that player's outgoing hits (471,210,187 damage) were refused as NPC-versus-NPC, and
+the boss damage they dealt with it. The line
+`[Fri Oct 23 21:55:59 2026] <raider> has taken 178193 damage from Infected Magic by .` then opened a second, bogus fight row
+named after the spell.
 The diagnostic Player override removed that row (29 → 28), moving projected damage 33,681,532,092 → 34,155,544,926.
 This is not permission to identify all casters or melee attackers as players: it removes a false Spell verdict and lets the
 existing ownership, cast-family, graph and other rules answer. Re-parsing after the fix reproduced that override's exact
-28 fights and 34,155,544,926 total without an override; Strangle's rollup is 471,210,187 and the remaining effect names are
+28 fights and 34,155,544,926 total without an override; that player's rollup is 471,210,187 and the remaining effect names are
 Infected Magic and Mental Contortion XI.
 
 The dictionary verdict was not merely over-specific on live logs: on the THJ captures it had typed **36 / 42 / 77** names Spell
@@ -6360,17 +6376,17 @@ whose only claim was spelling, and `Fireball`, `Frost`, `Anarchy` and friends ar
 (`Fireball (Magician) has logged in for the first time.`, `Frost says out of character, …`). They now read Unknown, or NPC where
 npcs.txt really lists the word — honest-but-unexplained instead of confidently wrong, with the same numbers either way.
 
-**The corpus sweep** ran every capture under `local/logs/live` and `local/logs/emu` (15 files, both revisions, fresh
+**The corpus sweep** ran every capture under the live corpus and the emu corpus (15 files, both revisions, fresh
 RegistrySeed + full classification, disposable probe) and diffed verdicts, row lists, routed/unrouted counts and totals. Only
 three captures moved any number:
 
 | Capture | Fights before → after | Projected damage before → after | Routed damage/tanking facts |
 |---|---:|---:|---|
-| Kizant xegony-strangle | 29 → 28 | 33,681,532,092 → 34,155,544,926 | 84,677/4,455 → 85,047/4,475 |
-| Incogitable xegony | 4,639 → 4,639 | 587,768,588,644 → 587,777,731,579 | 1,477,397/415,555 → 1,477,603/415,879 |
-| Bulron thj / Roper thj | unchanged | +44 / +546 damage | +2 / +4 damage facts |
+| the short-encounter capture | 29 → 28 | 33,681,532,092 → 34,155,544,926 | 84,677/4,455 → 85,047/4,475 |
+| the name-heavy raid capture | 4,639 → 4,639 | 587,768,588,644 → 587,777,731,579 | 1,477,397/415,555 → 1,477,603/415,879 |
+| the 148 MB emulator group capture / the 790 MB emulator group capture | unchanged | +44 / +546 damage | +2 / +4 damage facts |
 
-Unrouted counts did not move anywhere (0, and 358 on Incogitable), so nothing was dropped to make room. The other twelve
+Unrouted counts did not move anywhere (0, and 358 on the name-heavy capture), so nothing was dropped to make room. The other twelve
 captures differ only in which word an identity row carries — including all four where flagged feedback names gained their
 Spell verdict, and the EMU captures where 36/42/77 dictionary-only Spell rows went unexplained.
 
@@ -6395,7 +6411,7 @@ The Names window reported `Curse XVII Rk. III | Player | Our side`, next to rows
 pile of chants — names in `spells.txt` standing in the roster column. The mechanism was the parser's own, and correct as far as
 it goes: when the client writes *"Goratoar has taken 18724 damage from Slicing Energy by ."* there is no caster to put in the
 attacker field, so `DamageLineParser` substitutes **the spell** and sets `AttackerIsSpell` (`CombatCapture` carries that onto
-the fact). Two such shapes exist — `by .` (**706** lines in `eqlog_Kizant_xegony-09-03-26.txt`) and `from your Mind Coil Rk.
+the fact). Two such shapes exist — `by .` (**706** lines in the 10 M-line raid-night capture) and `from your Mind Coil Rk.
 II.`
 (**135**) — while 45,904 lines of the same family name their caster normally and never put a spell in an attacker field.
 
@@ -6439,7 +6455,7 @@ the
 A player then measured `Asphyxiating Grasp Rk. III` sitting on the same list with a **Player** verdict beside it, and asked for
 the rule to read the other place the game names a spell: `Controla begins casting Asphyxiating Grasp Rk. III.` The request was
 right; the diagnosis needed a measurement, because that name has **no facts at all** on
-`eqlog_Kizant_xegony-09-20-25.txt` (1.0 GB): it is absent from the fact table's name pool (index −1 of 296), it never appears as
+the three-hour raid capture (1.0 GB): it is absent from the fact table's name pool (index −1 of 296), it never appears as
 attacker or defender, and the only lines carrying it are cast messages, `Controla hit an acolyte for N points of chromatic
 damage
 by Asphyxiating Grasp Rk. III.` (which stores the spell as the fact's *subtype*, not as a name), `… has taken N damage from … by
@@ -6496,7 +6512,7 @@ Three things follow, and each is a decision about WHERE an answer belongs rather
   verdict and
   the verdict is now correct; the one-line provenance rule from the previous chapter supplies the citation.
 
-Nothing here changes the boards. On `eqlog_Kizant_xegony-09-20-25.txt` the spell rows that have facts are still **28** by
+Nothing here changes the boards. On the three-hour raid capture the spell rows that have facts are still **28** by
 line shape
 and **3** by `spells.txt` (1,511 flagged facts), `R21-spellcast` adds **0** names to the timeline, and the capture's fight list,
 damage totals and tank board are identical before and after.
@@ -6547,18 +6563,18 @@ come from `EQLP_DERIVE_UNROWED=<log>[;<log>]`, and they found a hole worth more 
 
 | capture | facts | unrowed | share | damage in the gap | one name owns |
 |---|---|---|---|---|---|
-| Kizant 2024-03-01 | 5,906,606 | 48,284 | 0.82 % | 5,838,413,554 | **`Darkside`, 5,644,042,553 = 96.7 %** |
-| Kizant 2022-09-18 | 6,042,978 | 46,288 | 0.77 % | 4,327,198,414 | same shape (one pet, every boss) |
-| Incogitable 2026 | 1,891,875 | 2,120 | 0.11 % | 181,332,891 | no single owner; mob-vs-mob self-DoT + raid-on-"pet" |
+| a 2024-03-01 capture | 5,906,606 | 48,284 | 0.82 % | 5,838,413,554 | **one custom-named pet, 5,644,042,553 = 96.7 %** |
+| a 2022 capture | 6,042,978 | 46,288 | 0.77 % | 4,327,198,414 | same shape (one pet, every boss) |
+| the name-heavy capture 2026 | 1,891,875 | 2,120 | 0.11 % | 181,332,891 | no single owner; mob-vs-mob self-DoT + raid-on-"pet" |
 
-`Darkside` prints as **`Pet / RegistrySeed`, our pet at the time: True**, hitting `Commander Zoraxmen`,
+That pet prints as **`Pet / RegistrySeed`, our pet at the time: True**, hitting `Commander Zoraxmen`,
 `Hand of the King`, `Zelnithak`, `Aten Ha Ra` — the raid's own registered pet swinging at bosses, and it lands in no
 fight row at all. Mechanism, in `FightProjection`'s gate cascade: side-ness comes from the *line's* evidence, so a pet
-with no possessive in the text (`Darkside`, custom-named) reads mob-side, and the `Npc vs Npc` branch closes with
+with no possessive in the text (a chosen name, so none) reads mob-side, and the `Npc vs Npc` branch closes with
 `if (!IsFlipped(timeline, atkName, t)) continue;` — "two mobs on each other is not a raid fight". The charm flip is the
 only exemption; **ownership known from the seed/registry is not consulted there**, so the fact is dropped before it can
-be filed. The second, smaller shape is its mirror image in the friendly-fire branch: `Incogitable -> A candlefolk flame
-worshipper` (90.5 M) and `A candlefolk flame worshipper` itself (`Pet / RegistrySeed`, but `our pet at the time: False`)
+be filed. The second, smaller shape is its mirror image in the friendly-fire branch: ``<owner> -> A candlefolk flame
+worshipper`` (90.5 M) and `A candlefolk flame worshipper` itself (`Pet / RegistrySeed`, but `our pet at the time: False`)
 — the raid's swings on a name the seed calls somebody's pet, whose ownership interval does not answer `IsOurPetAt` at
 that second, get dropped as allied fire.
 
@@ -6572,13 +6588,13 @@ branch), consult ownership (`EntityTimeline.IsOurPetAt` / `PlayerRegistry` pet m
 key such a fact on the **mob** (the defender here, since our pet is the attacker), credit it as damage aimed at that
 row's anchor, and carry `AttackerOwner = OwnerOf(name, t)` so the board folds it under the raider with `+Pets` exactly
 as a possessive-named pet does. Boss-vs-boss noise stays out — the exemption is ownership, not "attacker unknown". Then
-re-measure: this census, `RealLogBoardsTest`'s parity bars (Incogitable 4,473/4,473 field-matched, 2024
+re-measure: this census, `RealLogBoardsTest`'s parity bars (the name-heavy capture 4,473/4,473 field-matched, 2024
 691/691), and the charm tests, because flipping which side a pet is on touches `CharmedOwned`/`RaidPet` labeling.
 
 ## Correction: the pet hole was not the side gate — it was a name looked up in the spell DB
 
 The section above named a mechanism read off `FightProjection`'s branch cascade (`Npc vs Npc` → `continue`). That
-hypothesis was wrong, and printing five of the offending facts killed it: every one reads `Darkside` **kind Pet, ourPet
+hypothesis was wrong, and printing five of the offending facts killed it: every one reads **kind Pet, ourPet
 True** attacking a defender whose kind is `Unknown`, which routes to the mob's row under the branch order as written. So
 the diagnostic prints `IdentityAt`/`IsCharmedAt`/`IsOurPetAt` for BOTH names at the fact's own second, and the real skip
 was two lines earlier:
@@ -6587,14 +6603,14 @@ was two lines earlier:
 if (ClassificationRules.IsSelfTargetDamageSpell(atkName)) continue;   // spell feedback
 ```
 
-That question was asked of the **string**, before anything asked whether the string was a combatant. `Darkside` is also a
-spell name, so this guard discarded its pet damage before a fight row could open — a raider's whole evening missing from the fight list, every board, and (once it reads rows) the damage
+That question was asked of the **string**, before anything asked whether the string was a combatant. That pet's chosen name
+is also a spell name, so this guard discarded its damage before a fight row could open — a raider's whole evening missing from the fight list, every board, and (once it reads rows) the damage
 meter, silently and identically on all three, which is exactly why "meter ≡ list" would never have caught it.
 
 Fix: compute sides first and drop feedback only when the attacker isn't already one of ours at that second
 (`atkSide != Side.Player && IsSelfTargetDamageSpell(atkName)`). Unknown names — the case the guard exists for, `"You
 have taken N damage from X."` leaving a spell in the attacker field — still open nothing, pinned by
-`ANameThatIsOnlyASpellStillOpensNoFight`. Measured on the same three captures: Kizant 2024-03-01 goes **48,284 unrowed
+`ANameThatIsOnlyASpellStillOpensNoFight`. Measured on the same three captures: a 2024-03-01 capture goes **48,284 unrowed
 facts / 5,838,413,554 damage → 3,731 / 194,371,001** (0.82 % → **0.06 %**), and the damage-side count rises by exactly
 the pet's 44,553 facts — all of it recovered, nothing else moved.
 
@@ -6609,7 +6625,7 @@ lacks the name.
 
 What is left in the residue is now 0.06-0.11 % and has one shape: raid-side attackers hitting a defender that reads
 player-side while being neither charm-flipped nor answered by `IsOurPetAt` at that second — friendly fire as the gate
-sees it (`Incogitable -> A candlefolk flame worshipper` 90.5 M; `A candlefolk flame worshipper` itself is
+sees it (<owner> -> A candlefolk flame worshipper, 90.5 M; `A candlefolk flame worshipper` itself is
 `Pet / RegistrySeed` with `ourPet False`). That is an interval/ownership-consistency question in the seed, not a gate
 mistake, and it is the next thing to measure rather than widen the exemption for. Also still owed: re-running
 `RealLogBoardsTest`'s parity bars now that derived sees this damage — the +19-20 % read as derived-running-high
@@ -6626,7 +6642,7 @@ things were found wrong by measuring after claiming — both corrected below rat
 deliberately not built yet because its safe shape needs a Windows run.
 
 **1. "Load a log, watch the fight list fill, and it must not get slower."** The engine is an append-only capture plus a
-quiescent derive; nothing recalculates on the parse path. Re-measured during this review: `eqlog_Incogitable_xegony.txt`
+quiescent derive; nothing recalculates on the parse path. Re-measured during this review: the name-heavy raid capture
 (344 MB) ingest **20.8 s**, classify+project **822 ms** for 4,174 rows, materialize 4,078 rows in 404 ms; 2024 capture
 ingest 45.9 s. `8ec9cc93` kept the last of the eager arithmetic off the hot path by making every board a reader.
 
@@ -6643,7 +6659,7 @@ UI swap is mechanical now but needs to be watched on Windows, and it must ride t
 Pinned end to end by `ARaidSideNameThatIsAlsoASelfTargetSpellStillGetsItsRows`: hits reach the mob's row, the raid total
 includes them, no phantom caster named after a spell appears, and they arrive on the owner's line via `AttackerOwner`
 (the `FightFactIndex(timeline)` → `OwnerOf` seam `DamageStatsBuilder` folds by). The parity print confirms this is
-what real boards do: derived-only rows on Incogitable are literally `Virul +Pets`, `Amengi +Pets`, …, while legacy keeps
+what real boards do: derived-only rows on the name-heavy capture are literally `Virul +Pets`, `Amengi +Pets`, …, while legacy keeps
 those pets as their own rows or drops them.
 
 **4. "Monitoring must not calculate DPS just because a meter could be open."** Monitoring appends facts and derives rows;
@@ -6655,7 +6671,7 @@ asks"). Legacy still accumulates per line inside `BattleRow`; deleting that is l
 never persisted — every row still answers "why" from this log's lines. The Names window (`3b92e096`) replaced the three
 hand-maintained panes as a surface.
 
-**6. "Don't break what works."** Parity bars re-read after the gate fix: Incogitable unchanged (healing 373 healers exact with zero
+**6. "Don't break what works."** Parity bars re-read after the gate fix: the name-heavy capture unchanged (healing 373 healers exact with zero
 mismatched (person, column) pairs; raid damage legacy 578,233,842,799 → derived 581,343,395,690, +0.54 %; 22 of 374
 shared people move on Total), and — the sign that the dropped-fact hole closed rather than shifted things — **derived row
 count now equals legacy's exactly (4,471 / 4,471; it was 4,312)**. On the 2024 capture: healing 104 healers exact,
@@ -6667,7 +6683,7 @@ difference (legacy dropping records whose attacker it cannot place).
 **Two claims I had to take back.** (a) The first write-up named `FightProjection`'s `Npc vs Npc` gate as the mechanism
 behind the missing pet damage; printing `IdentityAt`/`IsCharmedAt`/`IsOurPetAt` for both names at the fact's own second
 showed the facts routed normally and the deletion happened in the spell-name feedback skip, which asked a question of a
-string instead of of a combatant. The diagnostic stays in the census for exactly this reason. (b) An earlier roadmap said
+string instead of a combatant. The diagnostic stays in the census for exactly this reason. (b) An earlier roadmap said
 the three boards still needed legacy fights; measurement showed they were already reading materialized derived rows, which
 is why only one event (`EventsClearedActiveData`, `180ff710`) had to move before `FightManager` could go.
 
@@ -6803,7 +6819,7 @@ Across the 23-capture graph-inference replay, hidden rows had incorrectly retain
 1,484,229,140 damage on four captures. After the split, no hidden row retained post-release facts; hostile combat has
 visible rows again, with NPC-versus-NPC exclusions accounted for separately above.
 Exact full-selection board membership stayed unchanged on 21 captures: the beta's graph changes are listed above;
-Incogitable additionally stopped importing 11 unpaired Dire Seizure ticks, 86,427 damage, on a candlefolk flame worshipper.
+the name-heavy capture additionally stopped importing 11 unpaired Dire Seizure ticks, 86,427 damage, on a candlefolk flame worshipper.
 That is an intentional selection correction, not lost capture data or ordinary pet output. The much larger raw row totals
 excluded by removing overlap included non-board combat, so row totals alone would overstate the board change.
 The disposable corpus probe was removed; the permanent boundary tests cover release without a later same-name hit,
@@ -6825,7 +6841,7 @@ merge (`t >= lastStart + MaxWindowS` settles). Damage between cap and death is n
 `[T0, T1)`. Pinned by `CharmWindowPolicyTest.ADeathAfterTheCapDoesNotStretchTheWindow` and
 `DamageBetweenTheCapAndALateDeathIsNotCreditedToTheCharm`.
 
-**What the ceiling was doing on a real night, measured before/after over Incogitable (1.9 M damage facts).** This is not the
+**What the ceiling was doing on a real night, measured before/after over the name-heavy capture (1.9 M damage facts).** This is not the
 corner case the
 fixture suggests: the same binary run twice over one capture, charm census only.
 
@@ -6853,8 +6869,8 @@ window-level truth from the re-measure command in this section's own harness.
 
 ### Charm ownership follows the spell's lands-on-other message
 
-The Incogitable capture exposed an owner-attribution hole: `A scalewrought terrastriker` correctly took **12,149,157**
-damage on the tanking board while charmed, but never appeared under `Incogitable +Pets`. The original implementation
+The name-heavy capture exposed an owner-attribution hole: `A scalewrought terrastriker` correctly took **12,149,157**
+damage on the tanking board while charmed, but never appeared under the owner's `+Pets` row. The original implementation
 opened Friendly allegiance independently of ownership. Its owner lookup was gated by a hard-coded `Charm` / `Compulsion`
 family list, so `You begin casting Esoteric Command.` at **July 3, 2025, 15:18:21**, followed four seconds later by
 `a scalewrought terrastriker is charmed.`, opened an ownerless window. Its `Your Esoteric Command spell has worn off`
@@ -6894,9 +6910,9 @@ seven-second boundary. Older window-policy fixtures now include corroborating ca
 were changed deliberately to the new conservative rule.
 
 **Full-capture A/B:** the terrastriker's **2,463 outgoing records / 28,113,991 damage** now appear as a child of
-`Incogitable +Pets`; the owner's total rises **85,025,009,585 → 85,053,123,576**. Overall damage remains
+the owner's `+Pets` row; the owner's total rises **85,025,009,585 → 85,053,123,576**. Overall damage remains
 **581,429,796,598**, and tanking remains **325 rows / 7,347,890,680**. The abyssal terror and handler windows now also
-name Incogitable, but neither contains captured outgoing damage, so neither manufactures a zero-damage child.
+name the name-heavy capture, but neither contains captured outgoing damage, so neither manufactures a zero-damage child.
 Full-reference and compact-meter results agreed in the replay. The disposable real-log assertion was deleted after
 verification; the data-driven fixtures remain. The six-second lookback boundary is asserted with a cast at exactly
 six seconds accepted and one at seven rejected. The UI interaction itself needs a live window and is untested.
@@ -6905,15 +6921,15 @@ six seconds accepted and one at seven rejected. The UI interaction itself needs 
 
 | Local capture | Damage facts | Confirmed windows | Board checks |
 |---|---:|---:|---|
-| Incogitable xegony | 1,901,078 | 10 | Full raid damage **581,429,796,598**, tanking **7,347,890,680 / 325 rows** unchanged; terrastriker still **28,113,991** under Incogitable +Pets and **12,149,157** in its own tanking row |
-| Kizant xegony 01-06-24 | 5,282,363 | 12 | Every confirmed window belongs to Incogitable; full-reference/compact-meter scoped results agree for each window with captured output |
-| Kizant xegony candle | 178,156 | 0 | No uncorroborated window is invented |
-| Bulron THJ (EMU=1) | 707,860 | 0 | Emulator grammar replay completed without inventing an owner |
-| Ikkydruid THJ (EMU=1) | 1,498,088 | 0 | Nature-servant text is present, but no qualifying named charm cast supports a window; wording alone is deliberately insufficient |
+| the name-heavy raid capture | 1,901,078 | 10 | Full raid damage **581,429,796,598**, tanking **7,347,890,680 / 325 rows** unchanged; terrastriker still **28,113,991** under the name-heavy capture +Pets and **12,149,157** in its own tanking row |
+| the 7.4 M-line capture | 5,282,363 | 12 | Every confirmed window belongs to the name-heavy capture; full-reference/compact-meter scoped results agree for each window with captured output |
+| the 178 K-fact capture | 178,156 | 0 | No uncorroborated window is invented |
+| the 148 MB emulator group capture (EMU=1) | 707,860 | 0 | Emulator grammar replay completed without inventing an owner |
+| the emulator TSS capture (EMU=1) | 1,498,088 | 0 | Nature-servant text is present, but no qualifying named charm cast supports a window; wording alone is deliberately insufficient |
 
 All five disposable replay assertions passed and were removed after recording these results. The zero-window captures
 exercise conservative refusal, not positive ownership attribution; the parsed fixtures cover both new pact/nature
-messages positively. The existing same-process reproducibility gate also passed over Incogitable twice: **4,648 rows,
+messages positively. The existing same-process reproducibility gate also passed over the name-heavy capture twice: **4,648 rows,
 94 verified pets, 416,025 tanking-side facts and zero unrouted facts** on both reads, with identical verdicts and routed
 damage sums. Re-running `createdata.py` against the local raw spell inputs in a temporary directory reproduced every
 shipped row exactly. Every result above is a headless one: nothing here implies a WPF runtime answer.
@@ -6925,30 +6941,30 @@ amounts inside those windows, not newly calculated Damage Summary totals:
 
 | Capture | Confirmed windows | Distinct NPC names | Captured outgoing damage |
 |---|---:|---:|---:|
-| Kizant xegony combined (2019, gzip) | 154 | 29 | 313,749,829 |
-| Kizant xegony 9-18-22 | 16 | 6 | 56,112,478 |
-| Kizant beta | 26 | 3 | 1,249,897 |
-| Kizant beta 11-30-25 | 4 | 1 | 69,874 |
-| Kizant xegony 07-24-26 | 9 | 1 | 985,946 |
-| Kizant xegony 09-03-26 | 5 | 1 | 190,925 |
-| Kizant xegony (unsuffixed) | 3 | 1 | 478,729 |
-| Kizant xegony 2 | 3 | 1 | 0 |
+| a 2019 combined capture (gzip) | 154 | 29 | 313,749,829 |
+| the 2022 capture | 16 | 6 | 56,112,478 |
+| the beta capture | 26 | 3 | 1,249,897 |
+| a 2025-11-30 beta capture | 4 | 1 | 69,874 |
+| a 2026-07-24 capture | 9 | 1 | 985,946 |
+| the 10 M-line raid-night capture | 5 | 1 | 190,925 |
+| the unsuffixed raid capture | 3 | 1 | 478,729 |
+| the 4.7 M-line capture | 3 | 1 | 0 |
 
-The 2022 pets all belong to Incogitable: **obedient servant of Luclin, obsidian fiend, wandering shadow, grim shade,
-gloaming beetle, rockfall lurker**. The 2019 capture has **102 Incogitable windows** across 28 names, including clockwork
+The 2022 pets all belong to the name-heavy capture: **obedient servant of Luclin, obsidian fiend, wandering shadow, grim shade,
+gloaming beetle, rockfall lurker**. The 2019 capture has **102 charm windows** across 28 names, including clockwork
 scavengers/maintainers/pipe cleaners, dust sages, mephits, jopals, phoenixes and elemental creatures. Its remaining
-52 windows are **fire giant lords**, with Gotcharms, Teferi, Villette, Aldryn, Sonozen, Tierwin, Kimb and Kamilah as the
-first named owners of various windows. One window has Gotcharms then Teferi ownership segments; none of its captured
+52 windows are **fire giant lords**, with eight raid members appearing as the first named owner of one window or another.
+One window has two ownership segments in sequence; none of its captured
 outgoing damage qualifies, so this is an ownership-sequence example, not proof of a damage-credit transfer.
 
-All five newer suispider-bearing captures use bard charm messages: **Nniki, Aldryn, Lasaman and Tooke** appear as
-owners across them. One concrete pair is Nniki beginning **Voice of Keftlik Rk. III** at **2026-09-13 19:19:07**, followed
+All five newer suispider-bearing captures use bard charm messages: four different raid members appear as
+owners across them. One concrete pair is a bard beginning **Voice of Keftlik Rk. III** at **2026-09-13 19:19:07**, followed
 by the suispider's **has succumbed to the enticing call** at **19:19:09**. Beta also has two positive non-enchanter spell
-shapes: **Shennron / Servant of Death XIII → bramble sentinel** (cast **19:05:20**, landing **19:05:25**) and
-**Tuona / Beast's Beckoning XVIII Rk. III → greedy wolf** (cast **22:00:04**, landing **22:00:07**), both on **2026-10-11**.
+shapes: **a necromancer's Servant of Death XIII → bramble sentinel** (cast **19:05:20**, landing **19:05:25**) and
+**a druid's Beast's Beckoning XVIII Rk. III → greedy wolf** (cast **22:00:04**, landing **22:00:07**), both on **2026-10-11**.
 The spell masks identify those families as Necromancer and Druid respectively.
 
-A beta greedy-wolf window starts under **Aldryn** at **22:02:26**, then records **Hazysongs** at **22:02:27**:
+A beta greedy-wolf window starts under one raid member at **22:02:26**, then records a second at **22:02:27**:
 Voice of Keftlik's **has succumbed** message versus Amalithea's Demand's **succumbs** message, each paired to its own
 preceding cast. Re-charms also occur without owner changes (the 2019 flurry-mephit name has **13 starts in 3 windows**).
 Many beta windows close in their opening second when that name hits the raid, leaving no credited output. These
@@ -6970,9 +6986,9 @@ receives **1,000**, and the raid retains **2,100**; the children are distinct ob
 percentages. Scoped and whole-selection meter outputs agree with the reference builder. Returning to A accumulates
 under A's existing pet child rather than adding a duplicate or moving B's earlier credit.
 
-A separate whole-capture beta replay checks the actual greedy-wolf case: **Aldryn 226,783**, **Hazysongs 694,878** and
+A separate whole-capture beta replay checks the actual greedy-wolf case: **first owner 226,783**, **second owner 694,878** and
 **Romance 7,333**, totaling **928,994** across those separate pet children. Four hits totaling **112,863** fall in the
-handoff window's opening second before Hazysongs's following-second confirmation; they belong to Aldryn under the
+handoff window's opening second before the second owner's following-second confirmation; they belong to the first owner under the
 existing second-resolution ownership intervals, not to the window's later holder. All **37** owner/children groups
 sum to their parents, and the expanded rows sum to raid damage **596,119,928,818**. This checks actual summary child
 rows, unlike the earlier window-only census. The disposable console harness was removed; the parsed regression remains.
@@ -6981,7 +6997,7 @@ rows, unlike the earlier window-only census. The disposable console harness was 
 
 `<name>'s corpse rises to serve <master>.` (Wake the Dead) does not put a fighter on the field under its own name: the risen
 corpse attacks as ``<master>`s pet``, exactly like any swarm pet, so the existing R5 ownership cut already credits the master.
-Server-verified on a necro called Kazcro, and measurable in the logs — across six captures a master's possessive-pet share jumps
+Server-verified on one necromancer, and measurable in the logs — across six captures a master's possessive-pet share jumps
 **×3.6–×8.7** immediately after a raise burst while control names move **≤ ×2.3**.
 
 Two bans, both measured rather than stylistic:
@@ -7010,7 +7026,7 @@ first line is read.
 The test harness has no such filename for most fixtures, so `PipelineHarness.RunCore` decides the local player once per capture:
 
 - a filename accepted by production's `FileUtil.ParseFileName` seeds its own player — that is the mechanism `IdentityRulesTest` writes
-  `eqlog_Feedbackone_Eqgate.txt` to use; the harness shares the same name, extension and archive-suffix grammar;
+  a fixture named in that grammar to use; the harness shares the same name, extension and archive-suffix pattern;
 - otherwise, if nothing has been said since the last capture (no name yet, an empty one, or still the name the harness itself stamped),
   the capture gets `PipelineHarness.FixturePlayerName`, a word no fixture uses;
 - otherwise the standing name is one a test chose and it stands across unnamed captures, until the test changes or restores it.
@@ -7032,7 +7048,7 @@ reasserting the preceding filename's name; `EntityNameKeyTest` is the test whose
 
 ## One row per life: what the engagement gap splits, and what a duration column owes
 
-Reported on `local/eqlog_Kizant_xegony.txt` (the pull is `Waxwork Abolishion`, with an h): the old fight list showed the
+Reported on a live raid capture whose boss name carries an extra letter in its spelling: the old fight list showed the
 boss twice — 46 s, then 163 s after the adds died — while the derived list showed it once for "5 minutes", one entry
 short of the encounter the raid actually fought. Both lists were looking at the same facts; they disagreed about what a
 silence means.
@@ -7064,7 +7080,7 @@ one question. Splitting rows asks "did this fight stop", which a silence answers
 charm sighting) *about* this row", and the acts are performed by different people on different clocks — the raid's last
 swing and a mesmerist's charm on the same mob need not be within half a minute of each other. Tightening the tail with
 the split would have left rows reading "still going" long after their mob became the raid's pet (12 such rows on
-Incogitable). `ACharmSightingLongAfterTheLastSwingStillClosesTheRow` holds the two apart; if someone re-merges them,
+the name-heavy capture). `ACharmSightingLongAfterTheLastSwingStillClosesTheRow` holds the two apart; if someone re-merges them,
 that test fails rather than a fight list.
 
 **Each row keeps two time windows, written by the same comparison as its damage split.** `BeginDamageTime/LastDamageTime`
@@ -7150,7 +7166,7 @@ second. A zero-length duration is not a short fight — it is an infinity-shaped
 **The rule:** `DerivedFight.DurationSeconds` = `Math.Max(1, LastTime - BeginTime + 1)`, or `0` when the row has no
 bounds at all (`BeginTime`/`LastTime` start at ±infinity and `TimeSpan.FromSeconds` refuses a NaN). The `+1` lives on
 the row, not in the formatter, so any other surface that needs "how long" takes the same arithmetic;
-`DerivedFightRows` only formats it. Waxwork Abolishion's first life (18:34:08 .. 18:34:53) reads `00:46`, the same 46 the
+`DerivedFightRows` only formats it. That boss's first life (18:34:08 .. 18:34:53) reads `00:46`, the same 46 the
 legacy tooltip says for that row.
 
 Two things this does **not** touch. The grid's `Inactivity > mm:ss` divider is a gap *between* rows, nobody fought in
@@ -7184,7 +7200,7 @@ else _lastTickCount = count;
 A live fight kept changing the count, so this rule declined to derive for the entire fight. Quiescence is a completion detector; it was being used as a refresh
 clock.
 
-**What one pass costs,** measured on the largest capture on file (`eqlog_Kizant_xegony.txt`, 2,931,939 facts including
+**What one pass costs,** measured on the largest capture on file (the 6 M-line raid capture, 2,931,939 facts including
 heals), timing exactly what `RederiveAsync` does inside the gate — roster seed, `ClassificationRules.Apply`,
 `FightProjection.Build`, `Sectionizer.StampGroupIds`: **660 ms / 653 ms / 610 ms**, of which classification is
 200-250 ms. Refreshing while data is dirty is therefore cheap enough that not doing it was a bug rather than a saving.
@@ -7224,7 +7240,7 @@ session's feeding of the rule and the meter's open-nudge sit in the WPF assembly
 
 ## Every expensive pass had a twin, and the twin answered nobody
 
-A field run over `eqlog_Kizant_xegony-10-06-26.txt` (6,917,6xx captured facts) read like this on **every single line**,
+A field run over the 6.9 M-fact field-run capture (6,917,6xx captured facts) read like this on **every single line**,
 including the
 first pass at the end of a load and the passes with no operator action anywhere near them:
 
@@ -7300,7 +7316,7 @@ second late. The overlay now queues a repaint when `Derived` fires, and the sess
 themselves rewritten from tick counts into seconds and facts/**second** (`DeriveCadence`) — rewritten, not just
 re-scaled, or a finer timer would have silently shortened the quiet window and the bulk-load guard.
 
-Then the projection itself. Measured on `eqlog_Incogitable_xegony.txt` (1,891,875 damage facts + 420,115 heals, 4,644
+Then the projection itself. Measured on the name-heavy raid capture (1,891,875 damage facts + 420,115 heals, 4,644
 rows) during the incremental derive investigation (the one-off benchmark has since been removed):
 
 | pass | projection | classification (rule replay) | total |
@@ -7406,7 +7422,7 @@ interned name's verdict+source between carried and from-zero passes over the rea
 law (`CarriedPassMatchesAFullReplayOnRealLog`), with fixtures for the late roster join (a healer verified mid-log must
 re-count every heal it ever cast: the cursor may never outrun a verdict) and the process-health reset.
 
-Measured on Incogitable (1,891,875 damage facts, 420,115 heals): from-zero classification **378 ms**, carried quiet pass
+Measured on the name-heavy capture (1,891,875 damage facts, 420,115 heals): from-zero classification **378 ms**, carried quiet pass
 **2 ms**, first (session-warming) pass ~398 ms; a live-tail full tick is now ~2 ms of rules + whatever the projection
 gate allows. `RegistrySeed` deliberately seeds at strength 8 — below R15/R18's Strong healer gate — so a registry name
 alone never launders other verdicts, and tests must reach for an evidence line (`EvJoinedRaid`), not `AddVerifiedPlayer`.
@@ -7466,16 +7482,16 @@ consulted from the branch that was discarding them.
 
 | capture | tanking people rows (legacy / derived) | damage taken by people: legacy → derived | Δ |
 |---|---|---|---|
-| Incogitable | 211 / **166 → 212** | 1,863,292,368 → 1,864,915,479 | −0.67 % → **+0.09 %** |
+| the name-heavy capture | 211 / **166 → 212** | 1,863,292,368 → 1,864,915,479 | −0.67 % → **+0.09 %** |
 | 9-18-22 | 74 / 74 (all shared) | 6,736,482,353 → 6,774,441,624 | +0.56 % |
 | 8-20-23 | 70 / 70 | 3,438,088,181 → 3,444,666,513 | +0.19 % |
 | 01-06-24 | 203 / 203 | 5,809,058,810 → 5,811,757,032 | +0.05 % |
 | 09-08-24 | 65 / 66 (+1 derived) | 1,839,352,269 → 1,835,492,983 | −0.21 % |
-| Kizant (2024) | 44 / 44 | 3,185,117,348 → 3,183,920,870 | −0.04 % |
+| a 2024 capture | 44 / 44 | 3,185,117,348 → 3,183,920,870 | −0.04 % |
 | 09-20-25 | 66 / 66 | 4,616,279,198 → 4,615,391,397 | −0.02 % |
 | 09-03-26 | 61 / 61 | 8,262,731,939 → 8,260,802,583 | −0.02 % |
 
-Only the Incogitable row has a measured "before": it came from running the same test on the same capture before the branch
+Only the name-heavy capture's row has a measured "before": it came from running the same test on the same capture before the branch
 changed. The other seven were never run with this question asked, and the attempt to manufacture their before-numbers is
 itself worth recording — see the trap below.
 
@@ -7484,17 +7500,17 @@ itself worth recording — see the trap below.
 - `facts the walk drops (mob on unplaced …)` printed a bucket the code no longer drops. The census now enumerates the
   refusals the way the walk does (`self damage`, `spell feedback`, `friendly fire`, `mob on mob`) and adds one line for what
   the new branch ADMITS, labelled as such — that line is the useful number across captures, because it prices how much of
-  "damage our people received" rests on exclusion rather than on evidence. It is a multi-server-raid thing: Incogitable
+  "damage our people received" rests on exclusion rather than on evidence. It is a multi-server-raid thing: the name-heavy capture
   admits **915 facts / 13.68 M** whose defender reads Unknown at the end plus **88 / 0.379 M** that turned out to be a listed
-  player, while the Kizant logs admit 231 (01-06-24), 24 (2022), 5 (09-08-24) and nothing on the other four — yet even those
-  handfuls are entire people's rows, which is why the population count moved by 46 on Incogitable and not by 46 million.
-- The damage bar read `derived.Keys.Count >= legacy.Keys.Count * 0.9` and failed on eqlog_Kizant_xegony-09-08-24.txt for
+  player, while the other raid captures admit 231 (01-06-24), 24 (2022), 5 (09-08-24) and nothing on the other four — yet even those
+  handfuls are entire people's rows, which is why the population count moved by 46 on the name-heavy capture and not by 46 million.
+- The damage bar read `derived.Keys.Count >= legacy.Keys.Count * 0.9` and failed on the 2024 raid capture for
   reasons that are not loss at all: legacy groups by `record.Attacker` whatever that name is, so npcs.txt puts NPCs on its
   damage board (`Elmara Emberclaw`, `Dhakka Nogg`, both `Npc:R6-npcdb`, ~31 M dealt TO the raid), and a person is listed as
   `X +Pets` whenever the builder knows her summons — `DamageStatsBuilder` folds an owner's own hits into that aggregate and
   demotes her plain row below top level (`stats.IsTopLevel = false`), so the person row does not survive into the top-level
   board. The derived side knows far more owners because `AttackerOwner` comes from the line's possessive word, so on
-  eqlog_Kizant_xegony.txt **all eight** of legacy's person rows arrive as `X +Pets`: 118 B of damage "missing from people"
+  the 6 M-line raid capture **all eight** of legacy's person rows arrive as `X +Pets`: 118 B of damage "missing from people"
   that is sitting one row name away. The bar is now about people: `PersonOf` cuts the ` +Pets` suffix, and no raid-side
   person legacy lists may be absent from the derived board under either name — 0 absent on all eight captures. (Nothing in
   the product changes either way for a user: `StatsFormatter` prints `X +Pets` only when `PlayerParseShowPetLabel` is on.)
@@ -7506,9 +7522,9 @@ forty-fold difference that had nothing to do with anything real and would have b
 A before/after pair has to be made by running the previous code (stash the file, or keep the log of the run you did before
 touching it), not by writing an approximation of it and trusting the shape.
 
-**What is left.** The tank board now agrees with legacy on population almost everywhere: the residue is one name on
-Incogitable (`Blizzak`) and one derived-only name on two captures, plus per-column deltas of a few hits on shared people
-(`Inconsistent` −3 hits / −125 k). Damage remains "renamed more than lost" for the reason already documented (pet folding),
+**What is left.** The tank board now agrees with legacy on population almost everywhere: the residue is one contested name on
+the name-heavy capture and one derived-only name on two captures, plus per-column deltas of a few hits on shared people (one
+row −3 hits / −125 k). Damage remains "renamed more than lost" for the reason already documented (pet folding),
 and the raid total sits inside +0.6 % everywhere. Legacy's removal is still gated on the surfaces that read `FightManager`
 rather than on parity: the overlay's show/reset path, the main grid's `ComputeStats`, and the line viewers (damage/heal/tank
 tables, `SpellResistStatsViewer`, `Timeline`), which are a separate workstream because the fact tables capture none of what they show.
@@ -7540,9 +7556,9 @@ runs minutes behind the wall); the measurement is what kills the alternative. Ce
 
 | capture | rows | first→last damage fact inside the FILE | time with a fight live | dead stretches >30 s | announcements / rows with traffic |
 |---|---|---|---|---|---|
-| `eqlog_Kizant_xegony.txt` (2026) | 270 | 1,184,488 s = **329 h** | 105.3 min | 33 (longest 17,199 min) | **269 / 269** |
-| `eqlog_Incogitable_xegony.txt` | 4,644 | 53,262,821 s = **616 days** | 3,874.6 min | 1,251 (longest 221,543 min) | **4,542 / 4,519** (23 restarts) |
-| `eqlog_Kizant_xegony-09-20-25.txt` | 378 | 14,180 s = 3.0 h | 143.9 min | 39 (longest 11.6 min) | **377 / 377** |
+| the 6 M-line raid capture (2026) | 270 | 1,184,488 s = **329 h** | 105.3 min | 33 (longest 17,199 min) | **269 / 269** |
+| the name-heavy raid capture | 4,644 | 53,262,821 s = **616 days** | 3,874.6 min | 1,251 (longest 221,543 min) | **4,542 / 4,519** (23 restarts) |
+| the three-hour raid capture | 378 | 14,180 s = 3.0 h | 143.9 min | 39 (longest 11.6 min) | **377 / 377** |
 
 A player never rotates the log file: one "capture" spans 616 days of wall clock and 1,251 stretches where nothing was hit
 for half a minute. Any rule phrased against the wall clock is therefore a rule about when the raid logged out — it would say
@@ -7550,14 +7566,14 @@ for half a minute. Any rule phrased against the wall clock is therefore a rule a
 80 % of the file has a fight live in it). Keyed to the capture's newest event instead, "live" means *at the end of what we
 have*, which is the only thing a meter can act on: for a tailed live log that coincides with the wall clock; for a finished
 file it means the last moments, which is where a reader who reopened an old log wants to know whether there is anything to
-see. At the newest event of these captures the rule answered 1 live row (Kizant: the log ends mid-pull), 0 (Incogitable) and
+see. At the newest event of these captures the rule answered 1 live row (on the 6 M-line capture: the log ends mid-pull), 0 (the name-heavy capture) and
 0 (09-20-25) — both zeros are honest: those files end after a kill, and `Dead` rows are not live however recent their last
 hit.
 
 ### One announcement per life, which is what the auto-open rule needed
 
 `DeriveEngine.NewFightObserved` fires once per derive that opens a fight which the previous pass did not report live —
-4,542 times over Incogitable's 4,519 traffic-carrying rows, 269 over 269 on Kizant: **~1.00 per life**. That is the number
+4,542 times over the name-heavy capture's 4,519 traffic-carrying rows, 269 over 269 on the 6 M-line capture: **~1.00 per life**. That is the number
 that decides whether MainWindow may open a window on it: if a pull announced every derive (a pass every few seconds inside a
 three-minute fight) it would be re-opening a meter the user closed seconds ago, and if it announced once a night the rule
 would be decorative. The 23 exceptions are real, not noise: **rows split on silence in ANY traffic while `LiveFights` reads
@@ -8144,9 +8160,9 @@ numbers. The print harness was deleted after recording the results.
 
 | capture | damage facts before appended hit | lives | reference initial / append | compact initial | compact idle (3 samples) | compact append | compact unrelated reindex |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Kizant xegony-2 | 2,286,368 | 778 | 2,224.87 / 2,071.24 ms | 1,120.22 ms | 1.36 / 0.64 / 0.61 ms | 4.10 ms | 14.06 ms |
-| Incogitable xegony | 1,901,078 | 4,836 | 1,685.82 / 1,658.74 ms | 1,139.09 ms | 7.21 / 5.45 / 5.18 ms | 31.44 ms | 49.08 ms |
-| Bulron THJ (`EQLP_EMU=1`) | 707,860 | 14,101 | 908.23 / 883.65 ms | 611.39 ms | 48.40 / 23.74 / 22.14 ms | 118.05 ms | 131.47 ms |
+| the 4.7 M-line capture | 2,286,368 | 778 | 2,224.87 / 2,071.24 ms | 1,120.22 ms | 1.36 / 0.64 / 0.61 ms | 4.10 ms | 14.06 ms |
+| the name-heavy raid capture | 1,901,078 | 4,836 | 1,685.82 / 1,658.74 ms | 1,139.09 ms | 7.21 / 5.45 / 5.18 ms | 31.44 ms | 49.08 ms |
+| the 148 MB emulator group capture (`EQLP_EMU=1`) | 707,860 | 14,101 | 908.23 / 883.65 ms | 611.39 ms | 48.40 / 23.74 / 22.14 ms | 118.05 ms | 131.47 ms |
 
 Reference append allocations were 476.03 / 425.87 / 228.32 MiB respectively; compact append allocated
 1.15 / 13.95 / 20.40 MiB. Initial compact calls still allocated 250.16 / 222.32 / 104.15 MiB, including cold decoding
@@ -8187,9 +8203,9 @@ anything beyond "legacy runs exactly as before", or the deletion commit grows a 
 
 ### A taunt belongs to the life that was open when it landed
 
-The spell/taunt census over `eqlog_Incogitable_xegony.txt` found the one real bug the new seam could hide: derived
-taunt totals ran ~300× legacy (`Useless|An echo`: 16 → **4,608**), while the log itself held **4,364** of Useless's
-"has captured" lines in total. Cause: taunts are a name-keyed stream walked whole at materialization (the damage and
+The spell/taunt census over the name-heavy raid capture found the one real bug the new seam could hide: derived
+taunt totals ran ~300× legacy (the `An echo` row: 16 → **4,608**), while the log itself held **4,364** "has captured" lines
+naming that mob in total. Cause: taunts are a name-keyed stream walked whole at materialization (the damage and
 tank passes cannot have this bug — they walk the row's own ordinals), and an unbounded selection routes with
 `fromT = -∞`, so **every** row named `An echo` received **every** taunt that ever named one, and a name with forty
 lives multiplies by forty. The routing rule is now what legacy's `GetFight(npc)` always meant: the ONE open row the
@@ -8237,7 +8253,7 @@ for a bug: closing a board during a pull is
 newer row activity than the last announcement, with
 something still live — raised per derive. The rate question was measured rather than assumed: over the covered seconds of a
 night the reopen rule fires **~421 times at the 15 s
-cadence and ~2,107 at the 3 s ceiling on Kizant (105 covered minutes), ~15,498 / ~77,492 on Incogitable (3,875 minutes)**,
+cadence and ~2,107 at the 3 s ceiling on the 6 M-line capture (105 covered minutes), ~15,498 / ~77,492 on the name-heavy capture (3,875 minutes)**,
 against **1,929,949** and **1,891,875** damage facts —
 each of which fired legacy's event. Two to four orders of magnitude cheaper, and while a window is open every one of them is
 `_damageOverlay == null` returning false. The liveness
@@ -8314,7 +8330,7 @@ rebuilds its board and paints.
 So the typical felt delay is **~3.3–3.6 s**, and it is almost entirely the **3 s cadence floor**. Two more numbers decide
 what can be done about it:
 
-| what | Kizant (1.93 M damage facts) | Incogitable (1.89 M) |
+| what | a raid capture (1.93 M damage facts) | the name-heavy capture (1.89 M) |
 |---|---|---|
 | continued pass, projection only (+0.1 % of facts) | **0 ms** | **0 ms** |
 | same pass including classification | **186 ms** | **261 ms** |
@@ -8444,7 +8460,7 @@ file anyone debugging a report is reading.
 
 ### Re-measured after a season of identity rules
 
-With the rule count up from 14 to 20 and the casting-signature families at fifteen, the same Incogitable
+With the rule count up from 14 to 20 and the casting-signature families at fifteen, the same the name-heavy capture
 benchmark reads **classify 309 ms + project 435 ms = 744 ms** for a full pass (recorded 732 ms before the
 season began), continued projection still **0-5 ms**, quiet-tick projection **0 ms**. The whole batch of
 rules added since - pet spells, the class-ambiguous gate, frenzy verb classes, ten new spell families -
@@ -8738,7 +8754,7 @@ arithmetic, retire-self-only, reset-on-new-session, never-silent) and the ladder
 ## The EMU corpus joins the parity battery
 
 **Why: every real-log measurement to date was one log format.** The reorganized corpus puts live captures under
-`local/logs/live/` and EMU-server captures under `local/logs/emu/`; the latter parse differently — Heroes Forge
+the live corpus and EMU-server captures under the emu corpus; the latter parse differently — Heroes Forge
 `(Owner: X)` attacker lines, old-EMU criticals (`scores a critical hit! (9110)` pairing with the next hit line),
 absorbed-damage shapes — behind the app's `EnableEmuParsing` setting, which only `DamageLineParser` reads. The capture
 ingest rides that same parser, so this was the first time the capture/classification/projection stack ever saw those
@@ -8749,20 +8765,20 @@ process-global flag, live logs misparse with it left on).
 
 | capture | facts (dmg/heal) | legacy→derived rows | raid damage | population law |
 |---|---|---|---|---|
-| Kugon (721 B old-EMU duel) | 7 / 0 | 1 → 1 | **34,073 = 34,073 exact** | 1/1 |
+| a 721 B old-format emulator duel | 7 / 0 | 1 → 1 | **34,073 = 34,073 exact** | 1/1 |
 | Silresa (0.6 MB) | 4,472 / 13 | 40 → 40 | **833,145 = 833,145 exact** | 5/5, healers 2/2 strict |
 | Catenza (2022, 1 MB) | 11,155 / 0 | 4 → 4 | −3.7 % (bare pet `Luna` → owner `+Pets`) | 23/23, absent 0 |
-| Bulron (148 MB) | 707,860 / 25,455 | 13,505 → 13,503 | +0.02 % | 35→36, absent 0, healers 33/33 strict |
+| the 148 MB emulator group capture | 707,860 / 25,455 | 13,505 → 13,503 | +0.02 % | 35→36, absent 0, healers 33/33 strict |
 | Ikky (424 MB) | 1,498,088 / 22,703 | 24,958 → 24,955 | +0.07 % | 51→52, absent 0 |
-| Roper (790 MB) | 4,356,144 / 33,805 | **44,729 → 44,728** | +1.7 % | 18→22, absent 0 |
+| the 790 MB emulator group capture | 4,356,144 / 33,805 | **44,729 → 44,728** | +1.7 % | 18→22, absent 0 |
 
 The known findings all held on a foreign grammar: nobody legacy lists is ever absent (`absentFromDerived=0` six for
 six), differences are the recorded pet-folding renames, and healing parity stays strict where heals exist (a melee-only
 capture legitimately shows nothing — the boards test's "never empty" law was healed into "empty means BOTH doors
-silent", because `eqlog_Kugon_thornblade.txt` is nine lines of duel with no heal anywhere). Live regression alongside:
-Incogitable at its new path reproduces the recorded numbers byte-exact (578,233,842,799 → 581,343,395,690, 373/373
+silent", because the nine-line duel capture is nine lines of duel with no heal anywhere). Live regression alongside:
+the name-heavy capture at its new path reproduces the recorded numbers byte-exact (578,233,842,799 → 581,343,395,690, 373/373
 healers, zero heal diffs), and its fight rows now count 4,471 = legacy's 4,471 exactly, where the first recorded run
-said 4,312 — the row-per-life split work closing that gap. The emu tanking line (Roper: legacy 35.5 M all-comers vs
+said 4,312 — the row-per-life split work closing that gap. The emu tanking line (the 790 MB emulator group capture: legacy 35.5 M all-comers vs
 21.4 M people, derived 21.4 M) is the same "legacy's board counts NPCs" census as live logs.
 
 ## The legacy engine is deleted: final parity numbers, kept on paper
@@ -8776,7 +8792,7 @@ the scaffolding produced, transcribed from the census runs and the AGENTS laws
 before the files were removed — if a future change resurrects a comparison, it
 starts from here, not from a re-discovery:
 
-- **Damage boards** (Incogitable, 344 MB): derived +0.54 % of raid total over
+- **Damage boards** (the name-heavy capture, 344 MB): derived +0.54 % of raid total over
   legacy; 422 → 437 rows; 48 legacy-only names vs 63 derived-only `X +Pets`;
   22 of 374 shared people move on Total. The gap is ownership learning: legacy
   folds by `record.AttackerOwner`, which needs its registry to have *learned*
@@ -8790,12 +8806,12 @@ starts from here, not from a re-discovery:
   within ±0.6 % on all eight local captures (2022→2026); tanking people-rows
   equal on seven of eight.
 - **Outcome counts** (damage-taken verbs): field-matched 691/691 (2024 capture)
-  and 4,473/4,473 (Incogitable), legacy vs derived, asserted with absolute
+  and 4,473/4,473 (the name-heavy capture), legacy vs derived, asserted with absolute
   counts first so a zeroed capture could not pass as agreement.
 - **mini-fight.txt**: derived reads +19.5 % over legacy by design — two pets
   whose owner the legacy registry never learned are invisible there and folded
   under their raiders here. That gap stayed open deliberately to the end.
-- Fight-row counts on Kizant: legacy 262; derived 289 → 270 after the
+- Fight-row counts on the unsuffixed raid capture: legacy 262; derived 289 → 270 after the
   death-older-than-a-row guard removed 19 fabricated rows.
 
 `DamageLineParser` keeps its `ResetProcessState` but the slain queue it cleared
@@ -8818,40 +8834,37 @@ Pet"*.
 
 The grammar does read like a pet ("…is called to **its owner**"), and that is what fooled the first reading. The captures
 answer it. In
-`eqlog_Kizant_xegony-09-20-25.txt`:
+the three-hour raid capture:
 
 ```
-[Sun Sep 14 18:33:28 2025] Hazysongs begins casting Summon Familiar: Scalewrought Flyer.
-[Sun Sep 14 18:33:28 2025] Romance begins casting Summon Companion II.
-[Sun Sep 14 18:33:28 2025] Romance is called to it owner.
+[Sun Sep 14 18:33:28 2025] <name> begins casting Summon Familiar: Scalewrought Flyer.
+[Sun Sep 14 18:33:28 2025] <name> begins casting Summon Companion II.
+[Sun Sep 14 18:33:28 2025] <name> is called to it owner.
 ```
 
 | Capture | `called to it owner.` lines | directly preceded by that name's own summon cast |
 |---|---:|---:|
-| `eqlog_Kizant_xegony-09-20-25.txt` | 33 | **33** |
-| `eqlog_Kizant_xegony-01-06-24.txt` (first 400 MB) | 15 | **15** |
+| the three-hour raid capture | 33 | **33** |
+| the 7.4 M-line raid capture (first 400 MB) | 15 | **15** |
 
 And every subject on the list behaves like a raid member, not like a summon. Spell-cast lines carrying each subject's name,
 same captures:
 
-| Capture | subjects of the line (cast lines each) |
+| Capture | subjects of the line (spell-cast lines per subject) |
 |---|---|
-| `09-20-25` | Romance 13,958 · Ammeren 2,979 · Piemastaj 1,501 · Strangle 1,088 |
-| `9-18-22` | Romance 11,040 · Beorun 7,215 · Sancus 3,434 · Puzzling 2,833 · Coas 2,454 · Reddhuman 1,645 · Strangle 1,598 |
-| `01-06-24` | Romance 8,240 · Segejin 6,280 · Paka 576 · Alundys 0 (a guildmate: `Your guildmate Alundys has completed …`) |
-| `Incogitable` | Hazyfyre 717 · Inconsistent 510 · Sancusx 347 · Conadern 80 · Ensorcella 73 · Frobu 109 · Salendir 15 · Finland 4 · Portugal 5 · Strangle 2 |
+| the three-hour raid capture | four subjects: 13,958 / 2,979 / 1,501 / 1,088 |
+| the 2022 capture | seven subjects: 11,040 / 7,215 / 3,434 / 2,833 / 2,454 / 1,645 / 1,598 |
+| the 7.4 M-line raid capture | three subjects: 8,240 / 6,280 / 576, plus one subject at **0** — a guildmate achievement line (`Your guildmate <name> has completed …`) |
+| the name-heavy capture | ten subjects: 717 / 510 / 347 / 109 / 80 / 73 / 15 / 5 / 4 / 2 |
 
-Other lines from `Romance`, the name this arrived on: `Romance joined the raid.`, `Nymera healed Romance for 0 (26881) hit
+Other lines from the subject this arrived on: ``<name> joined the raid.``, ``<healer> healed <name> for 0 (26881) hit
 points by Symbol of
-Helmsbane`, `Romance begins casting Illusion: Guktan.` — a summon does not cast Illusion: Guktan, and nothing in these
+Helmsbane``, ``<name> begins casting Illusion: Guktan.`` — a summon does not cast Illusion: Guktan, and nothing in these
 captures ever used this
-line's subject as the actor of a summon-arrival at all. `Beorun` is the same story from the other direction: AGENTS already
-recorded that
-`Stormclaw` says *"My leader is Beorun"*, i.e. Beorun owns pets, and the same name was being stamped Pet Certain by this
-rule. The old note
-about "`Sancus`: in players.txt … and stamped Pet Certain by `Sancus is called to it owner.`" was logged as an unfixable
-registry collision; it
-was this bug, seen from the wrong side.
+line's subject as the actor of a summon-arrival at all. The reverse case is the same story from the other direction: a name
+whose pet confesses ``says, 'My leader is <name>.'`` owns pets, and that same name was being stamped Pet Certain by this
+rule. The old note about a name sitting in `players.txt` "and stamped Pet Certain by `<name> is called to it owner.`" was
+logged as an unfixable registry collision; it was this bug, seen from the wrong side.
 
 ### What the reversal changed
 
@@ -9077,11 +9090,11 @@ capture; the server's own `players.txt` is joined afterwards as the answer key.
 
 | capture | roster rows the capture mentions | placed cold | need memory | file-classed rows teaching nothing cold | p50 into a sitting before a name is first seen |
 | --- | --- | --- | --- | --- | --- |
-| `eqlog_Incogitable_xegony.txt` (616-day file) | 165 | 146 = 88% | 19 | 15 of 71 | 287 s |
-| `eqlog_Kizant_xegony-09-03-26.txt` | 79 | 73 = 92% | 6 | 5 of 49 | 767 s |
-| `eqlog_Kizant_xegony-01-06-24.txt` | 104 | 91 = 87% | 13 | 3 of 56 | 229 s |
-| `eqlog_Kizant_xegony-9-18-22.txt` | 54 | 45 = 83% | 9 | 6 of 39 | 824 s |
-| `eqlog_Roper_thj.txt` (EMU) | 1 | 1 = 100% | 0 | - | 157 s |
+| the name-heavy raid capture (616-day file) | 165 | 146 = 88% | 19 | 15 of 71 | 287 s |
+| the 10 M-line raid-night capture | 79 | 73 = 92% | 6 | 5 of 49 | 767 s |
+| the 7.4 M-line raid capture | 104 | 91 = 87% | 13 | 3 of 56 | 229 s |
+| the 2022 raid capture | 54 | 45 = 83% | 9 | 6 of 39 | 824 s |
+| the 790 MB emulator group capture (EMU) | 1 | 1 = 100% | 0 | - | 157 s |
 
 What each column decides.
 
@@ -9118,7 +9131,7 @@ Headless class writes go through `CombatRecordLookup.IsValidClassName`, whose
 default is `_ => false` (`App.xaml.cs` wires it in production): unwired, a
 census reads "no class anywhere" and measures the harness instead of the app.
 And any "how long until it knows" figure must be measured inside a session -
-these captures span months (Incogitable: 616 days), so a file-relative offset
+these captures span months (the name-heavy capture: 616 days), so a file-relative offset
 prints 30 million seconds, which is the elapsed time since somebody's wedding,
 not a settle time. A 30-minute silence splits a sitting.
 
@@ -9145,7 +9158,7 @@ attribute. Standing rule: AGENTS.md -> "A gated real-log test is disposable".
 The question worth asking before buying memory: if a raider casts no class spell and
 never speaks, do we not still see them **attacking what everyone attacks** and
 **being healed by known players**? Both intuitions are already rules - R7-graph is the
-first, R15-healed the second - and on `eqlog_Incogitable_xegony.txt` they place **147
+first, R15-healed the second - and on the name-heavy raid capture they place **147
 of the 165** roster names a cold pass places at all. The remaining 18, counted over that
 capture's 1.89 M damage facts and 420 k heals:
 
@@ -9167,8 +9180,8 @@ Azia.` Nine of the eighteen do reach the timeline as a chat fact and stay unclai
 R3-chat claims only guild/raid/group/fellowship, not tells.
 
 The same run corrects the recall table above, in both directions: **`players.txt` is a
-superset of any one night.** Only 165 of its 209 rows are named anywhere in Incogitable;
-on `eqlog_Kizant_xegony-01-06-24.txt`, 104; on `-09-20-25`, 62. Scoring a capture against
+superset of any one night.** Only 165 of its 209 rows are named anywhere in the name-heavy capture;
+on the 7.4 M-line raid capture, 104; on `-09-20-25`, 62. Scoring a capture against
 the roster file therefore tests it against names it cannot know, and a perfect classifier
 of one file tops out near those numbers for that reason alone, not because evidence went
 unread.
@@ -9198,8 +9211,8 @@ and no roster of them is kept, so a word implying one invites a question this wi
 honest.
 
 **Measured yield, same method on both captures** (cold registry, rules applied over the capture's own facts): the
-winning claim on **22** roster names on Incogitable out of the 168 that file names at all, and **1** on
-`eqlog_Kizant_xegony-09-20-25.txt` — that one is `Blazem`, the quiet-named regular whose whole identity in a 3-hour
+winning claim on **22** roster names on the name-heavy capture out of the 168 that file names at all, and **1** on
+the three-hour raid capture — that one is `Blazem`, the quiet-named regular whose whole identity in a 3-hour
 capture is four achievement lines. Pool-wide the same run places 82.5 % of named entities on the short capture, which
 is the ~83 % figure the table above already quotes: **the rule does not move the aggregate.** It moves exactly the
 people the aggregate was never about.
@@ -9216,7 +9229,7 @@ Three shapes no rule reads, counted on every local capture and then held against
 rules already say about the same names - because a rule that claims an NPC is worse than a
 rule that misses a player:
 
-| shape | distinct names (Incogitable / Kizant-01-06-24) | Unknown names it would place | roster misses it recovers | **would lie** |
+| shape | distinct names (the name-heavy capture / the 7.4 M-line capture) | Unknown names it would place | roster misses it recovers | **would lie** |
 | --- | --- | --- | --- | --- |
 | `Your guildmate X has …` | 213 / 220 | 26 / 27 | **7 / 3** | **none** - and none on the other two captures either; no article or possessive shape among them |
 | `X tells …` | 661 / 768 | 425 / 482 | 5 / 3 | `Paul`, `Bane` - both in npcs.txt (R6-npcdb) while their lines are bazaar hailers (`] Bane tells General:1, 'WTS Full NoS collect sets 3kr each'`) |
@@ -9291,7 +9304,7 @@ Three laws keep that merger honest:
   drop them.* The stamp being aged is the **log time of the newest sighting** - which
   is what `players.txt` already stores and refreshes on every newer sighting, so the
   cut already means "gone half a year" rather than "parsed half a year ago": on
-  xegony (today 2026-10-05) 99 of 209 rows are past 180 days but only **27** are past
+  a long-lived roster (today 2026-10-05) 99 of 209 rows are past 180 days but only **27** are past
   the shipped **200**, and their newest sighting is March. The two stores that persist
   identity must then agree: pet pairs need a last-seen stamp to age at all, and the
   prior ledger's "90 days behind my own newest row" becomes the same window against
@@ -9492,7 +9505,7 @@ stores are read: `identity-overrides.txt`, then `identity-priors.txt`, then the 
 writes the ledger's roster lane and nothing else - no verdict, no override, no second dictionary.
 
 **Measured on this machine's 18 roster files: 1,850 rows, of which 777 carry a class** (largest single folder 438 names,
-exegony 209). Every one of those 777 class words is something `identity-priors.txt`'s rule lane could not hold and
+one roster 209). Every one of those 777 class words is something `identity-priors.txt`'s rule lane could not hold and
 `players.txt` could only hold anonymously - which is the whole argument for the lane, now paid off. Zero rows in those
 files are undated, zero start with `!`, and zero are shaped like prose, so the file is machine-written end to end; that is
 also why the importer's junk rules are cheap and few.
@@ -9520,7 +9533,7 @@ Four laws, and each one is a hole rather than a style:
 **What it refuses, named exactly:** the frozen person words (`you`, `yourself`, `himself`, `Unassigned` - vocabulary,
 never knowledge: the same list the seam answers with), the unknown marker `Unknown`, a row whose name is blank after
 trimming, and a leading `!`. What it pointedly does **not** apply is `PlayerRegistry.IsPossiblePlayerName`: that gate
-wants letters plus at most one dot, so it refuses `Akini, Xanathan` (one summon, two masters) and any hand-typed name with
+wants letters plus at most one dot, so it refuses ``<word>, <owner>`` (one summon, two masters) and any hand-typed name with
 a space. Measured across those 18 files it refuses nothing today, and it is still not applied - the cost is asymmetric: a
 junk row in the ledger is one line, while a load path that silently drops a curated name puts that name in the registry's
 memory but not in the file that outlives the registry, which is the divergence this chapter exists to prevent.
@@ -9612,7 +9625,7 @@ evidence and the ledger may speak again).
 
 **The asymmetry that decides new refusals.** Refusing a junk row costs one line of memory; dropping a curated row is
 memory that disagrees with its own file. That is why the roster import does not apply `IsPossiblePlayerName` (it wants
-letters only, so it would drop ``Akini, Xanathan`s Warder`` — one summon, two masters) and why the pet-map import keeps the
+letters only, so it would drop ``<word>, <owner>`s Warder`` — one summon, two masters) and why the pet-map import keeps the
 unassigned text that the roster side refuses.
 
 ### The claim moves to the evidence stream — loot lines are the first shape through the door
@@ -9631,7 +9644,7 @@ it, all measured rather than stylistic:
 
 The first shape converted is **R23-loot**: the five `MiscLineParser` loot/win-roll/corruption branches that ended in
 `AddVerifiedPlayer` now publish `EvidenceFact.EvLooter`, and the rule claims **Player at Medium**. Census: 11 distinct
-looters on Incogitable and 24 on Kizant-09-20-25, **zero** article-shaped or possessive — clean enough to claim, small
+looters on the name-heavy capture and 24 on the three-hour capture, **zero** article-shaped or possessive — clean enough to claim, small
 enough to claim Medium. `LooterRuleTest` pins the line reaching a verdict *and* that the store no longer receives the
 write; without the second half a re-added `AddVerifiedPlayer` would be invisible, since every reader moved to the verdicts.
 
@@ -9783,7 +9796,7 @@ Slicing Energy by .`) puts the SPELL in the attacker field, so both endpoints re
 is not a
 person, the mob because a placed name hits a placed mob — and the branch built to drop mob-on-mob noise deleted the raid's
 own dot
-damage with it: **382 facts / 32,932,003 damage** on `eqlog_Incogitable_xegony.txt`, and a one-fact fixture produced no fight
+damage with it: **382 facts / 32,932,003 damage** on the name-heavy raid capture, and a one-fact fixture produced no fight
 row at
 all. Legacy counted it (`FightManager`'s `record.AttackerIsSpell && defender` re-decision), so the derived surfaces read low
 with no
@@ -9835,7 +9848,7 @@ that kind.
 
 ### Pet-ness is a parse side effect, so the second parse of a capture in one process reads differently
 
-Measured by running `eqlog_Incogitable_xegony.txt` **twice inside one test process** — same file, same
+Measured by running the name-heavy raid capture **twice inside one test process** — same file, same
 1,891,875 damage facts, same 420,115 heals, same 4,840 rows:
 
 | parse | damage-side | tanking-side | unrouted (Neither) | registry pets | registry players |
@@ -9861,7 +9874,7 @@ run instead of reusing the singleton, and `HealingLineParser.ClearCaches()`. So 
 harness can reset; it lives in the interaction between parser-side verification and process-lifetime state.
 
 **The rule that follows for measurement:** a board number taken from a real log means something only from **one
-capture per process**. Every figure quoted in these notes for `Incogitable` came from an isolated run, so they stand;
+capture per process**. Every figure quoted in these notes for the name-heavy capture came from an isolated run, so they stand;
 anything read out of a mixed filtered run is history-dependent and must be re-measured. `UnrowedFactsTest`'s census
 now prints one line with everything that could differ — ledger rows, override count, learned spells, registry player
 and pet counts, heal count — because the way to find this class of drift is to see which number moved, not to argue
@@ -9880,7 +9893,7 @@ by asking
 the same file
 therefore change **how many rows a line resolves to**, and `CastLineParser` registers a custom-named pet only when that
 resolution yields
-exactly one row (its own comment: "dont change a pet into a player by accident"). Traced on Incogitable, the same spell name
+exactly one row (its own comment: "dont change a pet into a player by accident"). Traced on the name-heavy capture, the same spell name
 for the same
 line came back with `n=1` on pass 1 and `n=6`, `16`, `24`, `40` on pass 2 — so on the second parse the branch ran and its
 guard refused, and
@@ -9904,7 +9917,7 @@ its comment are the fix.
 (`EQLP_REPRODUCIBLE=<log>`, add
 `EQLP_EMU=1` for EMU shapes) that parses the file TWICE and compares verified-pet set, row count, tanking-side hit count,
 unrouted fact
-count, both damage sums, and every interned name's verdict *and* provenance. Green on Incogitable (rows 4,662 = 4,662; pets
+count, both damage sums, and every interned name's verdict *and* provenance. Green on the name-heavy capture (rows 4,662 = 4,662; pets
 182 = 182; tank
 hits 101,254 = 101,254; unrouted 305,127 = 305,127; no verdict moved). Ground-truth parity work can now compare boards inside
 one process
@@ -9914,14 +9927,14 @@ without a footnote.
 `spells.txt` row
 targets Pet/Pet2 landed on this name, so claim it as a pet* — which would have made the claim evidence-based and independent
 of registration.
-Collected over Incogitable's first parse, there are **65** such names, and what the rule book makes of them today:
+Collected over the name-heavy capture's first parse, there are **65** such names, and what the rule book makes of them today:
 
 | verdict | names | examples |
 |---|---|---|
 | Pet | 26 | (the ones the registry also claimed) |
-| **Player** | **17** | Beorun (`Diminutive Companion I`), Stonegrabber Shaman, Nipsy, Funky, Eddie, Pickles, Colours |
-| Npc | 13 | `a candlefolk flame worshipper`, Mojo, Infection, Vengeance, Fluffy |
-| Unknown | 9 | Everlast, Sarto, Betebish, Wagclaw |
+| **Player** | **17** | one raider who casts a pet-only spell (`Diminutive Companion I`), and six names that read like pets |
+| Npc | 13 | one article-shaped mob name plus four bare words |
+| Unknown | 9 | four bare words, none article-shaped |
 
 So the shape does not mean "pet": pet-target rows land on raiders and on mobs too (group-ish effects — `Theft of Essence VI`,
 `Burnout XVI`, `Tiny Companion` appearing for names that are plainly not pets). A rule built on it would have moved a dozen
@@ -10231,7 +10244,7 @@ divider-label law, a three-pass run holding its objects). The second needs Windo
 
 ### The stamp asks two different questions, and only one of them costs a rebuild
 
-The operator's log (`local/logs/EQLogParser.log`, Debug on) settled the open "double stats" report without a profiler:
+The operator's own `eqlogparser.log` (Debug on) settled the open "double stats" report without a profiler:
 
 ```
 12:09:47  derive: first pass - 8,014,197 facts, 741 rows     fight list: 741 row(s) painted
@@ -10343,14 +10356,14 @@ deliberately reversing the first version's "arrival order never moves it" law, w
 see precedence; per-name terms stay commutative, so the seed's
 enumeration order still cannot move it on its own. And **the memory-applying pass owes a rebuild on some captures**:
 replaying memory over
-`eqlog_Incogitable_xegony.txt` flips `HasIndependentIdentity` for **7 of 1,649** names while no name's resolved kind moves at
+the name-heavy raid capture flips `HasIndependentIdentity` for **7 of 1,649** names while no name's resolved kind moves at
 all — a remembered verdict enters at -infinity and thereby creates an
 *earlier independent reason*, which is precisely what the charm/hidden-pet decision reads. The retired real-log carry gate
 established three laws: growth may rebuild, a pass that first applies
-freshly written memory may rebuild (Kizant-2 continues there, Incogitable rebuilds), and a genuinely **quiet** pass — same
+freshly written memory may rebuild (the 4.7 M-line capture continues there, the name-heavy capture rebuilds), and a genuinely **quiet** pass — same
 facts, memory the previous pass already folded — must continue (4/4 on both captures, 0 ms).
 Fixture mirror: `ARememberedVerdictThatMakesAnEarlierReasonRefusesTheCarry`. Cost of the stricter fold is inside noise
-(Incogitable full pass 817 vs 829 ms; classification 353-376 ms against 355-364 before; views
+(the name-heavy capture full pass 817 vs 829 ms; classification 353-376 ms against 355-364 before; views
 recompute only when an insertion survives the dedupe, i.e. once per distinct claim and never per fact).
 
 **A published report may not drain the accumulator the next batch continues from.** `StatsUtil.UpdateCalculations` folded
@@ -10367,7 +10380,7 @@ mutates the store that produces it.
 
 ### What a whole-selection build spends its seconds on, by stage
 
-The same replay, one stage finer (`StatsBuildTrace`, `MeterBoardCostRealLogTest` over `eqlog_Kizant_xegony-09-03-26.txt`, 708
+The same replay, one stage finer (`StatsBuildTrace`, `MeterBoardCostRealLogTest` over the 10 M-line raid-night capture, 708
 rows / 697 materialized fights /
 4,580,865 outcomes, repeated three times — the spread is ±40 ms so these are not one-run numbers):
 
@@ -10414,7 +10427,7 @@ honestly" says the plan, and these numbers
 are what makes the label true rather than decorative.
 
 **And the reuse question Phase 2 stands on, measured on a second capture** (the retired real-log carry gate over
-`eqlog_Kizant_xegony-01-06-24.txt`, five growing
+the 7.4 M-line raid capture, five growing
 prefixes to 5,277,426 facts): verdicts moved on every pass after the first — as they do whenever a rule book re-runs on more
 evidence — and even so **only 1 row
 in 2,552** had a run of fact ordinals that was not the old list with more appended, and **no row ever lost facts**. So re-routing across a moved verdict is rare
@@ -10433,7 +10446,7 @@ price of re-reading the evidence.
 
 ### Reading memory is not a sighting: what made the first Select All build twice
 
-The reported gesture — open `eqlog_Kizant_xegony-09-03-26.txt`, Select All, watch the summary appear, clear, and rebuild to
+The reported gesture — open the 10 M-line raid-night capture, Select All, watch the summary appear, clear, and rebuild to
 the same totals — was replayed
 headlessly over that capture (parse → classify → project through one carried `FightProjectionCache` → build all three boards
 for all 708 rows with the option
@@ -10500,7 +10513,7 @@ path's target — and the per-row materialization cache is already worth a 3.5×
 
 The proposal was to stop repainting surfaces when a derive pass changed nothing visible. Before writing the comparison,
 the now-retired live-tail probe replayed
-`eqlog_Incogitable_xegony.txt` as **growing prefixes** — parsing saw only what had "arrived" —
+the name-heavy raid capture as **growing prefixes** — parsing saw only what had "arrived" —
 projected each prefix through the engine's own entry point, and compared the fields a surface reads for the rows the grid shows
 (`RaidPet` rows excluded, since `CharmPetRows.Visible` hides them): both damage totals, hit counts, end time, dead + end-reason +
 charm, group id, and the two direction windows.
@@ -10533,9 +10546,9 @@ case including the no-op one, because an empty diff *is* the "only when changed"
 separate check. It also fixes things an equality gate cannot: the wholesale swap is why selection has to be re-found by name +
 start time (`FightKey`), and it is where flicker comes from.
 
-**Re-run on a raid-focused capture (2026-11), and the control biting.** `eqlog_Kizant_xegony.txt` (374 MB, 1.93 M facts, ~770
+**Re-run on a raid-focused capture (2026-11), and the control biting.** the 6 M-line raid capture (374 MB, 1.93 M facts, ~770
 visible
-rows against Incogitable's ~4,835 — a night of real pulls rather than a farm night): **0 no-op passes out of 11**, median
+rows against the name-heavy capture's ~4,835 — a night of real pulls rather than a farm night): **0 no-op passes out of 11**, median
 **42 rows
 touched** (min 10, max 362), movers `EndReason` ×119, `DamageTotal`/`DamageHits` ×98, `DamageByOwner` ×79, `LastTime` ×65.
 Re-run at
@@ -10549,7 +10562,7 @@ decides it.
 
 The control column found something here as well: at the full prefix, **the same input projected twice differed in 20–38
 rows** (0 at
-the small prefix, and 0 for Incogitable's warmed pair). That is the parse-side-effect pet drift of the section above
+the small prefix, and 0 for the name-heavy capture's warmed pair). That is the parse-side-effect pet drift of the section above
 surfacing in
 ROW CONTENT — `DamageToOwner`/`EndReason` on a couple of dozen rows — not merely in which ordinal list a fact joined. Two
 readings: a
@@ -10559,7 +10572,7 @@ has, which gives the open question above a second, row-level reason to be answer
 
 **Closed 2026-11, same day**: after `PipelineHarness` gained `RecordsStore.Instance.Clear(false)` (see "The parse side effect
 was a missing
-store reset"), the identical probe re-run on Kizant reports **`CONTROL same input twice: 0 rows differ`** at the small prefix
+store reset"), the identical probe re-run on the unsuffixed raid capture reports **`CONTROL same input twice: 0 rows differ`** at the small prefix
 AND at the full
 1.93 M-fact prefix (`pass 12: facts 1,929,949 visible rows 773 … CONTROL … 0 rows differ`). The row-level symptom and the
 board-level one
@@ -10570,7 +10583,7 @@ covered ~160 k facts, while a live pass covers roughly a second (tens of facts).
 measured at coarse granularity; heal-only stretches — the realistic no-op shape, since heals bump the captured count but open no
 fight row — are averaged away at this size. Measuring those properly means folding a real increment stream (parse once, then
 `FightProjectionCache` over growing fact windows), which is the same machinery the production pass uses and would be the natural
-instrument if someone wants the finer number (the 24-pass Kizant run is a first step toward that granularity, and it changed
+instrument if someone wants the finer number (the 24-pass run on that capture is a first step toward that granularity, and it changed
 nothing
 about the verdict). The decision above does not depend on it: incremental updating wins whether the no-op share is 0 % or 40 %.
 
@@ -10854,11 +10867,11 @@ nobody finds.
 
 The operator's report was the alarming kind: rows called **"II"** and **"III"** in the identity list.
 *"what in the world is parsing to that? that seems like a broken parser."* It was, in one branch of one
-parser, on one line shape. Captured in `local/logs/live/eqlog_Kizant_xegony-2.txt` (467 MB, 2,270,292 damage
+parser, on one line shape. Captured in the 4.7 M-line raid capture (467 MB, 2,270,292 damage
 facts, 1,247,992 heals):
 
 ```
-Bastion of Divinity Rk. II healed Xxuro over time for 6670 hit points by Bastion of Divinity Effect II.
+Bastion of Divinity Rk. II healed <name> over time for 6670 hit points by Bastion of Divinity Effect II.
 ```
 
 The client glues two sentences onto one log line, and `HealingLineParser.HandleHealed` finds the actor for
@@ -10898,7 +10911,7 @@ damage if you can't tell if it's a player spell"*:
 
 | | rank-shaped attacker names | their facts | those facts' defenders |
 |---|---|---|---|
-| Kizant-2 | 34, all `R21-spellshape` | 590 hits / ~24 M | **NPC for every one**, 0 on the raid's side |
+| the 4.7 M-line capture | 34, all `R21-spellshape` | 590 hits / ~24 M | **NPC for every one**, 0 on the raid's side |
 
 So the *side* logic is already right (they key off their targets and read as ours); the **type cell lies** - a list
 of the raid's own damage-over-time spells is presented under `NPC`, in the same column as the things they were cast
@@ -10918,9 +10931,9 @@ then re-classifying:
 
 | capture | name pool | names answered from the seed | cold evidence said something OTHER than Player | cold proof was R7/R15 |
 |---|---|---|---|---|
-| `eqlog_Kizant_xegony.txt` | 279 | 17 | **0** | 17 |
-| `eqlog_Kizant_xegony-2.txt` | 262 | 18 | **0** | 18 |
-| `eqlog_Incogitable_xegony.txt` | 2,752 | 77 | **0** | 77 |
+| the 6 M-line raid capture | 279 | 17 | **0** | 17 |
+| the 4.7 M-line raid capture | 262 | 18 | **0** | 18 |
+| the name-heavy raid capture | 2,752 | 77 | **0** | 77 |
 
 No wrong verdict anywhere. What memory does replace is the **reason**: the cell drops *"Fights Mobs"* / *"Healed by N
 raiders"* for *"Legacy"*, while the hover says *"From old Verified List"*
@@ -10933,7 +10946,7 @@ A Woeful oracle          -> Npc/R14-shape
 ```
 
 So this measurement closed the finding as *provenance, not correctness*: memory replaced live-evidence reasons for
-77 of 2,752 names on Incogitable without changing their kinds. Current memory replay and precedence are specified
+77 of 2,752 names on the name-heavy capture without changing their kinds. Current memory replay and precedence are specified
 under "Memory: one import, three files, one wall clock" and "The roster lane: membership is not a verdict".
 
 ### R21's pool gate staleness: parked, re-asked, bounded
@@ -10956,12 +10969,12 @@ every other carried verdict. Pinned by `SpellEffectIdentityTest.ACastTokenThatRe
 
 The operator's proposal was that a caster-less spell should be sided by the data — *"it should show up with a class mask
 and level that's <= 250 to show that's from a player… [a mob's spell] should be > level 250 and not have a player class
-mask"*. Tested against every attacker name in `eqlog_Kizant_xegony-2.txt` that the shipped `spells.txt` answers for
+mask"*. Tested against every attacker name in the 4.7 M-line raid capture that the shipped `spells.txt` answers for
 (17 names), comparing `(ClassMask != 0 && Level <= 250)` with where its damage actually landed:
 
 | group | level / class mask | where its facts land | verdict today | reading |
 |---|---|---|---|---|
-| `Strangle` (9,346 hits), `Rune` (19,339) | 128 / 8192, 126 / 8192 | NPCs, plus 12 and 97 raid-side ticks (friendly fire) | `Player / R4-spell` | player-castable → ours ✓ |
+| the two raid members whose names are also spell words (9,346 and 19,339 hits) | 128 / 8192, 126 / 8192 | NPCs, plus 12 and 97 raid-side ticks (friendly fire) | `Player / R4-spell` | player-castable → ours ✓ |
 | `Rotten Egg`, `Infected Magic` (243), `Poisonous Explosion` (138), `Feel What I Feel` (96), `Burning Glob Burst` (32) … | **255 / 0** | **all of it on our people** | `Npc / R21-spellshape` | mob-cast → the tanking board's input ✓ |
 | `Breath of the Council` | 255 / 0 | 6 facts, all on NPCs | `Npc / R21-spellshape` | a mob's dot that ticked on another mob (the rule's only real miss) |
 
@@ -10986,7 +10999,7 @@ both rows print `NPC` in the Type cell.
 Reported from the window: "i also see a player named Strangle which is correct. but it doesn't enable the button to change the
 Type." Correct verdict, missing control — and the cause was a rule answering the wrong question. `CanOverrule` ended with
 `!ClassificationRules.SpellNamed(name)`, so **any** row whose string matched a spell entry lost its pencil whatever had placed
-it. Two raid members in `eqlog_Kizant_xegony-2.txt` are exactly that:
+it. Two raid members in the 4.7 M-line raid capture are exactly that:
 
 | Name | Attack facts | Verdict · reason | Also a spells.txt row |
 |---|---|---|---|
@@ -11001,7 +11014,7 @@ its own spelling, and everything else stays editable even when the word doubles 
 
 The companion question — "shouldn't `Boom!` be parsed as Boom instead of keeping an exclamation point?" — was measured and
 **refused**. spells.txt carries BOTH `Boom` (id 13031) and `Boom!` (id 54752: level 255, target 1, class mask 2), so the bang in
-`Soell has taken 170483 damage from Boom! by .` is part of a real spell name rather than sentence punctuation left in the slot.
+`<name> has taken 170483 damage from Boom! by .` is part of a real spell name rather than sentence punctuation left in the slot.
 A trailing-bang trim was written for it, gated on "the data answers for the name without the bang", and deleted when the data
 said otherwise; what `Boom!` really lacks is its A-Spell verdict, which belongs with the Spell-kind decision, not with the
 parser. Two traps surfaced on the way: `_spellsNameDb` is the only honest answer to "is this string a spell name" (the
@@ -11014,7 +11027,7 @@ spell" — a mob explosion at level 255 with none of those flags answers nothing
 `IdentityKind.Spell` (Core, `EntityTimeline`) answers a question the four kinds could not: **what is a spell name doing in an
 attacker field?** The client writes `A gnoll has taken 335500 damage from Curse XVII Rk. III by .` with an empty caster and
 substitutes the spell (`AttackerIsSpell`), and the raid's own DoT effects arrive with the same emptiness
-(`Bastion of Divinity Rk. II healed Xxuro over time for 6670 hit points by Bastion of Divinity Effect II.`). Calling those NPC
+(`Bastion of Divinity Rk. II healed <name> over time for 6670 hit points by Bastion of Divinity Effect II.`). Calling those NPC
 put an effect in the same column as the gnoll; calling them Player / "our side" is what got reported from the window. Spell is
 neither: `IdentityLookup` still answers "not one of ours", the Type cell reads **Spell**, and the Why cell keeps R21's three
 proof words (*No Caster in Line*, *Casting Message*, *In spells.txt*).
@@ -11027,7 +11040,7 @@ means Player/Pet/Merc, so a fall-through would have let a spell defend a name in
 and `HasIndependentIdentity` are left asking about Npc: no charm line has ever named a spell, so the unreachable arm is not
 worth widening.
 
-**A/B on `eqlog_Kizant_xegony-2.txt` (467 MB, 2,270,292 damage facts), same probe either side of the change:**
+**A/B on the 4.7 M-line raid capture (467 MB, 2,270,292 damage facts), same probe either side of the change:**
 
 | | before | after |
 |---|---|---|
@@ -11037,7 +11050,7 @@ worth widening.
 | fight rows / row damage sum | **277 / 792,266,411,943** | **277 / 792,266,411,943** |
 | Σ begin, Σ last, Σ hits, Σ damage-taken, RaidPet rows | 17,707,706,692,384 / …706,703,485 / 2,170,124 / 787,450,748,610 / 21 | identical |
 
-`Strangle` and `Rune` (the raid members whose names are also spells) read `Player · R4-spell` with the pencil on both sides of
+The two raid members whose names are also spell words read `Player · R4-spell` with the pencil on both sides of
 it, and `Boom!` — whose bang spells.txt turns out to own (id 54752, and a second row 13031 `Boom`) — reads `Spell` now instead
 of `Npc`, which is what the operator asked for without touching the parser.
 
@@ -11122,7 +11135,7 @@ hover",
 and determinism (two identical passes produce byte-identical tails and cells; the census runs on a timer under somebody's
 cursor).
 
-**Two follow-ups on the same window (2026-11).** Both came from reading the pane over `eqlog_Kizant_xegony-2.txt` (2,286,368
+**Two follow-ups on the same window (2026-11).** Both came from reading the pane over the 4.7 M-line raid capture (2,286,368
 facts,
 259 pooled names) after the friendly-fire question, and both are display-only — no rule, no verdict, no cost per fact.
 
@@ -11169,9 +11182,9 @@ Guildmate*
 
 ## Two capture gaps a hover question exposed
 
-The question was about a row, not the parser: *"how did Bjpotratz damage players and monsters?"* — asked of the new fact clause
+The question was about a row, not the parser: *"how did this name damage players and monsters?"* — asked of the new fact clause
 on a real night's capture. Answering it properly turned up two things that never entered the capture, and required retracting an
-answer I had already given from a truncated grep. All numbers below are from `eqlog_Kizant_xegony-2.txt` (467 MB).
+answer I had already given from a truncated grep. All numbers below are from the 4.7 M-line raid capture (467 MB).
 
 ### A riposte tagged `(Strikethrough)` was not in the capture at all
 
@@ -11225,14 +11238,14 @@ still substitutes and flags the spell — a lone `.` is not "a name with a stray
 
 ### What the question was actually about, and a claim retracted
 
-`Bjpotratz` reads **Player** (R4-spell Certain + R3-chat), dealt 10,642 facts on NPCs and **61 with a raid-side defender** —
-and every one of those 61 is `Bjpotratz hit Bjpotratz for N points of fire damage by Corona Beam Refraction X.`, the Evoker's
+One name reads **Player** (R4-spell Certain + R3-chat), dealt 10,642 facts on NPCs and **61 with a raid-side defender** —
+and every one of those 61 is ``<name> hit <name> for N points of fire damage by Corona Beam Refraction X.``, the Evoker's
 own
 refracted beam. So the tally was faithful and the WORDING was not: a row that beat on monsters and singed itself hovered
 "Damaged players and monsters", which is how a friendly-fire accusation gets read into a log where nobody friendly-fired
 anybody. My first answer — that the raid-side half
-came from beating on a raid pet called `Spitetangle` — was wrong twice over, produced by reading the top six lines of a grouped
-grep: `Spitetangle` is **Npc at Certain (`R1-target`**, npcdb also claims it), and it is not passive at all — **3,654 attack
+came from beating on a raid pet with a chosen name — was wrong twice over, produced by reading the top six lines of a grouped
+grep: that name is **Npc at Certain (`R1-target`**, npcdb also claims it), and it is not passive at all — **3,654 attack
 facts,
 3,550 of them aimed at players** (1,553 aim-only), 139.7 M damage. The raid healing a mob that then beats on the raid is
 exactly the
@@ -11326,22 +11339,22 @@ capture. Each row's damage and melee-hit total was asserted unchanged. The dispo
 
 | live capture | damage facts | tank attempts, before → after | tank ripostes, before → after | tank strikethroughs, before → after |
 |---|---:|---:|---:|---:|
-| `eqlog_Kizant_xegony-strangle.txt` | 89,598 | 3,815 → 3,092 | 1,602 → 304 | 2,017 → 1,296 |
-| `eqlog_Kizant_xegony-2.txt` | 2,286,371 | 68,044 → 54,882 | 26,035 → 5,165 | 38,005 → 24,886 |
-| `eqlog_Kizant_xegony-09-20-25.txt` | 4,034,297 | 70,067 → 54,635 | 29,571 → 5,748 | 38,142 → 22,734 |
+| the short-encounter raid capture | 89,598 | 3,815 → 3,092 | 1,602 → 304 | 2,017 → 1,296 |
+| the 4.7 M-line raid capture | 2,286,371 | 68,044 → 54,882 | 26,035 → 5,165 | 38,005 → 24,886 |
+| the three-hour raid capture | 4,034,297 | 70,067 → 54,635 | 29,571 → 5,748 | 38,142 → 22,734 |
 
 For example, Foob on the last capture: attempts **11,295 → 8,422**, defensive ripostes **4,284 → 1,061**, strikethroughs
 **7,594 → 4,729**, with **4,504 hits / 463,327,192 damage** unchanged. Stricter tag compatibility and selected-fight boundaries
 are why these numbers are not the earlier raw-event pairing numbers. These measurements precede the absorb distinction below;
 at that point Absorb and Miss never spent a first tag, so attempt and tag reductions need not have been identical.
 
-A tank-specific audit of Foob in that capture independently counted **4,284 riposte sentences: 3,223 tagged and 1,061 untagged**;
+A tank-specific audit of that capture's own tank row counted **4,284 riposte sentences: 3,223 tagged and 1,061 untagged**;
 the real tanking board's protected-riposte count is exactly the latter. It paired 2,873 incoming swings, with 2,865 repeated tags
 removed, and no incoming NPC return-hit modifiers contributed to this particular row. Selecting High Priest Yaran alone gives
 **6,090 → 4,535 attempts** (1,555 pairs), **604 protected ripostes**, **2,580 strikethroughs**, **2,422 landed melee hits**, and
 **276,749,218 incoming damage**. These are a tank's own incoming records and selected encounter board, not the capture's outgoing
-DPS or a sum over everyone present. The file labelled `-tunky` was not useful for this question: Tunky himself had only 30 incoming
-melee records and no riposte sentences there. A filename's subject is not evidence that it contains a tanking sample.
+DPS or a sum over everyone present. The pet-swing capture was not useful for this question: that pet had only 30 incoming
+melee records and no riposte sentences there. A file's name is not evidence that it contains a tanking sample.
 
 StruckThroughBoardTest pins the actual boundary, both reporter examples, incoming NPC return damage, time-slider and materialized
 window slices, repeated cached builds, unmatched lines, and outgoing totals. StruckThroughSwingTest pins time, names, direction,
@@ -11406,9 +11419,9 @@ Fact count, fight count and board row membership also stayed identical:
 
 | capture | damage facts | fights | tank attempts, before → after | tank melee absorbs, before → after |
 |---|---:|---:|---:|---:|
-| `eqlog_Kizant_beta-selected.txt` | 491,673 | 65 | 15,988 → 11,048 | 5,284 → 586 |
-| `eqlog_Kizant_xegony-strangle.txt` | 89,598 | 28 | 3,092 → 3,035 | 148 → 148 |
-| `eqlog_Bulron_thj.txt` (`EQLP_EMU=1`) | 707,860 | 12,807 | 235,462 → 235,462 | 3 → 3 |
+| a selection of the beta-grammar capture | 491,673 | 65 | 15,988 → 11,048 | 5,284 → 586 |
+| the short-encounter raid capture | 89,598 | 28 | 3,092 → 3,035 | 148 → 148 |
+| the 148 MB emulator group capture (`EQLP_EMU=1`) | 707,860 | 12,807 | 235,462 → 235,462 | 3 → 3 |
 
 On the beta capture, **4,698** routed absorbed-thorns notifications leave the melee tally, and **242** additional repeated
 attempts disappear through terminal-absorb pairing. Funky's tank row keeps 45 damaging melee hits but changes from
@@ -11522,7 +11535,7 @@ being claimed without a record and the unchanged standalone EMU parse.
 
 ### Damage the capture never saw, and damage it invented
 
-Two things came out of reading one capture's numbers against another's (`eqlog_Kizant_beta-11-30-25.txt`: 6,957,983 damage facts
+Two things came out of reading one capture's numbers against another's (the 7 M-fact beta-grammar capture: 6,957,983 damage facts
 and 3,430,154 heal facts). One is a real defect that is now fixed. The other was never a defect at all — it was a probe I ran
 wrong, and it is recorded here because the same wrong measurement was drawn twice in this session and would have shipped a
 branch
@@ -11559,27 +11572,25 @@ at all. Pushed through the real pipeline the shape was always captured — by th
 between "by" and a trailing `'s` as the attacker:
 
 ```
-[Sun Nov 23 18:43:49 2025] Waxwork Abolishion is pierced by Piemastaj's thorns for 154597 points of non-melee damage.
-  → fact: attacker "Piemastaj", defender "Waxwork Abolishion", total 154597
+[Sun Nov 23 18:43:49 2025] Waxwork Abolishion is pierced by <owner>'s thorns for 154597 points of non-melee damage.
+  → fact: attacker "<owner>", defender "Waxwork Abolishion", total 154597
 ```
 
 credited straight to the raid member whose name the possessive carries, with no `+Pets` detour. The line names
-Piemastaj as attacker and Waxwork Abolishion as defender; the boss does not own that damage.
+that owner as attacker and Waxwork Abolishion as defender; the boss does not own that damage.
 
 **Victims are named in groups, and self is a group.** The same capture made the identity hover say two wrong things. A
 raider's row
-can carry raid-side facts that are all *herself* (`Bjpotratz` on `xegony-2`: 61 of them, every one `Bjpotratz hit Bjpotratz
-for N
-points of fire damage by Corona Beam Refraction X.`) and the clause read **"Damaged players"** — my own first answer to the
-operator
+can carry raid-side facts that are all *herself* (one raider's row on the 4.7 M-line capture holds 61 of them, every one
+``<name> hit <name> for N points of fire damage by Corona Beam Refraction X.``) and the clause read **"Damaged players"** — my own
+first answer to the operator
 was built on reading that literally, and it was wrong twice over: the other 10,642 of that name's facts hit monsters, and the
-"raid-side pet" I claimed it was beating on (`Spitetangle`) reads **Npc at Certain via `R1-target`** and spends 4,434 facts
+"raid-side pet" I claimed it was beating on reads **Npc at Certain via `R1-target`** and spends 4,434 facts
 beating
 players, which is exactly why R15's friendly-fire veto never let it be claimed ours (that tally counts zero-total attempts too —
 `agg.Friendly > 0` would have caught it only because the vetoes count misses). Pets were the other lie: they were folded into
-"players" though a capture is full of them (`Ashenback` spends 798 facts on pets; `Waxwork Abolishion hits Sancus`s pet for
-37072
-points of damage.` is an ordinary line). So the clause table is closed at **eight sentences** — Players / NPCs / Pets, their
+"players" though a capture is full of them (one mob spends 798 facts on pets; ``<boss> hits <owner>`s pet for 37072 points of
+damage.`` is an ordinary line). So the clause table is closed at **eight sentences** — Players / NPCs / Pets, their
 three
 two-way pairs, all three together, and **"Damaged Itself"** for a name whose only victim is itself. Self is counted
 separately from
@@ -11593,11 +11604,11 @@ its
 those 643
 rows, 113 say "Damaged Players", 28 name all three groups, and the biggest pet-victim rows are `Tallongast, The Egg` (9,982
 facts on
-pets), `The Colossus of Skylance` (5,434) and `Xanzerok` (2,783). Self-hits are common (Cuddls 783, Fawntemplar 742) but **no
+pets), `The Colossus of Skylance` (5,434) and `Xanzerok` (2,783). Self-hits are common (one pet 783 facts, another 742) but **no
 beta row
 is self-only**, which is the point: "Damaged Itself" is reserved for a name with nothing else to say, which is what
-`Bjpotratz` was on
-`xegony-2`.
+that placeholder was on
+the second raid capture.
 
 **What re-parsing an old capture shows.** The familiar "Reverse DS" row with the same points, but no invented player
 identity; hovers that say Pets or Itself instead of Players; and nothing at all different about thorns damage, because nothing
@@ -11641,7 +11652,7 @@ public const byte LineDerivedFlagMask = FlagAttackerIsSpell | FlagOwnerInLine;  
 public const byte LineDerivedFlagMask = FlagOwnerInLine;                        // heal
 ```
 
-**Historical reachability census**, `eqlog_Kizant_xegony-2.txt` (467 MB): **546,376 damage facts** carried
+**Historical reachability census**, the 4.7 M-line raid capture (467 MB): **546,376 damage facts** carried
 `OwnerInLine`, while **0 of 1,243,469 heals** carried it because the old healer grammar rejected possessive pet names.
 That zero is no longer the rule: `Reisil`s pet healed itself …` now records the pet as healer and sets the owner-in-line
 bit. `FactFlagLawTest.APossessivePetHealLineReachesAFactUnderThePetsOwnName` pins this, and "Every dropped heal line,
@@ -11681,7 +11692,7 @@ only difference between runs is the code under test — ingest a capture through
 holding both fact tables, then report four things: retained heap (`GC.GetTotalMemory(forceFullCollection: true)`),
 allocation **volume** (`GC.GetTotalAllocatedBytes`), per-generation collection counts, and `Unsafe.SizeOf` of both fact
 rows. Peak process size was sampled from outside every 250 ms (summed RSS of the test host). Release configuration,
-one machine, one capture: `eqlog_Kizant_xegony-2.txt`, 467 MB, 4,707,447 lines. Two runs per end of the range.
+one machine, one capture: the 4.7 M-line raid capture, 467 MB, 4,707,447 lines. Two runs per end of the range.
 
 | metric | baseline `c1c034e8` | HEAD `c8e9b487` | delta |
 |---|---|---|---|
@@ -11820,7 +11831,7 @@ app uses X".
 ## Where ingest time and retained memory actually go, ablated at HEAD
 
 The perf-batch question ("are we closer to a faster load or a smaller footprint?") cannot be answered from the batch
-alone — it needs the shape of what is left. So one temporary probe ran the same 467 MB capture (`eqlog_Kizant_xegony-2.txt`,
+alone — it needs the shape of what is left. So one temporary probe ran the same 467 MB capture (the 4.7 M-line raid capture,
 4,707,447 lines) through a ladder of ablations in Release, each reporting wall time, allocation volume and retained heap
 after EOF. The probe is deleted; recreate it as a `[TestMethod]` reading `ZZ_AB_LOG`/`ZZ_MODE` with these modes — that is
 the re-measure command, and the numbers below are worthless without it (they are one machine, one capture).
@@ -11930,7 +11941,7 @@ the 54.6 MB the compaction pass above existed only to hand back. A capacity hint
 instead of rows, so an empty capture holds zero fact bytes. `CompactRows` keeps its policy but has nothing left to trim.
 
 **The tax, measured before it was paid back.** Indexing a chunked store through the reader costs one bounds check plus a
-shift/mask per row instead of a flat span the JIT can hoist checks out of. Same capture (`eqlog_Kizant_xegony-2.txt`,
+shift/mask per row instead of a flat span the JIT can hoist checks out of. Same capture (the 4.7 M-line raid capture,
 2,286,368 facts / 1,247,984 heals), flat vs chunked, same machine:
 
 | | flat | chunked, row-at-a-time | chunked, slice walk |
@@ -11990,7 +12001,7 @@ A span/ref already handed out keeps its array alive after eviction. `EstimatedBy
 decoded arrays;
 it does not claim to measure arrays still held by external readers or garbage awaiting collection.
 
-Re-measured by `ColdChunkRealLogTest` on `eqlog_Kizant_xegony-2.txt`, including classification, projection and whole-capture
+Re-measured by `ColdChunkRealLogTest` on the 4.7 M-line raid capture, including classification, projection and whole-capture
 materialization:
 **damage 52.3 MB of row payload → 22.3 MB total table estimate (8.8 MB backing); heals 28.6 → 7.0 MB (3.2 MB backing)** after
 normal reads.
@@ -12012,7 +12023,7 @@ The immutable array is encoded outside the publication lock; the representations
 Reading a cold chunk decodes it back (same rows, same ordinals); this is invisible below the addressing door
 (`At`/`RefAt`/`FactsIn`).
 
-**The format was chosen by candidate measurement**, over `eqlog_Kizant_xegony-2.txt` (2,286,368 rows, 52.3 MB of row bytes):
+**The format was chosen by candidate measurement**, over the 4.7 M-line raid capture (2,286,368 rows, 52.3 MB of row bytes):
 
 | layout | blob | ratio | encode (34-35 chunks) |
 |---|---|---|---|
@@ -12108,7 +12119,7 @@ measured on identical bodies, which is what makes the comparison below a compari
 
 The question was "faster without giving up much", and the answer is **level 7**, now the one dial in `FactChunkCompression`
 so the two
-lanes of one capture always move together. Measured on `eqlog_Kizant_xegony-09-03-26.txt` (4,832,103 damage facts / 2,670,809
+lanes of one capture always move together. Measured on the 10 M-line raid-night capture (4,832,103 damage facts / 2,670,809
 heals,
 73 damage + 81 heal cold chunks): real chunk bodies were taken out of the finished store, run through production `Encode`,
 inflated back
@@ -12183,7 +12194,7 @@ a future re-measurement (on a real store body, if ever worth it) will reuse.
 
 ## The room a load reserves before it reads, and what parallelism would cost
 
-Two questions got measured on the same capture (`eqlog_Kizant_xegony-09-03-26.txt`, 998 MB, 10,015,348 lines), because
+Two questions got measured on the same capture (the 10 M-line raid-night capture, 998 MB, 10,015,348 lines), because
 "make loading faster" and "make loading use less memory" point at each other.
 
 **Reserve.** Both fact tables took their constructor defaults (65,536 / 16,384 slots) and doubled from there, so the
@@ -12192,7 +12203,7 @@ load ended with 4,832,102 damage facts in 8,388,608 slots (268 MB for 155 MB of 
 doublings that got there. `FactCapacity` now sizes both arrays from the file's length up front — one damage fact per
 ~210 bytes, one heal per ~380, +15 %, clamped at 8.4 M / 4.2 M slots — which puts that capture at 175 MB + 97 MB of
 slots instead of 268 MB + 134 MB (**−131 MB**) and skips the copies. The densities come from two captures seven months
-apart (`eqlog_Kizant_xegony-2.txt` measures 1/204 B and 1/375 B, this one 1/206 B and 1/374 B), which is why a constant
+apart (the 4.7 M-line raid capture measures 1/204 B and 1/375 B, this one 1/206 B and 1/374 B), which is why a constant
 is trusted at all; the margin encodes which error is cheaper, since one fact past capacity *doubles*, so a 1 % miss
 costs 100 % more slots while an overshoot costs its overshoot and is handed back by `CompactRows` at end of file. The
 failure mode is honest and stated: an oddly chat-dominated gigabyte precommits ~175 MB it does not need, bounded by the
@@ -12543,7 +12554,7 @@ starts an empty token. A clever scanner that skipped double spaces would shift e
 empty-skip), and `ParseUInt` against the original implementations over a corpus plus seeded fuzz.
 
 **Validation**: a temporary gated oracle dumped every damage record (attacker, defender, type, subtype, total, mask,
-owner), death and taunt in event order for **all 19 real captures** (`local/logs/live` ×13, `local/logs/emu` ×6) before
+owner), death and taunt in event order for **all 19 real captures** (the live corpus ×13, the emu corpus ×6) before
 and after the migration: **byte-identical on every capture**, Debug and Release alike. The gate is disposable-by-law and
 was deleted; LineWordsTest stays as the permanent pin.
 
@@ -12598,7 +12609,7 @@ death/taunt in event order plus an end-of-run store walk of SpellCast (with the 
 flag), ReceivedSpell, Zone and Special actions — ran byte-identical across all 13 live and all 6 emu captures on both
 sides of the cast+heal step. A second oracle dedicated to misc's observable surface — resist/mez/WHO/looter/companion/
 charm events, the Resist/Loot/Random/MezBreak stores in insertion order, NPC resist stats, and every verified name's
-class lane — ran byte-identical across 4 live captures (including the resist-dense Incogitable raid) and all 6 emu
+class lane — ran byte-identical across 4 live captures (including the resist-dense the name-heavy capture raid) and all 6 emu
 captures. Coverage it actually exercised: 2,722 resist events, 30,256 loot records, 40 random rolls, 453 mez breaks,
 769 WHO roster lines, 57 companion calls, 17 charm events, 416 NPC resist-stat rows. The unit suite (2,042) stayed
 green at every step.
@@ -12612,7 +12623,7 @@ AND materialize the array. These are pipeline-oracle walls (parse + derive + sto
 
 The question worth answering for people on old hardware is not "how many bytes does a load allocate" but **"does collection
 ever stop a thread that has to keep a cadence — i.e. the UI thread mid-fight"**. Measured with a temporary probe (run over a
-90 MB slice and then over `eqlog_Kizant_xegony.txt`, pinned to **two cores** with `taskset -c 0,1` to model a weak laptop;
+90 MB slice and then over the 6 M-line raid capture, pinned to **two cores** with `taskset -c 0,1` to model a weak laptop;
 real load through `PipelineHarness`, real `LogProcessor` consumer for the tail, real `ClassificationRules`/`FightProjection`
 lanes; deleted once these numbers landed):
 
@@ -12727,7 +12738,7 @@ change across all four parsers rather than a threading fix.
 ## The Windows field run: what a 951 MB load costs, and what it no longer costs
 
 The operator ran the reader-off-the-UI-thread build on the machine that reported the freezes, with `PerfReport=True` and
-`PerfStallMs=150`, over **`eqlog_Kizant_xegony-09-03-26.txt`** — whose local reference copy measures
+`PerfStallMs=150`, over **the 10 M-line raid-night capture** — whose local reference copy measures
 **997,656,755 bytes / 10,015,348 lines = 99.6 bytes per line**, so every figure below can be divided by a known denominator.
 
 **The load left the UI thread, and the monitor was watching while it happened.** Every open printed
@@ -12935,9 +12946,9 @@ gate is disposable, its numbers live here):
 
 | capture | heal mask values seen | OR of positives |
 |---|---|---|
-| `eqlog_Kizant_xegony-09-20-25.txt` (663 MB) | −1 ×906,591 · 2 ×185,895 · 6 ×185,526 · 3 ×3,858 · 7 ×3,834 · 1 ×2,687 | **0x7** |
-| `eqlog_Kizant_xegony-8-20-23.txt` | −1, 1, 2, 3, 6, 7 — same set | **0x7** |
-| `eqlog_Ikkydruid_thj.txt` (EMU/TSS) | **0 on all 22,703 heals** | 0x0 |
+| the three-hour raid capture (663 MB) | −1 ×906,591 · 2 ×185,895 · 6 ×185,526 · 3 ×3,858 · 7 ×3,834 · 1 ×2,687 | **0x7** |
+| the older-revision raid capture | −1, 1, 2, 3, 6, 7 — same set | **0x7** |
+| the emulator TSS capture (EMU/TSS) | **0 on all 22,703 heals** | 0x0 |
 
 So a heal mask is Twincast(1) | Crit(2) | Lucky(4) and nothing else, while the same field on **damage** reaches 0xFFF
 (Flurry 1024, Slay 256, Doublebow 512 appear by the hundred thousand) — which is why damage keeps its `short` and heal does
@@ -12974,12 +12985,12 @@ records field-for-field — including `Type`, `ModifiersMask` and the timestamp 
 end to end without a new line of assertion.
 
 **Verification beyond the suite (Linux, this box)**: `CaptureReproducibilityTest` twice over
-`eqlog_Kizant_xegony-8-20-23.txt` (495 MB) and once over the EMU capture `eqlog_Ikkydruid_thj.txt` with `EQLP_EMU=1`, and
+the older-revision raid capture (495 MB) and once over the EMU capture the emulator TSS capture with `EQLP_EMU=1`, and
 `IncrementalClassificationTest.CarriedPassMatchesAFullReplayOnRealLog` on the live capture — all executed, none skipped.
 
 **The guards answer zero on real traffic — and say so when they don't.** Measured over two captures (a throwaway probe,
-deleted once it reported): `eqlog_Kizant_xegony-8-20-23.txt` — 3,635,724 facts, 140,270 heals → clock clamps **0**, masks
-beyond the byte **0**, sentinel collisions **0**, unknown heal labels **0**; `eqlog_Ikkydruid_thj.txt` (EMU) — 1,498,088
+deleted once it reported): the older-revision raid capture — 3,635,724 facts, 140,270 heals → clock clamps **0**, masks
+beyond the byte **0**, sentinel collisions **0**, unknown heal labels **0**; the emulator TSS capture (EMU) — 1,498,088
 facts, 22,703 heals → the same four zeros. They are not merely counters in a test build: `CombatCapture` resets them per
 capture and the session's first derive pass appends them to its one Info line (`… | N fact value(s) did not fit their field`)
 **only when N is non-zero**, so a normal log carries no extra text and a weird one carries the sentence that explains a
@@ -13004,14 +13015,14 @@ sat in the identity column reading **NPC**, which by this app's own vocabulary d
 
 **R24-petslot** closes the gap with a fact a damage line states without saying it: some spells can only be aimed at a
 pet, so when one of them lands, the name in the defender slot is somebody's summon. The fixture line is verbatim from
-`eqlog_Incogitable_xegony.txt`:
+the name-heavy raid capture:
 
 ```
-[Sat Jan 04 16:25:05 2025] Wanabe hit Fred for 176000 points of unresistable damage by Elemental Conversion VI.
+[Sat Jan 04 16:25:05 2025] <owner> hit <pet> for 176000 points of unresistable damage by Elemental Conversion VI.
 ```
 
-Fred is a shaman's wolf with a custom name. No line in that capture ever writes ``Wanabe`s pet``, so R5's possessive
-sweep cannot reach him; the target frame prints NPC for him. What settles it is the spell data: Elemental Conversion's
+The defender is a shaman's wolf with a custom name. No line in that capture ever writes ``<owner>`s pet``, so R5's possessive
+sweep cannot reach it; the target frame prints NPC for it. What settles it is the spell data: Elemental Conversion's
 target is **Pet (14)** — the game's own statement of what that damage can land on.
 
 **The trap in the lookup.** `IsPetSlotSpell` asks `GetSpellByName`, *not* the `GetDamagingSpellByName` the spell-feedback rule uses: Elemental Conversion's `Damaging` column is **0** in this build's spells.txt while the client
@@ -13021,18 +13032,18 @@ ship answers null — silent, never guessed.
 ### The census that makes the reading sound (and the one that doesn't)
 
 An earlier idea, "a spell whose `spells.txt` Target is Pet/Pet2 landed here, so this name is a pet", was **refused on
-measurement**: over Incogitable those 65 candidate names read Pet 26 / **Player 17 (including the raider Beorun)** /
-Npc 13 / Unknown 9. That measurement stands, and it is the *reading* that was wrong rather than the fact: the 2,125 DB
+measurement**: over the name-heavy capture those 65 candidate names read Pet 26 / **Player 17 (one of them a raider who casts a
+pet-only spell)** / Npc 13 / Unknown 9. That measurement stands, and it is the *reading* that was wrong rather than the fact: the 2,125 DB
 rows with a pet target are mostly **beneficial** pet buffs (`Aegis of Calliav`, pet charms), whose names appear in heal
 and buff text beside raid members. Filtered to what a **damage line** can state, the recognizer agreed with every
 defender in both captures examined:
 
 | capture | damage facts on a pet-target spell | damage | defenders that were article-shaped mobs | defenders any `Targeted (Player)` frame named |
 |---|---|---|---|---|
-| eqlog_Incogitable_xegony.txt (3.57 M lines) | 14 | 2,157,395 | **0** | **0** |
-| eqlog_Kizant_xegony-01-06-24.txt (7.44 M lines) | 61 | 5,290,403 | **0** | **0** |
+| the name-heavy raid capture (3.57 M lines) | 14 | 2,157,395 | **0** | **0** |
+| the 7.4 M-line raid capture (7.44 M lines) | 61 | 5,290,403 | **0** | **0** |
 
-The defenders are custom summon names: Fred, Joann, Puksuu, Magesrop, Stormbringer, Bofa, Wholewheat, Remini, Gasket.
+The defenders are custom summon names — nine of them, none article-shaped and none carrying its owner's name.
 Spells involved: Elemental Conversion (30 and 13 hits), Valiant Symbiosis (17), Relentless Symbiosis (5), Warder's
 Gift XIV–XVI (9). Across the whole local corpus, Elemental Conversion alone prints 2–81 hit lines per capture
 (162,990 to 16,524,000 damage) in nine of them.
@@ -13040,7 +13051,7 @@ Gift XIV–XVI (9). Across the whole local corpus, Elemental Conversion alone pr
 **Retracted before anything else is quoted from this chapter**: a figure carried into the discussion that opened this
 work — `'Zeus'`, `Ammeren's Elemental Conversion`, 20,023,844 — exists in no local capture. `grep` finds the string
 `Ammeren's Elemental Conversion` nowhere; EC only ever appears in the shape above, with the *rank* in the spell slot
-and no possessive. The numbers here come from grep over `local/logs/` and from the pipeline, not from that row.
+and no possessive. The numbers here come from grep over the local corpora and from the pipeline, not from that row.
 
 ### How the precedence actually works, since "Certain" was never the whole story
 
@@ -13065,7 +13076,7 @@ winning one:
 
 Cost note: the recognizer runs on **one damage line's spell slot** (a dictionary probe beside the existing eye check),
 never per fact and never inside the identity walk — the standing lesson that an `IdentityAt` in the fact loop costs
-0.2 s a pass does not have. Claims are pool-gated: 8 names on Incogitable, ~10 on Kizant-01-06-24.
+0.2 s a pass does not have. Claims are pool-gated: 8 names on the name-heavy capture, ~10 on the 7.4 M-line capture.
 
 ### Damage our own side earns nothing
 
@@ -13076,13 +13087,13 @@ only a **charmed mob** keeps its damage — genuinely fought enemies the charm t
 totals behind that exemption. Friendly fire already dropped raider-on-raider and raider-on-mercenary; own pets were the
 last raid-side defender that earned, whether ownership came from R5's possessive sweep, R18's heal breadth,
 petmapping.txt or the new R24 sighting. That answers the stray-damage question in the same stroke: an accidental swing
-onto somebody's summon is not output either — on Incogitable Elemental Conversion is only 2.15 M of the 107.9 M that
+onto somebody's summon is not output either — on the name-heavy capture Elemental Conversion is only 2.15 M of the 107.9 M that
 stopped earning.
 
 The fact is **captured and merely uncredited**; deleting it from the capture would be a different and wrong decision,
 and `OurPetTest`/`PetSlotSpellTest` assert both halves.
 
-**A/B over one real capture** (`eqlog_Incogitable_xegony.txt`, 1,901,078 facts, same binary shape, HEAD `93a5b0f5`):
+**A/B over one real capture** (the name-heavy raid capture, 1,901,078 facts, same binary shape, HEAD `93a5b0f5`):
 
 | | fight rows | Σ row damage | names reading Pet via R24 |
 |---|---|---|---|
@@ -13109,7 +13120,7 @@ its own assertions hold.
 ### Pet tanking: the Show Pets option loses its input
 
 A comparison with tag `2.4.1` reported that ``Tunky`s pet`` appears in Damage Summary but never in Tanking Summary,
-even with **Show Pets** enabled. A disposable headless replay of `local/logs/live/eqlog_Kizant_xegony-tunky.txt`
+even with **Show Pets** enabled. A disposable headless replay of the pet-swing raid capture
 parsed **392 incoming combat records totaling 18,818,260 damage**, all from **Tallongast, The Egg**. All 392
 survive as damage facts, and classification correctly answers Pet / `IsOurPetAt = true`. Before the repair,
 projection routed every one to `FactTarget.Neither`; the tanking index therefore contained **zero** of that damage.
@@ -13165,14 +13176,14 @@ name at 19 for Player, 14 / 15 for NPC), joined to the capture's final verdicts:
 
 | Capture | `Targeted (Player)` lines | `Targeted (NPC)` lines | names framed P / N | name pool | reading Player | framed share |
 |---|---:|---:|---|---:|---:|---:|
-| `eqlog_Incogitable_xegony.txt` (343 MB) | 439 | 6,346 | 71 / 527 | 2,785 | 534 | **13.3 %** |
-| `eqlog_Kizant_beta.txt` (343 MB) | 15 | 45 | 10 / 24 | 377 | 51 | 19.6 % |
+| the name-heavy raid capture (343 MB) | 439 | 6,346 | 71 / 527 | 2,785 | 534 | **13.3 %** |
+| the beta-grammar capture (343 MB) | 15 | 45 | 10 / 24 | 377 | 51 | 19.6 % |
 
-- **The weight is not the problem.** With the rule book applied to `eqlog_Incogitable_xegony.txt`, `R1-target` is the
+- **The weight is not the problem.** With the rule book applied to the name-heavy raid capture, `R1-target` is the
   winning claim for 29 names at Certain (`Player`) and 518 at `TargetedNpcStrength` (the NPC half of the same rule id),
   and the whole capture's census is Unknown 1,124 / Player 737 / Npc 644 / Merc 16 / Pet 162 / Spell 102.
-- **No name in either capture carries both frames** (raw log count: player-only 71 / npc-only 527 on Incogitable, 10 / 24
-  on Kizant_beta), so a count-based tie-break — the obvious fix for "one NPC frame buries a thousand Player frames" —
+- **No name in either capture carries both frames** (raw log count: player-only 71 / npc-only 527 on the name-heavy capture, 10 / 24
+  on the beta capture), so a count-based tie-break — the obvious fix for "one NPC frame buries a thousand Player frames" —
   buys exactly zero names. The `R1-conflict` branch stays as defence against a shape these logs never print.
 - **Coverage is the constraint.** A target frame prints only when somebody aims, so it records the local player's clicks,
   not the raid: 439 lines over 71 names, in a capture whose Player column ends up at 737. The lanes that fill it are
@@ -13199,31 +13210,31 @@ The set is the one `HealingValidator` has used for years as the healing board's 
 
 | Capture | bucket | lines | landed | distinct casters |
 |---|---|---:|---:|---:|
-| Incogitable (343 MB) | 8 Targetae | 81,683 | 882,706,341 | 23 |
-| Incogitable | **45 Targetringae** | **19,905** | **356,738,939** | 43 |
-| Incogitable | 36 Casterpbplayers | 10,620 | 9,470,958 | 8 |
-| Incogitable | 41 Targetgroup (+Mgb) | 43,005 (2,521) | 217,361,489 (83,226,086) | 91 (24) |
-| Incogitable | 3 Castergroup (+Mgb) | 23,653 (3,359) | 478,926,972 (95,837,704) | 149 (34) |
-| Incogitable | 5 Singletarget | 78,461 | 5,392,845,267 | 352 |
-| Kizant_beta (343 MB) | 8 Targetae | 93,462 | 978,776,287 | 6 |
-| Kizant_beta | **45 Targetringae** | **47,286** | **310,061,037** | 7 |
-| Kizant_beta | 36 Casterpbplayers | 58,189 | 90,237,005 | 9 |
-| Kizant_beta | 5 Singletarget | 437,798 | 1,425,971,690 | 125 |
+| the name-heavy capture (343 MB) | 8 Targetae | 81,683 | 882,706,341 | 23 |
+| the name-heavy capture | **45 Targetringae** | **19,905** | **356,738,939** | 43 |
+| the name-heavy capture | 36 Casterpbplayers | 10,620 | 9,470,958 | 8 |
+| the name-heavy capture | 41 Targetgroup (+Mgb) | 43,005 (2,521) | 217,361,489 (83,226,086) | 91 (24) |
+| the name-heavy capture | 3 Castergroup (+Mgb) | 23,653 (3,359) | 478,926,972 (95,837,704) | 149 (34) |
+| the name-heavy capture | 5 Singletarget | 78,461 | 5,392,845,267 | 352 |
+| the beta capture (343 MB) | 8 Targetae | 93,462 | 978,776,287 | 6 |
+| the beta capture | **45 Targetringae** | **47,286** | **310,061,037** | 7 |
+| the beta capture | 36 Casterpbplayers | 58,189 | 90,237,005 | 9 |
+| the beta capture | 5 Singletarget | 437,798 | 1,425,971,690 | 125 |
 
-So the AE/group set carries **27.3 %** of Incogitable's heal lines and **19.3 %** of Kizant_beta's. The table does say
+So the AE/group set carries **27.3 %** of the name-heavy capture's heal lines and **19.3 %** of the beta capture's. The table does say
 "this cast healed a ring", including 45 specifically, and Rk.-level splashes (`Flourishing Splash Rk. II`, `Splash of
 Heroism Rk. III`, `Issuance of Eminence Effect III`) and `Spiritual Shower/Surge` are all in it. What it does NOT say is
 raid-wide: Target is 0 on 61,344 of ~63,000 table rows, and every raid-wide heal a modern client writes sits in that
 zero (`Summer's Deluge Rk. III`, `Mark of the Righteous XIV`, `Divine Interstition Rk. III`).
 
 **Why it cannot name the CASTER: these spells are cast from the creature side too.** Counting AE/group heal lines whose
-caster is in `npcs.txt` or carries a `Targeted (NPC)` frame: **11,613 lines on Incogitable** (`An Alaran spirit soother`,
+caster is in `npcs.txt` or carries a `Targeted (NPC)` frame: **11,613 lines on the name-heavy capture** (`An Alaran spirit soother`,
 `A bloodbone mender`, `A fiery scrykin` self-healing with `Elixir of Benevolence`, `Rallosian Goblin Shaman`) and **0 on
-Kizant_beta**. Some of those shapes are bots the merc table has not been told about yet; the rest are creatures. Either
+the beta capture**. Some of those shapes are bots the merc table has not been told about yet; the rest are creatures. Either
 way, a rule keyed on the caster claims them — which opens fight-list rows for them and credits their damage raid-side.
 
 What the slot IS good for, in priority order: (1) it is already the board's AE-heal dial (`HealingValidator`) and stays
-that; (2) **de-duplicating heal-edge arithmetic** — `Spiritual Surge V Rk. III` is 91,779 of Kizant_beta's 1,082,698
+that; (2) **de-duplicating heal-edge arithmetic** — `Spiritual Surge V Rk. III` is 91,779 of the beta capture's 1,082,698
 heal lines (8.5 %) from four casters, so a threshold that counts ROWS counts one ring cast as twenty heal acts; (3) at
 most a gated identity signal, priced honestly: "AE/group cast whose healed set holds ≥2 names already Strong raid-side,
 name not NPC-shaped" buys **~1–2 names per capture** (`Amengi`) at ~80 % precision. Un-gated it buys 51 names and is
@@ -13238,9 +13249,9 @@ somebody standing where you stand. Priced against a yardstick containing **no he
 (Player)` frame (person), a possessive name or a merc-table name (player-side), and — separately, because a bare
 custom pet name prints `Targeted (NPC)` too — the creature table / R14's article shape (creature).
 
-Precision on the healed side, lines with a yardstick verdict (`eqlog_Incogitable_xegony.txt` / `eqlog_Kizant_beta.txt`):
+Precision on the healed side, lines with a yardstick verdict (the name-heavy raid capture / the beta-grammar capture):
 
-| Spell-data Target of the heal | Incogitable person / creature | Kizant_beta person / creature |
+| Spell-data Target of the heal | the name-heavy capture person / creature | the beta capture person / creature |
 |---|---|---|
 | 8 `Targetae` | 36,151 / 10 → **100.0 %** | 43,225 / 21 → **100.0 %** |
 | 45 `Targetringae` | 8,180 / 32 → **99.6 %** | 21,772 / 25 → **99.9 %** |
@@ -13255,24 +13266,24 @@ So 8, 45, 41 and plain 3 are **more** reliable than a single-target heal, and th
 drain) is 0 %. `3 + Mgb` is the exception at 84 %: mass-group-buff casts land on creature groups.
 
 The premise "an NPC cannot group with players" held in one direction and not the other: **mob-cast group/AE heal lines =
-0** on Kizant_beta, **11,613** on Incogitable (`An Alaran spirit soother`, `A bloodbone mender`, `A fiery scrykin`
+0** on the beta capture, **11,613** on the name-heavy capture (`An Alaran spirit soother`, `A bloodbone mender`, `A fiery scrykin`
 self-healing with `Elixir of Benevolence`). A cast's shape therefore says nothing about its caster; it says a great deal
 about who was standing in the ring.
 
 What it would buy, gated: claim a still-**Unknown** healed name when **≥2 distinct proven raid-side casters** group/AE'd
-it, refusing article-shaped and `npcs.txt`-listed names. Unplaced candidates reached: **229 names** on Incogitable (16
-article-shaped, 6 listed → excluded) and 19 on Kizant_beta (3 + 3). The safe bar reads like a raid roster —
-`Lafayette`, `Kabartik`, `Umaja`, `Harpo` at 18 distinct proven healers each, `Amengi` at 16. Its failure modes are
+it, refusing article-shaped and `npcs.txt`-listed names. Unplaced candidates reached: **229 names** on the name-heavy capture (16
+article-shaped, 6 listed → excluded) and 19 on the beta capture (3 + 3). The safe bar reads like a raid roster —
+the four safest names sit at 18 distinct proven healers each and the fifth at 16. Its failure modes are
 visible too and are exactly the standing law: `A greedy wolf` (9 casters), `A bramble sentinel`, `A ravenous wolf`,
-`Strangle pet` — **raid AoE heals water the mob stack**, which is why R15 stamps Medium, not Strong, and why this rule
+and a ``<spell word> pet`` shape — **raid AoE heals water the mob stack**, which is why R15 stamps Medium, not Strong, and why this rule
 must stay under `TargetedNpcStrength` (65) and keep refusing creature shapes.
 
 Re-measured **with the rule book applied** (see the harness law below), so "unplaced" means every rule had its say:
 
 | Capture | Unplaced names a group/AE cast from a proven raid caster reached | same, ≥2 distinct proven casters | same, single-target heals only |
 |---|---:|---:|---:|
-| Incogitable | 170 | **40** (244 lines) — all bare-shaped, 0 article, 0 in `npcs.txt` | 68 → 12 (`Enchanted Armor Mender`, `Nihil Shaman`: bot/mob shapes) |
-| Kizant_beta | 11 | **2** (`Mgsk` 17 casters / 1,529 lines; `Strangle pet` a false positive) | 74 → 14 (same mob shapes) |
+| the name-heavy capture | 170 | **40** (244 lines) — all bare-shaped, 0 article, 0 in `npcs.txt` | 68 → 12 (`Enchanted Armor Mender`, `Nihil Shaman`: bot/mob shapes) |
+| the beta capture | 11 | **2** (one name at 17 casters / 1,529 lines; one ``<spell word> pet`` shape, a false positive) | 74 → 14 (same mob shapes) |
 
 So the group/AE arm reaches three times the names the single-target arm does at the same bar, and its list stays
 player-shaped while single-target's fills with creature shapes — which is the answer to "what about single-target":
@@ -13280,7 +13291,7 @@ player-shaped while single-target's fills with creature shapes — which is the 
 Target-0 rows keep today's R15 gate unchanged**; `6 Self` and the lifetap/reverse-shield shapes (`42 Directionae`,
 measured 0 % person) are excluded outright because the healed name IS the caster, so they restate an existing verdict;
 `3 + Mgb` (84.4 %) stays out; pet-slot heals {14, 38} claim nothing and keep riding the ownership law. A bar of ≥3
-distinct casters keeps `Mgsk` (17) and drops `Strangle pet` (2) — the dial to tune when it is built.
+distinct casters keeps the 17-caster name and drops the ``<spell word> pet`` shape (2) — the dial to tune when it is built.
 
 **THE HARNESS LAW this measurement learned the hard way (2026-11).** `PipelineHarness.RunFileDerived` returns a timeline
 that `RegistrySeed.Apply` has seeded and **nothing else**: no rule stage has run, so `IdentityAt` answers from saved
@@ -13839,7 +13850,7 @@ the chart's repaint signal can no longer vanish or double silently) and **three 
 they do not ask the capture again. Invariants run alongside so a diff has a meaning: raid Total = Σ displayed rows, an
 aggregate row = Σ its children, both lists ordered by Total desc, `% Total` accounts for 100 %, and Dps = Total / seconds.
 
-**Measured cost that motivates it** (the retired `EQLP_DERIVE_COST` gate over `local/logs/live/eqlog_Incogitable_xegony.txt`,
+**Measured cost that motivates it** (the retired `EQLP_DERIVE_COST` gate over the name-heavy raid capture in the live corpus,
 1,901,078 facts /
 4,646 rows): materialize **704-831 ms** versus whole board **3,729-3,840 ms** over 1,720,467 outcomes — about
 **1.75 µs per outcome**, for what is "add a few counters"; small windows are 1-20 ms, so the enemy is the per-record
@@ -13990,7 +14001,7 @@ annotations directive is a **public-visible change**, so the new fields were dec
 
 ## Where a board build's time actually goes
 
-Three boards, one set of laws, and the phase table that says so. Measured on `local/logs/live/eqlog_Incogitable_xegony.txt`
+Three boards, one set of laws, and the phase table that says so. Measured on the name-heavy raid capture in the live corpus
 (1,901,078 damage facts, 403,740 heals, 4,646 rows) through a **whole-capture selection** — 4,452 fights, 1,720,467 outcomes,
 414 players — through `MeterBoardCostRealLogTest`, since retired with the other load probes, which printed each board's
 `StatsBuildTrace.Stage` phases beside its totals. Three passes, ranges shown because that is what repetition gave:
@@ -14092,7 +14103,7 @@ What the phase does *not* need is queueing: `SummaryBuildGate` already runs one 
 the queued
 one, so live churn cannot stack work — it can only make each change cost a full recount. The field numbers say the phantom
 triggers are
-gone and what is left is that single honest cost (`eqlog_Kizant_xegony-09-03-26.txt`, Windows, one Select All of 708 rows
+gone and what is left is that single honest cost (the 10 M-line raid-night capture, Windows, one Select All of 708 rows
 produced exactly
 one build per board, no `ContentMoved` follow-up):
 
@@ -14124,10 +14135,10 @@ that would never
 be seen in play.
 
 ```
-raid    eqlog_Kizant_xegony-09-03-26.txt  4,832,103 facts / 323 rows
+raid    the 10 M-line raid-night capture  4,832,103 facts / 323 rows
   5s window   tail  4,817 facts → 128 rows touched (39.6%) → walks 3,870,510 = 80.1%  saved ≈ 20%
  30s window   tail 25,919        → 134 rows touched (41.5%) → walks 3,902,576 = 80.8%  saved ≈ 19%
-group eqlog_Roper_thj.txt                4,356,144 facts / 1,739 rows
+group the 790 MB emulator group capture                4,356,144 facts / 1,739 rows
   5s window   tail     61 facts →  12 rows touched ( 0.7%) → walks 2,768,973 = 63.6%  saved ≈ 36%
  30s window   tail    115        →  16 rows touched ( 0.9%) → walks 2,838,132 = 65.2%  saved ≈ 35%
 ```
@@ -14151,7 +14162,7 @@ same pain needs no counting at all: keep the previous board on screen while a ne
 
 ### Retiring probes that no longer protect production
 
-The test audit removed three gated probes after executing them once more on `eqlog_Incogitable_xegony.txt`.
+The test audit removed three gated probes after executing them once more on the name-heavy raid capture.
 Their source is preserved at commit `a843c6c7`, not as runnable commands in the current suite:
 
 - `RowReuseCeilingProbeTest` had no correctness assertions. Its final run counted 1,901,078 facts over 1,023 attacker names;
@@ -14218,7 +14229,7 @@ measurements settled it: what an applied change already prints, and what a refre
 removed
 it; a claimed summon appears under its person as `X +Pets`. Re-presenting a pool the builder already holds is **~10 ms for
 one row,
-25–32 ms for a whole-capture selection** (`MeterBoardCostRealLogTest`, Incogitable: 4,646 rows, 1,723,855 outcomes, 414
+25–32 ms for a whole-capture selection** (`MeterBoardCostRealLogTest`, the name-heavy capture: 4,646 rows, 1,723,855 outcomes, 414
 players),
 the boards' own door prints `stats build #N damage full 3410 ms | from derived [SelectCommand] ...` (`StatsBuildTrace`,
 docs/DesignNotes.md → "Name every door"), and the status line prints the summary's title with its totals. The claim a change
@@ -14307,7 +14318,7 @@ grid, and the patch announces `ContentMoved`/`RowEdited`, which a whole-capture 
 written to
 keep *traffic* off the reading surface would swallow the operator's own deliberate act, and "did my click do anything?" would
 have no
-answer until Refresh. So the write records a debt naming itself (`pet claim Picklepaw -> Beorun`, `verdict X = Pet`,
+answer until Refresh. So the write records a debt naming itself (`pet claim <pet> -> <owner>`, `verdict X = Pet`,
 `identity edit`)
 and `FightTable.AnnounceSelection` consumes it — re-labelling that announce `Manual` so the policy cannot refuse it. Three
 properties:
@@ -14332,9 +14343,9 @@ announces too, whatever the reason" would decline Refresh. The gate reads the re
 
 ### The same boards on the biggest local capture, before and after
 
-Incogitable (344 MB) is where the builder work was designed, and its shape flattered some of it: 4,646 rows over **414
+the name-heavy capture (344 MB) is where the builder work was designed, and its shape flattered some of it: 4,646 rows over **414
 players**,
-so a change that stops copying per-row-per-player blocks looks enormous there. `eqlog_Kizant_xegony-09-03-26.txt` (998 MB — the
+so a change that stops copying per-row-per-player blocks looks enormous there. the 10 M-line raid-night capture (998 MB — the
 largest capture on this machine) is the opposite shape and the honest check: **708 rows, 4,580,865 outcomes, 2,670,809 heal
 facts,
 83 players** — one long farm night of short fights rather than thousands of encounters.
@@ -14357,7 +14368,7 @@ Phase by phase on select-all: damage+tanking **4,441 → 3,844 ms**, healing **5
 `window ~2.7-3.2 s / walk ~0.65 s / present 8 ms`), materialize unchanged at **~1.2-1.6 s** (never touched), tanking's half a
 **48 → 39 ms**. So the shape of the remaining cost is now stated rather than guessed: the two full scans — the damage walk over
 4.58 M outcomes and the heal window/materialization over 2.65 M heals — are ~90 % of a whole-night build, and the per-player
-plumbing that the Incogitable work removed was most of what was left. A/B on healing is where the win concentrates here
+plumbing that the name-heavy capture work removed was most of what was left. A/B on healing is where the win concentrates here
 (−38 % on one encounter, −27 % on the night), which is consistent with what that fix was: one cursor for the window instead of a
 `FindIndex` per segment.
 
@@ -14415,7 +14426,7 @@ over a few hundred distinct
 
 Measured on the two captures this work has been using (healing builder only; materialization excluded on both sides):
 
-| selection | Incogitable (403,500 heals) | `eqlog_Kizant_xegony-09-03-26.txt` (2,647,774 heals) |
+| selection | the name-heavy capture (403,500 heals) | the 10 M-line raid-night capture (2,647,774 heals) |
 |---|---|---|
 | all rows | 649–720 ms → **385–400 ms** | 3,379–3,666 ms → **2,171–2,238 ms** |
 | biggest single row | 234–236 ms → **126–133 ms** | 312–692 ms → **187–308 ms** |
@@ -14446,7 +14457,7 @@ golden board runs with AOE on, which is why this path needed its own tests.
 Asked why stats building used to crawl when many fight rows were selected, **"not all raids … a lot of rows that had
 a little bit of data like from group content"**. Every capture the earlier work measured was the opposite shape — a
 farm night or a raid where one scan dominates — so the row-shaped cost had never been put on a scale. Measured on
-`local/logs/emu/eqlog_Bulron_thj.txt` (148 MB, THJ group content: **12,099 rows / 293,322 outcomes / 25,455 heals**,
+the 148 MB emulator group capture (148 MB, THJ group content: **12,099 rows / 293,322 outcomes / 25,455 heals**,
 averaging 24 outcomes per row; the same file's largest single row holds 1.4k).
 
 **The cost is linear in rows, at roughly 62–78 microseconds per row** — flat from K = 250 to K = 12,099 (whole-board
@@ -14477,7 +14488,7 @@ Two things that table says, both against expectation:
   assembling the same name rows**, ~4.6 µs per name.
 
 The per-record/per-row split comes out of comparing shapes: that capture's **largest single row (418,915 outcomes on
-Incogitable) materializes at ~0.2 µs per record**, while the small rows run at **~1.2 µs per record** — so the small-row
+the name-heavy capture) materializes at ~0.2 µs per record**, while the small rows run at **~1.2 µs per record** — so the small-row
 case is dominated by what a *row* costs, not by what a record costs.
 
 **Fixed with the measurement**: the damage loop used to build `record.Attacker + "++" + record.SubType` for **every**
@@ -14521,7 +14532,7 @@ first: with it open,
 this change would have widened the same bug into the engine itself).
 
 **Proven on a real capture, not argued.** The retired real-log carry gate replayed
-`eqlog_Kizant_xegony-2.txt` as growing prefixes and, at each one, ran the two passes that matter.
+the 4.7 M-line raid capture as growing prefixes and, at each one, ran the two passes that matter.
 Its measurements remain here; fixture prefix/full equivalence and ordinal-extension assertions now live in
 `FightProjectionIncrementTest`, alongside the quiet-pass and moved-answer carry checks:
 
@@ -14565,7 +14576,7 @@ pool was:
 | allocated **766 MB** | allocated **503 MB** | **−263 MB per build** |
 | **2,643,370** blocks | **10,153** blocks | **−263× objects**, same 2,643,370 actions |
 
-(`eqlog_Kizant_xegony-09-03-26.txt`, whole-capture select-all — 707 rows, 2,645,372 materialized heals living in **10,153
+(the 10 M-line raid-night capture, whole-capture select-all — 707 rows, 2,645,372 materialized heals living in **10,153
 distinct seconds**; the
 2,002-record difference between materialized and pooled is the healing validator's own filters, identical on both sides.)
 
@@ -14908,13 +14919,13 @@ impossible. The timeline is classified on the first chunk and then held still, w
 conservative one: a pass that re-decides verdicts rebuilds rows and therefore materializations, narrowing the win.
 
 ```
-eqlog_Incogitable_xegony.txt   1,890,049 facts, 4,713 visible rows at the end of the replay
+the name-heavy raid capture   1,890,049 facts, 4,713 visible rows at the end of the replay
   last growth pass (≈290k new facts):  cold 565 ms / 215.1 MB   warm 210 ms / 75.2 MB    ×2.7 time, -65 % bytes
   a stamp-only pass (no new fact):     cold 535 ms / 215.1 MB   warm   3 ms /  0.2 MB    ×178 time
   all passes:                          cold 2,579 ms / 949.5 MB warm 756 ms / 308.7 MB   ×3.41 time, -67.5 % bytes
                                        (605,596 blocks and 7,466,484 records identical between arms)
 
-eqlog_Kizant_xegony-2.txt      2,285,746 facts, only 274 rows — few huge rows, the worst shape for re-walking
+the 4.7 M-line raid capture      2,285,746 facts, only 274 rows — few huge rows, the worst shape for re-walking
   last growth pass:                    cold 730 ms / 221.0 MB   warm 109 ms / 51.4 MB    ×6.7 time, -77 % bytes
   a stamp-only pass:                   cold 529 ms               warm   1 ms
   all passes:                          cold 2,504 ms / 895.0 MB warm 569 ms / 248.6 MB   ×4.40 time, -72.2 % bytes
@@ -14956,10 +14967,10 @@ below is a floor, not a claim.
 
 ```
 capture                      facts       fight rows / walk     @50% W=5s: measured R      recount -> fold (+hist)     saving
-raid   Kizant-09-03-26    4,832,103        708 / 2,129 ms      2,849,439 records          641 ms -> 1.64 (3.93)      99.7 %
-farm   Kizant_xegony-2    2,286,368        251 / 1,021 ms      1,541,924 records          339 ms -> 1.49 (2.13)      99.6 %
-group  Roper_thj (EMU)    4,356,144     42,410 / 1,411 ms      1,174,935 records          214 ms -> 0.08 (1.73)     100.0 %
-refer. Incogitable_xegony 1,901,078      4,646 /   629 ms        (same shape throughout)                              >= 99 %
+raid   the 10 M-line raid-night capture    4,832,103        708 / 2,129 ms      2,849,439 records          641 ms -> 1.64 (3.93)      99.7 %
+farm   the 4.7 M-line capture    2,286,368        251 / 1,021 ms      1,541,924 records          339 ms -> 1.49 (2.13)      99.6 %
+group  the 790 MB emulator group capture    4,356,144     42,410 / 1,411 ms      1,174,935 records          214 ms -> 0.08 (1.73)     100.0 %
+refer. the name-heavy capture 1,901,078      4,646 /   629 ms        (same shape throughout)                              >= 99 %
 ```
 
 Whole-row reuse saves ~20 % in raid content and ~35 % in group; the experimental fold takes 99 %+ everywhere. It clears, in every shape sampled.
@@ -14989,7 +15000,7 @@ refinement,
 not a prerequisite.
 
 **What does block layer 2: a published row is not a cacheable cell.** Every published row arrives with **undrained best-second scratch** —
-83/83 rows on the raid capture, 59/59 on the farm night, 413/414 on Incogitable — and the fold's guard is per level, so it is
+83/83 rows on the raid capture, 59/59 on the farm night, 413/414 on the name-heavy capture — and the fold's guard is per level, so it is
 the *cells*
 that need draining too (582/597 and 2,736/2,745). Draining means writing `BestSec = max(BestSec, BestSecTemp); BestSecTemp =
 0` into the
@@ -15026,9 +15037,9 @@ build over a capture it had already counted walked only what materialization app
 over the same replay production does (one fact table, its ordinals grown through the real `FightSummarySource`):
 
 ```
-eqlog_Incogitable_xegony.txt   reused 1,463,646 of 1,477,200 actions (99.1 %)
+the name-heavy raid capture   reused 1,463,646 of 1,477,200 actions (99.1 %)
                                damage build 1,460 ms -> 180 ms;  walk 627 -> 57 ms;  ~4 MB held per capture
-eqlog_gromm_bertox.txt         reused 62.4 %;  21 ms -> 1 ms
+the pet-carry reuse capture         reused 62.4 %;  21 ms -> 1 ms
 ```
 
 The cache was nevertheless reverted because it missed the operator's workflow:
@@ -15043,7 +15054,7 @@ The cache was nevertheless reverted because it missed the operator's workflow:
   cells. Live traffic therefore refuses the set at the moment it would have needed it.
 
 **What stands as the target instead, with the numbers attached:** the per-ask cost of that workflow is materialize +
-`groups` + `walk`, and on Incogitable's whole capture `groups` copies blocks into a retained pool for **1,196 ms /
+`groups` + `walk`, and on the name-heavy capture's whole capture `groups` copies blocks into a retained pool for **1,196 ms /
 23.5 MB — more than the counting it feeds.** So the next item is making that pool *be* the materialized blocks
 (adoption instead of copy): no cache, no invalidation, helps the first click after opening a log and every one of the
 eight, and removes ~24 MB of garbage per click. Second: `walk`'s ~500 ns/record is about a dozen dictionary probes on
@@ -15129,7 +15140,7 @@ the gap between `row arrays est=` and `ws=`, which ranks B2 today and will *veri
 narrows while `row arrays est=` stands still).
 
 **Also shipped in this pass (B10)**: the load line names which reader it belongs to —
-`load: read loop #3 on thread 24, sync context = none | eqlog_Kizant_xegony-09-03-26.txt`. Four such lines for two sessions
+`load: read loop #3 on thread 24, sync context = none | the 10 M-line raid-night capture. Four such lines for two sessions
 was §1.7's unanswerable
 question; the ordinal increments per read loop *started*, so four lines means four loops (not one line printed twice), and
 the file name says which
@@ -15207,13 +15218,13 @@ below is a simulated prefix-learning population, not measured churn within a pro
 
 | capture | shape | records | own owner word | folded by `_petToPlayer` | attacker is a known OWNER | placement would move | names | learning events |
 |---|---|---|---|---|---|---|---|---|
-| eqlog_Incogitable_xegony.txt | raid | 1,477,200 | 305,929 (20.71 %) | **0** | 458,414 (31.03 %) | **115,101 (7.79 %)** | 64 | 107 pets / 97 owners |
-| eqlog_Kizant_xegony-2.txt | raid | 2,205,422 | 662,560 (30.04 %) | **0** | 963,890 (43.71 %) | **25,323 (1.15 %)** | 30 | 38 / 33 |
-| eqlog_Roper_thj.txt (`EQLP_EMU=1`) | group | 3,526,067 | 1,589,123 (45.07 %) | **312,944 (8.88 %)** | 885,975 (25.13 %) | **364 (0.010 %)** | 5 | 30 / 4 |
+| the name-heavy raid capture | raid | 1,477,200 | 305,929 (20.71 %) | **0** | 458,414 (31.03 %) | **115,101 (7.79 %)** | 64 | 107 pets / 97 owners |
+| the 4.7 M-line raid capture | raid | 2,205,422 | 662,560 (30.04 %) | **0** | 963,890 (43.71 %) | **25,323 (1.15 %)** | 30 | 38 / 33 |
+| the 790 MB emulator group capture (`EQLP_EMU=1`) | group | 3,526,067 | 1,589,123 (45.07 %) | **312,944 (8.88 %)** | 885,975 (25.13 %) | **364 (0.010 %)** | 5 | 30 / 4 |
 
 Three findings, in descending order of usefulness:
 
-- **The fallback map is not dead weight — in group content it carries 8.9 % of every record** (312,944 on Roper) while raid
+- **The fallback map is not dead weight — in group content it carries 8.9 % of every record** (312,944 on the 790 MB group capture) while raid
 content leans entirely on the
   record's own word (0 there, because a derived pet record already carries its owner from the line or the charm window). A
   cache that ignored the maps
@@ -15245,7 +15256,7 @@ pinned: it resets per build
 
 ## A capacity hint belongs to the door that reads, and the door that read nothing was holding 196 MB
 
-The second Windows field run (`PerfReport=True`, `PerfEnabled=True`, capture `eqlog_Kizant_xegony-09-03-26.txt`) printed one
+The second Windows field run (`PerfReport=True`, `PerfEnabled=True`, capture the 10 M-line raid-night capture) printed one
 line one second after startup that decided a whole piece of work:
 
 ```
@@ -15351,7 +15362,7 @@ after `#1`
 with **no session lines near it**. Naming the door turned that into one grep:
 
 ```
-load: read loop #2 on thread 8, sync context = none | eqlog_Kizant_xegony-09-03-26.txt | follow-end from open
+load: read loop #2 on thread 8, sync context = none | the 10 M-line raid-night capture | follow-end from open
 ```
 
 `from open` is the *default*, which means the construction is not `MainWindow.OpenLogFile` at all. It is
@@ -15373,7 +15384,7 @@ convention.
 Same machine, same 951 MiB capture, ~32 minutes later. The startup open is the fixed path:
 
 ```
-capture: started (eqlog_Kizant_xegony-09-03-26.txt) follow-end from startup auto-monitor | sized-from=0 MB
+capture: started (the 10 M-line raid-night capture) follow-end from startup auto-monitor | sized-from=0 MB
 heap: ws=591.2 MB heap=168.8 MB … facts rows=0 slack=2.3 MB heals rows=0 slack=0.4 MB | names=0
       | row arrays est=2.7 MB | kept casts=0 timed records=0 | over 0s
 ```
@@ -15415,7 +15426,7 @@ ledger caught
 ### The healing board's `window` stage: two per-record copies, not strings
 
 The Windows field run named the healing build as the biggest single stage in the app (`healing full 1434 ms | 468.7 MB | window
-815 ms/350.0 MB`). Measured headlessly over `eqlog_Kizant_xegony-09-03-26.txt` with the same trace, before and after on one
+815 ms/350.0 MB`). Measured headlessly over the 10 M-line raid-night capture with the same trace, before and after on one
 machine: **traced build 238.8 → 145.5 MB**, **`window` 225.8 → 132.4 MB**, wall time **flat** (701 → 708 ms), per heal including
 materialization **185 B → 148 B**.
 
@@ -15472,7 +15483,7 @@ for fewer objects. The second can explain why a UI-thread pause outlives the pas
 it (this is the
 same gen0-on-the-painting-thread effect the field runs measured as `pause … ms/30 s`).
 
-Measured headlessly over `eqlog_Kizant_xegony-09-03-26.txt` — the very capture the field log came from — through the stats-build trace's own
+Measured headlessly over the 10 M-line raid-night capture — the very capture the field log came from — through the stats-build trace's own
 lines (the one-off probe that produced these numbers has been deleted; this table is what it left behind): 4,832,103 facts →
 708 rows → 697
 fights materialized into **4,660,915 damage + 133,784 taken records**, i.e. the `Select All` an operator actually performs.
@@ -15613,7 +15624,7 @@ cures are
 opposite: maintain *less per record*, or walk *fewer records*. The difference matters, because one of them is weeks of
 surgery on the board
 builders and the other is a few lines in the chart. So the question was measured rather than argued, on the operator's own
-capture `eqlog_Kizant_xegony-09-03-26.txt`
+capture the 10 M-line raid-night capture
 (4,832,103 facts → 697 fights → **4,660,915 damage records**), through the same trace lines as above:
 
 | what the loop does, per record | ns/record | over 4.66 M |
@@ -15792,11 +15803,11 @@ then `ClassificationRules.Apply` before identity questions. It grouped positive 
 excluding critical/lucky and assassinate/headshot/finishing/slay flags. The runner was removed; the distributions below now
 supply ordinary deterministic estimator fixtures, not a retained print gate.
 
-**Outgoing examples**, under `local/logs/live/`:
-- `eqlog_Kizant_xegony-tunky.txt`: Illuminai's pet → Tallongast, The Egg, Hits, 15:13:49–15:14:52: **410 hits / 20 amounts**,
-  7,500–16,050; `amount = 7050 + 450 × level`, zero residual. The same pair/subtype in `eqlog_Kizant_xegony-strangle.txt` has
+**Outgoing examples**, under the live corpus:
+- the pet-swing raid capture: one player's pet → Tallongast, The Egg, Hits, 15:13:49–15:14:52: **410 hits / 20 amounts**,
+  7,500–16,050; `amount = 7050 + 450 × level`, zero residual. The same pair/subtype in the short-encounter raid capture has
   **75 hits / 19 amounts**, the identical ladder with **DI15 absent**. Both actual parsed distributions pass the estimator.
-- `eqlog_Rrowzing_rathe.txt`: Rrowzing's pet → an austere steward of Luclin, Slashes: **518 hits / 20 amounts**,
+- a second pet-swing capture: another player's pet → an austere steward of Luclin, Slashes: **518 hits / 20 amounts**,
   1,100–3,000; `amount = 1000 + 100 × level`.
 
 **Incoming rounding example:** that steward → Alaran-spirit mercenary, Hits: **92 ordinary hits / 19 amounts**, 8,993–36,833,
@@ -15805,7 +15816,7 @@ The complete chart-compatible noncritical row has **93 hits**: one lucky-only Ri
 there. No record is removed; its existing amount leaves the fit unchanged (`MeleeDiEstimatorTest`). A disposable live-parse
 check asserted the 410-, 75- and 93-hit chart projections and was removed. A minimum-gap integer rule loses rounded ladders.
 
-**Critical rounding example:** in `eqlog_Incogitable_xegony.txt`, Keyce's pet → an unyielding edifice, Slashes,
+**Critical rounding example:** in the name-heavy raid capture, a third player's pet → an unyielding edifice, Slashes,
 10:56:51–10:57:34: **235 critical hits / 20 amounts**, 7,313–68,377. Effective interval **3213.943609**, fitted first level
 **7312.085714**, worst residual **2.703759 damage**. The same complete ladder appears against an animated flamespout
 (**185 crits**), and a frigid mage gives **164 crits / 19 amounts** with DI2 absent and worst residual **2.721895**.
@@ -15819,21 +15830,21 @@ criticals does not promise every crit sample can be labeled.
 **719 crits / 21 amounts**, of which **718** support the same 20-level ladder. One critical slash at 10:56:12 for **52,674**
 is off-ladder; rejecting every label because of it is too conservative. The dominant fit labels **68,377 × 288 as DI20**,
 leaves **52,674 × 1** unlabeled, and retains all 21 rows in chart/export. Target count is not a gate. The ordinary fixture
-`HitFrequencyFixtures.CombinedKeyceCriticals` reaches the export through the chart-choice seam; a disposable full-file
+`HitFrequencyFixtures.CombinedPetCriticals` reaches the export through the chart-choice seam; a disposable full-file
 pipeline check independently asserted the 718/719 support and the then-four-column experimental export, then was removed.
 The shipped CSV schema is the three-field schema above; no DI column remains.
 
-**Human-player caution:** guild-chat-corroborated Beorun → Combat Dummy Azia, Slashes, in `eqlog_Incogitable_xegony.txt`
+**Human-player caution:** a guild-chat-corroborated player → Combat Dummy Azia, Slashes, in the name-heavy raid capture
 (11:06:41–11:14:54) has **229 ordinary hits / 53 amounts**: not one clean ladder. Some clean named actors read Player but
 lacked independent human-player evidence; they are not proof that every player's weapon distribution follows this model.
 
-**Larger real histogram:** in `eqlog_Kizant_xegony-strangle.txt`, Hazysongs's pet → Tallongast, The Egg, noncritical Hits,
+**Larger real histogram:** in the short-encounter raid capture, a fourth player's pet → Tallongast, The Egg, noncritical Hits,
 21:55:52–21:57:17: **940 hits / 25 amounts**, **929** supporting `1200 + 120 × DI`, all 20 levels with zero residual.
 Amounts **1557, 1840, 3115, 3398, 3540** account for the other 11 hits and stay unlabeled. **1320 → DI1; 3600 → DI20**.
-`HitFrequencyFixtures.HazysongsPetHits` pins the complete histogram through choice, labels, filtering and CSV in
-`MeleeDiSearchTest`. Full-stream classified live runs also found Nniki's pet → Tallongast in the tunky capture
-(**414/422 hits, 24 amounts**) and Broddy's pet → a scalewrought minion in Incogitable (**346/350 hits, 23 amounts**).
-The disposable runner asserted Hazysongs's support and all 25 exported rows and was removed.
+`HitFrequencyFixtures.OwnedPetHits` pins the complete histogram through choice, labels, filtering and CSV in
+`MeleeDiSearchTest`. Full-stream classified live runs also found a fifth player's pet → Tallongast in the pet-swing capture
+(**414/422 hits, 24 amounts**) and a sixth player's pet → a scalewrought minion in the name-heavy capture (**346/350 hits, 23 amounts**).
+The disposable runner asserted that fourth ladder's support and all 25 exported rows and was removed.
 
 **Critical component and scale:** the operator's expanded CSV has **831 hits / 322 amounts**. Its 20 repeated modal amounts
 carry **452** hits, fitted interval **4266.687218**, worst error **5.507519**, allowance **8.106706**. Labels include
@@ -15842,7 +15853,7 @@ retains every supplied row, not only peaks. Halving integer amounts merges bins 
 452 supporting hits, error **2.797744**, allowance **4.053344**. `MeleeDiCriticalPolicyTest` exercises both scales through
 choice and CSV, and pins rejection under the unchanged ordinary policy.
 
-A full-stream classified Incogitable check also verified **Useless (Pet) → a scalewrought handler (NPC), Critical Crushes**:
+A full-stream classified run over the name-heavy capture also verified **one pet row → a scalewrought handler (NPC), Critical Crushes**:
 **591/1221 hits**, 527 amounts, all 20 levels; **42435 × 123 → DI20**, interval **2014.815789**, error **2.963158**, allowance
 **3.828150**. Complete chart/export membership was asserted. The disposable runner was removed.
 
@@ -16099,7 +16110,7 @@ being numeric altogether.
 
 ### The measurement that decided the shape
 
-The now-retired live-tail probe reported the following over seven prefixes of `eqlog_Incogitable_xegony.txt`.
+The now-retired live-tail probe reported the following over seven prefixes of the name-heavy raid capture.
 **Audit correction:** it never ran classification, so this is registry-seed churn, not rule-book churn. The table is retained
 as the historical motivation, not as proof of the production refresh rate (see "Retiring probes that no longer protect
 production").
@@ -16166,7 +16177,7 @@ to tell "no blink" from "stale cell" — and it is deliberately NOT attempted bl
 
 ## A swallowed exception in the board build, and why "selection worked but nothing happened" was total
 
-Reported 2026-10-09 after a live tail of `eqlog_Kizant_xegony.txt` under logsim: clicking fights in the derived list selected
+Reported 2026-10-09 after a live tail of the 6 M-line raid capture under logsim: clicking fights in the derived list selected
 rows
 (and the log showed the asks) but no summary ever filled. The log carried the cause plainly, six times:
 
@@ -16765,8 +16776,8 @@ the order the measurements put them" and "Decided against" below. Later sections
 
 ### What a board build costs, and what came off the bill
 
-Historical A/B over one binary per revision on `eqlog_Kizant_xegony-09-03-26.txt` (998 MB, 708 rows, **4,580,865** outcomes, 2,670,809 heal
-facts — the honest shape; Incogitable's 414 players flattered work that removes per-row-per-player copying): **select-all
+Historical A/B over one binary per revision on the 10 M-line raid-night capture (998 MB, 708 rows, **4,580,865** outcomes, 2,670,809 heal
+facts — the honest shape; the name-heavy capture's 414 players flattered work that removes per-row-per-player copying): **select-all
 11,481 → 9,760 ms**, the single largest encounter 956 → 807 ms, healing **−27 %** over a night (one cursor for the window
 instead
 of a `FindIndex` per segment), and the newest-20 rows a live meter holds unchanged at ~124 ms — nothing to win at that size. The
@@ -16918,7 +16929,7 @@ either the unit or the expiry is different from what this page says.
 
 **Standing, unfixed, and honestly unmeasured**: the same law reads the other way for a clock that runs *ahead*. A row
 stamped more than 90 days past everything else moves the window forward with it and retires every verdict behind it,
-silently — the poison row stays put while the lane beside it empties. No capture in `local/logs` has been measured doing
+silently — the poison row stays put while the lane beside it empties. No capture in the local corpus has been measured doing
 that (all stamps land within a normal range), so this is written down rather than fixed: guarding it would need the
 reference clamped to the wall clock, which is exactly the change that must not be made casually — an early version of it
 compared dotnet-second stamps against `DateTimeOffset.UtcNow.ToUnixTimeSeconds()`, i.e. two different units, and switched
@@ -17143,10 +17154,10 @@ shapes alternating, worst-of-two:
 | whole farm night (699 rows) | 4,580,874 | 4,074 ms | 2,615 ms | **×1.32** |
 | 100 rows | 717,190 | 592 ms | 398 ms | ×1.28 |
 | 36k-outcome selection | 36,235 | 60 ms | 42 ms | ×1.15 |
-| Incogitable, whole capture | 1,720,467 | 1,105 ms | 854 ms | **×1.07** |
+| the name-heavy capture, whole capture | 1,720,467 | 1,105 ms | 854 ms | **×1.07** |
 
 Quote the **end-to-end** column to a user: materialize (`BuildSummaryInput`, 1,422 + 577 ms on the farm night; 634 + 2,163 ms on
-Incogitable) is untouched by any of this, and on Incogitable it is the bigger term — which is why its ratio is ×1.07 with a
+the name-heavy capture) is untouched by any of this, and on the name-heavy capture it is the bigger term — which is why its ratio is ×1.07 with a
 healthy
 ×1.29 build win inside it. Materialize stays serial by dependency, not by laziness: the heal list is windowed by the damage
 side's
@@ -17241,7 +17252,7 @@ doing nothing but asking a question the wrong way — and it was the single larg
 
 `HealSummarySource.Materialize` turns the capture's heal rows into the `(time, HealRecord)` pairs `HealingStatsBuilder`
 consumes,
-filtered to the selection's `AllRanges`. On `eqlog_Incogitable_xegony.txt` that cost **2,159 ms**, while building every
+filtered to the selection's `AllRanges`. On the name-heavy raid capture that cost **2,159 ms**, while building every
 record in the
 capture with the filter removed entirely costs **34 ms**. The walk was never the cost. The window test asked *"is this second
 inside one
@@ -17413,10 +17424,10 @@ arithmetic of its own:
 `CountText` takes the noun as an argument because words are Resource vocabulary (the WPF assembly) while the arithmetic is Core;
 that split is also what lets the three-number shape be asserted headlessly instead of by squinting at a grid.
 
-**A name that spells its summon word has no row (2026-10-13).** "Kizant`s pet" and "Beorun`s warder" are settled twice over
+**A name that spells its summon word has no row (2026-10-13).** ``<owner>`s pet`` and ``<owner>`s warder`` are settled twice over
 by the
 log itself: the kind IS Pet at Certain, and R5 reads the owner out of the very string it read the suffix from
-(`R5-owner:Kizant`). Such
+(`R5-owner:<owner>`). Such
 a row already had no Type pencil (`IdentityVocabulary.CanOverrule`); the operator asked for the other half — "thats just what
 the log
 says", so do not list it either. `NamesTableView.IsListed` is that decision, applied at exactly one door (the pane's census →
@@ -17427,8 +17438,8 @@ Measured on the real captures (`ClassificationReport.Rows`, one raid night each)
 
 | capture | census rows | spelled-by-name | verdicts among them | Pet rows total |
 |---|---|---|---|---|
-| live `Incogitable_xegony` (344 MB) | 2,948 | 140 (4.7 %) | **all Pet**, none carrying an operator verdict | 160 |
-| THJ `Bulron_thj` (148 MB) | 7,996 | 5 (0.1 %) | all Pet | 35 |
+| the name-heavy capture, live (344 MB) | 2,948 | 140 (4.7 %) | **all Pet**, none carrying an operator verdict | 160 |
+| the 148 MB emulator group capture | 7,996 | 5 (0.1 %) | all Pet | 35 |
 
 Nothing was hidden that the rules were unsure about — in both captures every spelled-by-name row was a Pet with no dissent,
 which is
@@ -17438,7 +17449,7 @@ what makes the exclusion safe rather than convenient. Three things the measureme
   `petmapping.txt` and from ownership words ON the line, not from the name's spelling), so over half those rows displayed a
   name the
   reader could parse better than the table could. Hiding them removes a column that could not fill itself.
-- **The fixable half keeps its row.** The owner ("Kizant") is a row of its own and keeps its pencil, which is where a summon
+- **The fixable half keeps its row.** The owner named by the suffix is a row of its own and keeps its pencil, which is where a summon
 whose
   master is actually an NPC gets corrected — measured in the THJ capture as `A worry wraith`s pet`, whose owner R5
   corroborates at
@@ -17447,9 +17458,9 @@ whose
   live capture's 160 Pet rows, verdicted by `R24-petslot` / `R20-petspell` / registry seed), because for those the owner
   really is unknown.
 - **The shape is the summon word, not the apostrophe.** `OwnerInName` requires the suffix to be the whole tail, so
-  "Bulron`s Ward of Destruction" and "Bulron`s Call of Xuzl" are not matched and keep their rows; neither does any possessive
+  ``<name>`s Ward of Destruction`` and ``<name>`s Call of Xuzl`` are not matched and keep their rows; neither does any possessive
   over a
-  corpse or an unrelated noun. The comma case ("Akini, Xanathan`s Warder") is hidden: R5 drops the OWNER claim there but
+  corpse or an unrelated noun. The comma case (``<word>, <owner>`s Warder``) is hidden: R5 drops the OWNER claim there but
   still decides
   the kind at Certain, and two claimed masters is not a question an Owner cell can answer either.
 
@@ -17469,7 +17480,7 @@ remembered — the number a reader can reach by any dial or search. That is the 
 Identities", and it
 means an operator searching for a hidden name gets an empty answer from a count that never promised to hold it.
 
-**An eye is hidden only while its master is one of ours (2026-10-13).** `Eye of Kizant` names its master the way a summon
+**An eye is hidden only while its master is one of ours (2026-10-13).** ``Eye of <player>`` names its master the way a summon
 word does, but
 the operator's own objection stops the shape from being enough on its own: "NPCs can exist that are named like that" — and an
 eye can only
@@ -17477,7 +17488,7 @@ ever be NPC anyway (`IdentityVocabulary.TypeOptionsFor` trims its dropdown to th
 another row**:
 the eye has no row while the name inside it reads Player in the same census, and it comes back by itself the moment that
 stops being true —
-an operator calling Kizant NPC, or his name leaving the census. Hidden-forever would be a filter with no handle.
+an operator calling that master NPC, or that name leaving the census. Hidden-forever would be a filter with no handle.
 
 | asked | answered |
 |---|---|
@@ -17489,9 +17500,8 @@ an operator calling Kizant NPC, or his name leaving the census. Hidden-forever w
 
 The master text is matched **without case**, because it is copied out of a sentence rather than interned.
 
-Measured first, and it changed how the rule is written: three captures (~1.5 GB total — live `Incogitable_xegony` 2,948 rows,
-THJ
-`Bulron_thj` 7,996, live `Kizant_xegony-09-03-26` 411) contain **zero** eye-shaped census rows, because an eye is refused as
+Measured first, and it changed how the rule is written: three captures (~1.5 GB total — the name-heavy capture 2,948 rows,
+the 148 MB emulator group capture 7,996, the 10 M-line raid-night capture 411) contain **zero** eye-shaped census rows, because an eye is refused as
 a combatant
 before its name is ever interned. So this guards a lane that exists in code — the NPC-only dropdown trim, and any eye name a
 prior ledger
@@ -17724,15 +17734,15 @@ Damage → Healing → Misc → Cast **only when it returns true**, so `found = 
 `Split`. Two recognitions wrote evidence and then let the line walk all four parsers anyway, and a third shape arrived
 that no parser could use at all.
 
-**The new shape: a leading tilde.** `[Sat Oct 10 20:01:32 2026] ~ Kizant wonders.` — the client writing a thought of
+**The new shape: a leading tilde.** ``[Sat Oct 10 20:01:32 2026] ~ <name> wonders.`` — the client writing a thought of
 its own. It is claimed at the door, before any other check. No local capture carries a single line of this form (the
-corpus's 700-odd `~` characters are all inside chat text: `'WTS ~ Khyldorn … ~ lowest price in baz'`), so this rule
+corpus's 700-odd `~` characters are all inside bazaar advertisement chatter — `'WTS … lowest price in baz'` shapes), so this rule
 rests on the operator's field example rather than on a census — the same footing `Battle Leap Warcry` ships on, and
 said plainly in the code comment. It is deliberately narrow: `"~ "` only, so a bare `~` stays available and no
 sentence that merely contains a tilde is touched.
 
 **What taking a line costs, measured.** 6,346 `Targeted (NPC)` lines and 3,764 achievement lines in
-`eqlog_Incogitable_xegony.txt` — 10,110 lines of a capture that previously reached the four parsers. A full-fingerprint
+the name-heavy raid capture — 10,110 lines of a capture that previously reached the four parsers. A full-fingerprint
 run before and after (facts, heals, name pool, census size, unresolved count, Σdamage, Σhealing, conflicts, charm
 windows, the per-`IdentityKind` histogram and the entire per-rule reason histogram) is **identical in every number**:
 1,901,078 facts / 420,110 heals / pool 2,752 / census 2,753 names / 1,120 unresolved / Σdamage 589,084,187,813 /
@@ -17798,7 +17808,7 @@ was true only when the file itself happened to be multi-bit, and silent-by-decla
 Declaring a name ambiguous is this application saying it will not derive a class from that name; the seeding loop now makes
 that true whatever the file says.
 
-**Yield: measured, and honest about being small.** On `eqlog_Kizant_xegony-9-18-22.txt` (the capture with the most of
+**Yield: measured, and honest about being small.** On the 2022 raid capture (the capture with the most of
 these casts — 254 lines) the census fingerprint is **byte-identical** before and after: 6,076,353 facts, 611 names,
 kinds Npc 135 / Pet 55 / Player 148 / Spell 65 / Unknown 208, Σdamage 613,508,845,935, and the same reason histogram down
 to `R4-spell=54`. Nobody moved. Yet 11 of that capture's family-casters had **no other** family-safe cast (per capture:
@@ -18142,7 +18152,7 @@ classified and projected the facts, materialized every row, then requested one r
 the singleton damage/healing boards and raised `LifecycleManager.Clear(false)`. No explicit GC or heap-size probe was used;
 these are strong-reference and storage-shape observations, not Windows working-set measurements. The print harness was deleted.
 
-| observation | Kizant xegony-2 | Incogitable xegony |
+| observation | the 4.7 M-line capture | the name-heavy raid capture |
 |---|---:|---:|
 | damage facts / heal facts | 2,286,368 / 1,247,984 | 1,901,078 / 420,110 |
 | settled table `EstimatedBytes`, damage + healing | 15.48 + 3.98 MiB | 16.61 + 2.34 MiB |
@@ -18153,7 +18163,7 @@ these are strong-reference and storage-shape observations, not Windows working-s
 | R7 timestamp count / capacity | 1 / 4 | 11,959 / 16,364 |
 
 The settled estimates were read after `ColdifyNow` and damage-side `CompactToCount`; they exclude materialized summaries,
-board trees, auxiliary records, interning tables and UI/native memory. The Kizant materialized records alone imply roughly
+board trees, auxiliary records, interning tables and UI/native memory. The materialized records of that capture alone imply roughly
 **129 MiB** from 48-byte damage objects and eight-byte action-reference slots, before block shells, dictionaries and stats.
 That is a structural estimate, not a measured retained heap.
 
@@ -18174,7 +18184,7 @@ Three concrete lifetime gaps:
   removes the parser allocation either. Removing it is preferable to periodically clearing an otherwise unused history.
 
 Smaller candidates: `Attempt` keeps uint-sized hit amounts in `List<long>` (losslessly halve the raw payload while keeping
-histogram keys long); compact ordinal runs under the index gate (Kizant has about **4.7 MiB** of capacity slack); replace R7's
+histogram keys long); compact ordinal runs under the index gate (that capture has about **4.7 MiB** of capacity slack); replace R7's
 per-edge timestamp lists with per-opponent first/last/burst counters, preserving arrival-order behavior. R7 was small on both
 captures, so it is not a measured leading owner. Full spell/buff records remain genuine history for the spell/timeline/death
 surfaces: packed records or cold auxiliary chunks are plausible, arbitrary expiry is not.
@@ -18182,7 +18192,7 @@ surfaces: packed records or cold auxiliary chunks are plausible, arbitrary expir
 Two qualifications prevent the wrong optimization. `StringCache` began with **193,122** entries from static data, before
 reading either log; its post-parse counts were 193,607 / 198,676. Its dynamic pool has no production clear, and both hit ids
 and `SpellNameIds` are process-lifetime, but their ids cannot simply be reset while old records still exist. Also,
-`ColdChunks.RetainDecoded` deliberately suspends the four-warm-chunk bound during a pass: Kizant reached **35 damage / 39
+`ColdChunks.RetainDecoded` deliberately suspends the four-warm-chunk bound during a pass: the big capture reached **35 damage / 39
 heal decoded chunks**, falling to **5 / 5** after the lease (four warm plus the append tail). Bounded/chunk-oriented board
 consumption would lower peak memory, but blindly removing these leases trades memory for repeated decompression.
 
@@ -18194,7 +18204,7 @@ and charts. More frequent collections cannot reclaim the strong references above
 
 The three lifetime gaps above are fixed, and two of the smaller candidates landed. All numbers below re-measured with the
 same headless harness shape (load through `LogProcessor`, classify, project, materialize every row, build both boards,
-fire the production clear) on `eqlog_Kizant_xegony-2.txt` (251 rows).
+fire the production clear) on the 4.7 M-line raid capture (251 rows).
 
 | observation | before | after |
 |---|---:|---:|
@@ -18383,9 +18393,9 @@ no file partitioning or parallel record processing is proposed.
 
 A disposable Release/net10.0 console probe referenced the current Core and compared local candidate helpers without changing
 production
-sources. Every twentieth physical line from each of `eqlog_Incogitable_xegony.txt`, `eqlog_Kizant_xegony.txt`,
-`eqlog_Kizant_beta.txt`
-and `eqlog_Bulron_thj.txt` supplied an action when longer than 28 characters: **649,504 actions**, including **10,276
+sources. Every twentieth physical line from each of the name-heavy raid capture, the 6 M-line raid capture,
+the beta-grammar capture
+and the 148 MB emulator group capture supplied an action when longer than 28 characters: **649,504 actions**, including **10,276
 recognized chats**.
 These helper inputs were not timestamp-validated pipeline replays. Six timed pairs alternated old/new order after four warmup
 pairs;
@@ -18589,7 +18599,7 @@ constructs no `ChatViewer` case for this; it belongs on the real-control checkli
 The same report has a second, conditional cause — and unlike the chat-range bug this one also freezes the **boards**, not just
 the Chat pane.
 
-A reader monitoring `eqlog_Kizant_xegony.txt` holds a handle on a **file**, not on a name. When the file is renamed away —
+A reader monitoring the 6 M-line raid capture holds a handle on a **file**, not on a name. When the file is renamed away —
 by a client-side rollover (if one occurs) or by this app's Log Management doing `File.Move` then recreating an empty file
 (`LogArchiveManager.DoArchiveAsync`)
 — reading continues from the renamed-away file, which nothing writes to any more, while the new day accumulates behind the name
@@ -18703,7 +18713,7 @@ ask a
   after, the fingerprint covering `ModMask` on every row.
 
 **What the proving run surfaced was pre-existing, and is now answered: the halving guard was measuring the wrong thing.**
-`ColdChunkRealLogTest` asserted `EstimatedBytes < rawDamage / 2` on `local/logs/live/eqlog_Incogitable_xegony.txt` and failed
+`ColdChunkRealLogTest` asserted `EstimatedBytes < rawDamage / 2` on the name-heavy raid capture and failed
 there at the
 baseline commit too. Measured on that capture: 1,901,078 damage rows are 50.8 MB raw and **6.7 MB of blobs — 7.6x**, better
 than the 5.8x this
@@ -18861,7 +18871,7 @@ property-grid coercion and live-window placement are untested.
 Release/net10.0 console host copied the then-current Core/Utils sources outside the repository and used `PipelineHarness`
 with Server/concurrent GC. Each capture had
 one collection/warmup replay, then ordered pipeline replays with candidate switches; no forced collections. Live captures
-ran with emu parsing off, Bulron THJ with it on. Times exclude spell-data initialization and post-run fingerprinting but
+ran with emu parsing off, the 148 MB emulator group capture with it on. Times exclude spell-data initialization and post-run fingerprinting but
 include file reading, timestamp parsing, consumer drain and registry seeding. Chat archiving, trigger evaluation, WPF,
 concurrent live derivation and load-to-usable-list are outside this host, so these are not Windows file-open latency claims.
 
@@ -18878,9 +18888,9 @@ Two original and two indexed timed replays per capture ran in original/indexed/i
 
 | capture | actual lookup calls in collection replay | original read-to-drain | indexed read-to-drain | paired-mean reduction |
 |---|---:|---:|---:|---:|
-| Incogitable xegony | 1,160,167 | 4.04–4.11 s | 3.74–3.81 s | 7.4 % |
-| Kizant xegony-2 | 1,172,019 | 3.81–3.86 s | 3.50–3.51 s | 8.5 % |
-| Bulron THJ | 1,055,810 | 1.30–1.33 s | 1.15–1.16 s | 12.3 % |
+| the name-heavy raid capture | 1,160,167 | 4.04–4.11 s | 3.74–3.81 s | 7.4 % |
+| the 4.7 M-line capture | 1,172,019 | 3.81–3.86 s | 3.50–3.51 s | 8.5 % |
+| the 148 MB emulator group capture | 1,055,810 | 1.30–1.33 s | 1.15–1.16 s | 12.3 % |
 
 These are small-sample warm-process observations, not percentiles. Isolated helper passes over every sixteenth actual lookup
 input were about 6–10x faster; the pipeline figures above are the useful result. Sampled-input checks plus every shipped
@@ -18894,7 +18904,7 @@ not 40. The sequence difference is computed in long, but even two extreme int va
 zigzag-varint bytes. Damage scratch therefore falls from 50 to 35 bytes/row (3.125 → 2.1875 MiB per full chunk), healing
 from 54 to 39 (1.6875 → 1.21875 MiB). No pooling, grow path, format change or weaker round-trip verification is needed.
 
-Over each capture's completed chunks that avoids 32.81 MiB (Incogitable), 49.69 MiB (Kizant) and 9.38 MiB (Bulron) of
+Over each capture's completed chunks that avoids 32.81 MiB (the name-heavy capture), 49.69 MiB (the 4.7 M-line capture) and 9.38 MiB (the 148 MB emulator group capture) of
 cumulative scratch allocation — **not retained heap savings**. Up to eight distributed real chunks per direction produced
 byte-identical blobs and equal decoded fields. Full chunks with random full-width ids, alternating min/max sequence ids,
 -1 sentinels and extreme/sentinel clocks also round-tripped identically. Alternating codec encode/verify passes and two
@@ -18907,7 +18917,7 @@ messages and supplementary Unicode case pairs at the key boundary. Neither test 
 
 **Meter answer locks (P5): leave alone absent contention evidence.** After classification and projection, the current per-name
 lock was compared with one outer timeline lock and unlocked per-name probes. Whole-history inputs remembered 1,041 names
-(Incogitable), 208 (Kizant), and 977 (Bulron), not the whole capture's name pool. Forty alternating unchanged meter updates
+(the name-heavy capture), 208 (the 4.7 M-line capture), and 977 (the 148 MB emulator group capture), not the whole capture's name pool. Forty alternating unchanged meter updates
 per scope agreed on published totals, seconds, DPS and ranks. Median answer-check time in those actual updates was about
 0.018–0.092 ms original; whole-update medians changed 3.300 → 3.267 ms, 0.461 → 0.458 ms, and 6.412 → 6.322 ms respectively.
 Recent 90-second scopes remembered 7/96/3 names and changed about 0.241 → 0.242 / 0.303 → 0.303 / 0.554 → 0.541 ms overall.
@@ -18915,7 +18925,7 @@ Isolated batched answer loops could save a few microseconds, but no material met
 concurrent classifier, so it establishes neither a contention problem nor a contention win; widening lock ownership without
 that evidence is not justified.
 
-`ColdChunkRealLogTest` covers this on real data and was also run by hand against Incogitable live and Bulron THJ
+`ColdChunkRealLogTest` covers this on real data and was also run by hand against the name-heavy capture live and the 148 MB emulator group capture
 (`EQLP_EMU=1`); WPF runtime checks are Windows-only.
 
 ## The detailed export is an Excel workbook, written by hand
@@ -19021,7 +19031,7 @@ A subsequent independent read found the root relationship targeting `/workbook.x
 `/xl/workbook.xml`. The target is now `xl/workbook.xml`; the relationship test resolves **all** internal relationships,
 including `_rels/.rels`, relative to their real source parts. OpenPyXL recovering the earlier file was not validation.
 
-After these corrections, a fresh headless parse/export of `eqlog_Kizant_xegony-selected.txt` produced eight sheets,
+After these corrections, a fresh headless parse/export of a selection of a raid capture produced eight sheets,
 290,159 damage rows / 98,056,336,499 damage and **163,676 healing rows / 979,344,517 landed** inside the export window.
 All **53,877** possessive-pet damage rows carried their owner. Selecting the four lives named A strengthening foodstuff
 through the real projection/index gave **596 damage rows / 129,134,558**, 3,818 casts and 22,637 heals / 128,211,125 landed.
@@ -19114,7 +19124,7 @@ their years of saved tables union into is worth asking before anyone builds a se
 ### The raw log is the witness, not the sample
 
 A sample file can be missing things, so the export was reconciled against the **log text itself**
-(`local/exports/eqlog_Kizant_xegony-selected.txt`: 560,138 timestamped lines, 9.7 minutes, local player Kizant) by
+(a selection of a raid capture: 560,138 timestamped lines, 9.7 minutes, the local player) by
 counting every shape the parsers read — `for N points of <kind> damage`, `has/have taken N damage from S by C`,
 `X is pierced/tormented by Y's thorns/frost for N`, `heals <T> for N (M) hit points` including first-person `You heal …`
 and passive `is healed for`, the cast verbs (`begins casting|begin casting|begins singing|activates`), and the
@@ -19138,9 +19148,9 @@ parser answers from identity.
 Both heal sheets reconcile **exactly**, and getting there is the lesson: the first pass of the ground-truth script said
 "Heals to you" was 23 rows / 10.5 % high. Two shapes the script had not read explain all of it, and neither is a bug.
 `X healed Y over time for N hit points by …` (the HOT shape — 21,555 lines here) hides its target behind two words, and
-`Nymera\`s ward healed Soddann for 0 (15000) hit points by Exquisite Restoration XIX.` **credits the ward's healing to its
+``<owner>\`s ward healed <name> for 0 (15000) hit points by Exquisite Restoration XIX.`` **credits the ward's healing to its
 owner**: `HealingLineParser`'s `` `s ward`` branch takes the text before it as the healer, so the fact stores healer =
-`Nymera`, and the heal board, the hit log, the overlay meter and this export all print `Nymera` (3,019 such lines,
+the owner's name, and the heal board, the hit log, the overlay meter and this export all print that name (3,019 such lines,
 7,712,567 landed, in this capture). That is parse-time, not sheet-time — which is the point of routing identity through
 the capture: no surface gets its own ownership rule.
 
@@ -19163,8 +19173,8 @@ table and healing total *exactly*, so what it refuses is the whole gap and nothi
 | ``X`s pet has been healed for 50000 hit points by Enhanced Theft of Essence Effect XVII.`` | 111 | 4.2 M | stays dropped, and NOT because of the name: the amount offset assumes a space to skip before `for <n>`, so no number parses. No healer in the line either way |
 | Healer name contains a space: `a killer moth healed Shmid for 852000 …`, `Tallongast, The Egg healed Foob …`, `The gods have healed X for 852000 points of damage.` | 2,297 | 16,522,613 | **stored now** — a mob keeps its own spaced name (the spell column names the real cause). The actor-less `Foob is healed by a reflected flame` stays dropped, and an auxiliary is not part of a name: `The gods have` → `The gods` |
 | `Tilwedarx healed Foob over time for -146133 (47344) hit points by Abundant Healing LXIX.` — a negative HOT tick | 84 | unparseable | **stored now** as 146,133 healed. An EQ print bug: the target was healed by the magnitude. Stripped for HOT only; a minus on a direct heal stays a line we do not understand |
-| `Soell attunes their body to incoming heals.`, `X is bathed in a healing burst.` — no amount, no actor | 3,064 | 0 | correct: nothing to record |
-| `A healthy foodstuff rends Strangle\`s pet for 7800 points of damage.`, `Neclub hit a healthy foodstuff for …` | 386 | 40,408,218 (not healing) | correct: **damage** lines that merely contain the word *healthy* — an NPC pet named `a healthy foodstuff`. Beware this when grepping a log for heals |
+| ``<name> attunes their body to incoming heals.``, `X is bathed in a healing burst.` — no amount, no actor | 3,064 | 0 | correct: nothing to record |
+| `A healthy foodstuff rends <owner>\`s pet for 7800 points of damage.`, `<npc> hit a healthy foodstuff for …` | 386 | 40,408,218 (not healing) | correct: **damage** lines that merely contain the word *healthy* — an NPC pet named `a healthy foodstuff`. Beware this when grepping a log for heals |
 | Caster-less `Bastion of Divinity healed X over time for N by … Effect.` (rank and rank-free siblings) | ~0 here | 0 | stays dropped, documented at `IsSentenceEnd`: minting a healer called `II` out of a rank was the bug, and the spell's own name is not a person. `IsSubjectIsSpell` is what keeps this law while the multi-word subject fallback runs |
 
 **Who gets the credit — the operator's ruling on each shape, 2026-08-03, held by `HealCreditLawTest`:**
@@ -19173,8 +19183,8 @@ table and healing total *exactly*, so what it refuses is the whole gap and nothi
   cleric cast it long before the tick and often feeds many ticks, and the player in the pet's name did nothing at that
   moment — so the healer is the whole possessive name (`Jazrakhan\`s pet`) and the owner rides beside it as
   `HealFact.FlagOwnerInLine`. Hunting the original caster is a dead end by design: several clerics, minutes earlier.
-- **An item ward is its owner's.** `Nymera\`s ward` is a thing Nymera dropped in the raid, so the parse-time fold to
-  `Nymera` stands, and that is why the ward branch runs before the general subject fallback. Zero `` `s ward`` healers end
+- **An item ward is its owner's.** ``<owner>\`s ward`` is a thing that player dropped in the raid, so the parse-time fold to
+  the owner's name stands, and that is why the ward branch runs before the general subject fallback. Zero `` `s ward`` healers end
   up in the name pool on this capture, which is the fold working.
 - **A mob that heals is its own healer** — 21 article-shaped NPC healers (`A killer moth`, `The gods`) now sit in the name
   pool, and the reader sees `Divine Interstition` in the spell column as the real cause.
@@ -19187,8 +19197,8 @@ all moved together. A paren sitting below the landed amount (the negative-tick p
 overheal column: `StatsUtil.UpdateHealStats` guards it and `HealFact.Overheal` already clamped.
 
 A proc preamble is not part of the healer. The subject is sliced after the last real sentence boundary before applying
-ward ownership, passive/auxiliary handling or the spell-subject guard; `Rk.` never ends a sentence. Synthetic regression
-``Foob glows with holy light. Jazrakhan`s pet healed Foob ...`` must credit only ``Jazrakhan`s pet``, not the 43-character
+ward ownership, passive/auxiliary handling or the spell-subject guard; `Rk.` never ends a sentence. The synthetic regression
+rows in `HealSentenceSubjectTest` (a proc preamble followed by a possessive pet healer) must credit only the pet's own name, not the 43-character
 prefix the first fallback stored. Long preambles cannot trip the healer-length guard, and rank-bearing spell subjects
 remain actor-less even after a preamble.
 
@@ -19279,7 +19289,7 @@ columns for damage, casts, heals, and an internal rank marker with a retained qu
 
 ## A summon's own sentence about its master
 
-``[Sun Oct 11 21:53:56 2026] Mgsk says, 'My leader is Xxuro.'``
+``[Sun Oct 11 21:53:56 2026] <pet> says, 'My leader is <owner>.'``
 
 This sentence has been in the logs since the beginning of the application, and until today it decided nothing. Two things
 were true at once, and neither looked like a bug from inside its own file:
@@ -19295,9 +19305,9 @@ Measured on the two real captures before this change (rules applied, cold regist
 
 | name | what the capture says | verdict before |
 |---|---|---|
-| `Useless` (Incogitable) | 4 of its own lines are the confession; 515 heal lines landed on it; 3 `Targeted (NPC)` frames; 4 swing lines | **Npc** (`R6-npcdb`, Medium 30 beating nothing at 8) |
-| `Mgsk` (Kizant-2026) | 91 lines, of which **726 group heal events** landed on it over 45 min; its own line names `Xxuro` | **Unplaced** — a raid member's pet, invisible to the Identity Table |
-| `Dawnmist`, `Juna`, `Kismix` (Incogitable) | confession in log | Player at **8**, i.e. the seed alone |
+| one speaker on the name-heavy capture | 4 of its own lines are the confession; 515 heal lines landed on it; 3 `Targeted (NPC)` frames; 4 swing lines | **Npc** (`R6-npcdb`, Medium 30 beating nothing at 8) |
+| one speaker on the beta capture | 91 lines, of which **726 group heal events** landed on it over 45 min; its own line names its master | **Unplaced** — a raid member's pet, invisible to the Identity Table |
+| three more speakers on the name-heavy capture | confession in log | Player at **8**, i.e. the seed alone |
 
 Two corrections to how I described this earlier in the same investigation, recorded so nobody re-derives them: the registry
 **does** reach classification (through `RegistrySeed`, at 8 — my first probe read the rules cold and concluded "no route",
@@ -19318,7 +19328,7 @@ owner is retroactive, and each subsequent change of owner starts a new half-open
 Consecutive sightings naming the same owner, without case, share one interval; a return to an earlier owner is still a new
 interval. The leader's 80 outranks the NPC frame's 65, but remains below Certain line proof (100) and manual decisions (1000);
 the master is Medium because, exactly as R5-owner says, the line proves the summon and the pair, not the person. A comma in the
-owner text is one summon with two masters (`Akini, Xanathan`s Warder`): the pet claim holds, no raider is invented — same guard
+owner text is one summon with two masters (``<word>, <owner>`s Warder``): the pet claim holds, no raider is invented — same guard
 `RegistrySeed.ApplyPetMappings` applies. `ChatDB` keeps the chat archive and still writes `AddVerifiedPlayer` / `AddPetToPlayer`
 for Say-channel confessions, using the same owner recognizer as the capture; those writes reach the rules as that strength-8 seed. What changed is that the sentence no longer *depends* on those writes, or on nothing else
 having an opinion — the claim now comes from the line, at a tier a frame cannot outvote. Folding ChatDB's registry writes
@@ -19328,7 +19338,7 @@ away would be a separate decision (they are how pairs persist for the operator's
 `Test says 'My leader is Super.'` (2022), without the live comma; the existing older-format fixture prints
 `Test says 'My leader is hello'`, without a sentence period either. `says,`, `says`, `tells you,` and `told you,` keep
 working with or without the period. The closing chat quote is removed independently of the period, so `hello'` cannot
-become an owner. A spaced speaker also keeps its whole name: both ``Brozoll`s warder says, ...`` from a live capture and
+become an owner. A spaced speaker also keeps its whole name: both ``<name>`s warder says, ...`` from a live capture and
 `A fluffy pet says ...` use the non-player-name fallback, with the optional comma accounted for in TextStart.
 `PetLeaderConfessionTest` exercises recognition and captured/classified ownership, plus refusal of an empty owner;
 ChatDB shares that normalizer so its saved pairs cannot reintroduce the quote through registry memory.
@@ -19337,8 +19347,8 @@ What the two captures produce afterwards, same cold-registry run, rules applied:
 
 | capture | confession lines | distinct speakers | placed Pet by `R5-leader` | already Pet, owner newly attached |
 |---|---|---|---|---|
-| Kizant-2026 (`eqlog_Kizant_beta.txt`) | 2 | 2 | `Mgsk`→Xxuro, `Bigboned`→Goruuk | — |
-| Incogitable (`eqlog_Incogitable_xegony.txt`) | 18 | 9 | `Useless`→Incogitable, `Gonekn`→Drakyne, `Kabartik`→Bovon, `Labeker`→Arkona, `Lafayette`→Kymidei, `Stalebread`→Hardtack | `Puksuu`→Sancusx, `Fred`→Wanabe, `Hazy`→Hazyfyre (all three already Pet at Certain via `R24-petslot`) |
+| the beta capture | 2 | 2 | two new Pet rows, each carrying the master its own line named | — |
+| the name-heavy capture | 18 | 9 | six new Pet rows, each carrying the master its own line named | three rows already Pet (at Certain via `R24-petslot`), owner newly attached from the sentence |
 
 The last column is the second half of the win and was not the one asked for: R24 can say *"this name is a pet"* from a
 pet-slot spell, but it has no owner to name, so those three rows carried no pair. The confession supplies it; R24's Certain
@@ -19417,7 +19427,7 @@ Why not **60**, which is where the operator asked for it: thirteen claims alread
 rule)"): "was this name framed, or did it raid?" would become a question about stage order.
 
 Blast radius, measured over both real captures with rules applied before the number moved: 547 names carry an NPC-frame claim
-(523 Incogitable, 24 Kizant), 543 of them have no competitor at any tier, **4** tie with a Strong-tier rule (all four are
+(523 on the name-heavy capture, 24 on a raid capture), 543 of them have no competitor at any tier, **4** tie with a Strong-tier rule (all four are
 `R1-conflict`, unchanged by the move), and **0** verdicts change between 70 and 65. `MercDatabaseTierTest` and
 `TargetFrameStrengthTest`/`MercFightListTest` now ask the frame's strength of the rule book instead of repeating 70, and
 `PetLeaderConfessionTest.TheNpcFrameSitsOnARungOfItsOwn` asserts the ladder is ascending and pairwise distinct, so any future
@@ -19497,7 +19507,7 @@ The low-risk allocation work in `26b1967f` preserves parsed rows and board contr
   Ordering and the existing per-group copy-out discipline remain unchanged. The measured saving was modest, around
   0.1–0.2 MiB for a narrow auxiliary query; this is not a claim to eliminate the returned records' own allocation.
 
-Disposable Release prototypes on Kizant xegony-2 attributed about **164.8 MiB** to event wrappers and **16.2 MiB** to
+Disposable Release prototypes on the 4.7 M-line capture attributed about **164.8 MiB** to event wrappers and **16.2 MiB** to
 healing slices/repeated subject work. Those are cumulative allocations, not retained-heap savings.
 
 The combined patch was compared with `06e593c9` using fresh Linux/.NET 10 Debug processes, a preloaded data store and
@@ -19508,10 +19518,10 @@ Live captures used emulator parsing off; THJ captures used `EQLP_EMU=1`. Values 
 
 | capture | baseline allocated MiB | candidate allocated MiB | reduction | damage / heal rows | matching checksum |
 |---|---:|---:|---:|---:|---|
-| Kizant xegony-2, live | 5,040.0 | 4,301.3 | 14.7% | 2,286,371 / 1,575,037 | `0F645C585BD88C45` |
-| Incogitable xegony, live | 4,710.9 | 3,375.0 | 28.4% | 1,901,078 / 432,224 | `5EE0977EB19E6FE3` |
-| Roper THJ | 8,959.6 | 7,413.6 | 17.3% | 4,356,144 / 39,671 | `BC4567759757FFBD` |
-| Ikkydruid THJ | 4,323.0 | 3,327.0 | 23.0% | 1,498,088 / 22,703 | `46A6B14356D9E40B` |
+| the 4.7 M-line capture (live) | 5,040.0 | 4,301.3 | 14.7% | 2,286,371 / 1,575,037 | `0F645C585BD88C45` |
+| the name-heavy raid capture, live | 4,710.9 | 3,375.0 | 28.4% | 1,901,078 / 432,224 | `5EE0977EB19E6FE3` |
+| the 790 MB emulator group capture | 8,959.6 | 7,413.6 | 17.3% | 4,356,144 / 39,671 | `BC4567759757FFBD` |
+| the emulator TSS capture | 4,323.0 | 3,327.0 | 23.0% | 1,498,088 / 22,703 | `46A6B14356D9E40B` |
 
 The live captures had two runs per tree; each THJ capture had one. Observed baseline/candidate walls were approximately
 14.2/14.1, 12.95/12.6, 29.5/29.2 and 16.0/16.0 seconds respectively. These small samples establish no speed guarantee,
@@ -19526,7 +19536,7 @@ or GC-probe test is retained.
 Standing coverage is `FactChunkScratchTest` (blob independence, reuse bounds, corruption and verification refusal),
 `SpellTreeProbeTest` (ordinal span matching and freeze), `RecordsStoreWindowTest` (range behavior), and
 `PublishedEventShapeTest` (readonly type metadata, init-only setter metadata, record references and modifier slices).
-`ColdChunkRealLogTest` also runs by hand against Kizant live and Roper THJ; WPF runtime checks remain Windows-only.
+`ColdChunkRealLogTest` also runs by hand against the live raid capture and the 790 MB emulator group capture; WPF runtime checks remain Windows-only.
 
 Higher-risk work was not included: broad name/spell span interning, decoded-pass lifetime changes, fact-backed board
 consumption, packed auxiliary storage and token-buffer reuse. Those need separate designs and measurements.
@@ -19563,8 +19573,8 @@ Target-frame expected strength is calculated inside the test, not stored in disc
 method has a fresh name to invalidate older discovery identities. This preserves the identity/strength/source assertions;
 it does not prove the operator's particular Windows Test Explorer cache was the original failure.
 
-Separately, Kizant live passes the cold-storage, same-process reproducibility and retained incremental-classification gates,
-and Roper THJ passes cold storage with `EQLP_EMU=1`. Startup/theme sizing, column order, take-back presentation and frozen-grid visuals
+Separately, the live raid capture passes the cold-storage, same-process reproducibility and retained incremental-classification gates,
+and the 790 MB emulator group capture passes cold storage with `EQLP_EMU=1`. Startup/theme sizing, column order, take-back presentation and frozen-grid visuals
 are untested and need a live window.
 
 ## Plain decimal input uses one invariant parser
@@ -19768,7 +19778,7 @@ it with the picker. Order and visibility are independent saved preferences; an u
 saved) and a fresh layout records it immediately, so hiding it before ever dragging a column is not mistaken for an old layout on restart — after
 that the operator's choice wins.
 
-Prior measurements over `eqlog_Kizant_xegony-2.txt` (classification + projection + the real builders): re-welding the stored per-fight spans at
+Prior measurements over the 4.7 M-line raid capture (classification + projection + the real builders): re-welding the stored per-fight spans at
 wider tolerances did **not** remove their internal silence, which is why this needs block timestamps rather than another operation on
 `DamageSegments`. One 25-fight group's damage marks ran a raid-wide median gap of 1 s and p90 of 4 s, with sparse named rows at p90 6-7 s; around
 the chosen tolerance one row kept ~93 % of its window at gap 8 and ~97 % at gap 12, another 78 % and 82 %. Slack for normal casting — no maximum,
@@ -19897,7 +19907,7 @@ lives the raid finished. These laws keep the estimate about one creature:
   projection already splits a name at each death and at `EngagementGapS` of silence. Re-cutting lives inside the estimator
   is a second copy of that rule, and the second copy is what drifts.
 - **Concurrent same-name lives pool; they never split.** Nothing in a log distinguishes two mobs answering to one name, so
-  arrival order decides which row a hit lands in and every row is wrong. Measured on the Incogitable capture, a name with
+  arrival order decides which row a hit lands in and every row is wrong. Measured on the name-heavy capture, a name with
   two lives in one continuous stream split 687M/145M across its rows where the pool said 416M each; another split
   2.53B/279M. A run of death-separated rows (no silence past the gap between them) gives each killed life the same reading:
   **(pool damage − observed healing) ÷ lives in the pool**, kept fractional until the final integer display. A pool is priced
@@ -19912,7 +19922,7 @@ lives the raid finished. These laws keep the estimate about one creature:
   majority-supported outlier cap remains pinned by `AMajoritySupportedCapExcludesAnUnusuallyHighReading`. With two conflicting
   readings the log cannot say which is closer to full health; preferring the higher is deliberate. A majority of low readings
   can still anchor low, mixed variants can bias the result, and one priced life answers with that one reading.
-  Measured on the Incogitable capture: *a jade criminal* has **34 rows, 31 killed lives, and 26 priceable lives in eight pools**.
+  Measured on the name-heavy capture: *a jade criminal* has **34 rows, 31 killed lives, and 26 priceable lives in eight pools**.
   Its mean printed **19,640,802**; the upper cluster prints **21,433,167**. `LowReadingsDoNotDragTheEstimateDown` reproduces the
   rounded per-life pool readings: 15 of its 26 lives price between 20.98M and 22.28M. The 8.33M and 6.37M kills were checked
   against the raw damage lines; those totals agree with the parser, but neither the check nor their small size proves wounded
@@ -19939,7 +19949,7 @@ Measured across 646 killed lives, that blow is ~0.9% of the life's damage at the
 instance-to-instance variance, and correcting it would stack a guess on an estimate.
 
 Zone is an interval, not a capture property (`NpcZoneTimeline`). The only zone truth a log carries is the local player's
-own `You have entered <zone>.` line, which `CastLineParser` files as a `ZoneRecord`: 767 of them on the Incogitable
+own `You have entered <zone>.` line, which `CastLineParser` files as a `ZoneRecord`: 767 of them on the name-heavy capture
 capture, zero on a 34 MB one, so the stretch before the first line reads *Unknown* rather than a guessed zone. Group on the
 visit **index** for HP pricing — one night re-entered a single zone 122 times, and two visits are separate populations
 whose HP pools must not join. A zone line that names nothing (`an area not on the map`) is still a boundary: it splits
@@ -20188,7 +20198,7 @@ chart, the report and the meter cannot fill a timed no-owner answer from a later
 a fallback when the name has no projected affiliations and the hit names no owner.
 `DamageSurfacesKeepEachCharmHitsMaterializedOwner` pins the ownerless-to-owned split (including a seeded owner) through
 projection, tables, report charts and meter RDPS. A live replay also credited all four of an imbued whipgrass's landed hits
-at 13:21:49 (81,429 damage) to Incogitable.
+at 13:21:49 (81,429 damage) to the name-heavy capture.
 
 **One outgoing damage credit policy, separate accumulators.** `HitOwnership` distinguishes `Owned`, a timed `KnownUnowned`,
 and `Unresolved`. Only the last uses build evidence: the latest named hit (ties choose the smaller ordinal-insensitive owner

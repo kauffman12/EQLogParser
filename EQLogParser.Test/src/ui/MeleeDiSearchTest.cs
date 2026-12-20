@@ -33,7 +33,7 @@ public sealed class MeleeDiSearchTest
   {
     var player = new PlayerStats { Name = "Hazysongs`s pet" };
     var row = player.SubStatOf("Hits", Labels.Melee);
-    foreach (var bar in HitFrequencyFixtures.HazysongsPetHits())
+    foreach (var bar in HitFrequencyFixtures.OwnedPetHits())
       for (var hit = 0; hit < bar.Frequency; hit++) row.RecordHitTotal(bar.Amount, false);
     var choice = HitFrequencySeries.ForPlayers(player, null)[player.Name].Single();
     var fit = choice.DiFor(false);
@@ -70,7 +70,7 @@ public sealed class MeleeDiSearchTest
   [TestMethod]
   public void RoundedCriticalLadderSurvivesHundredsOfDistinctRareOutliers()
   {
-    var source = HitFrequencyFixtures.CombinedKeyceCriticals();
+    var source = HitFrequencyFixtures.CombinedPetCriticals();
     var frequencies = source.ToDictionary(bar => bar.Amount, bar => bar.Frequency * 100);
     for (var value = 1; value <= 500; value++) frequencies[value] = 1;
     var fit = MeleeDiEstimator.TryFit(HitFrequencySeries.Prepare(frequencies), critical: true);

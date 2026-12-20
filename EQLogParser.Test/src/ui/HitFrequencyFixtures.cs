@@ -2,7 +2,7 @@ namespace EQLogParser;
 
 internal static class HitFrequencyFixtures
 {
-  internal static HitFrequencyBar[] HazysongsPetHits()
+  internal static HitFrequencyBar[] OwnedPetHits()
   {
     long[] amounts = [1320, 1440, 1557, 1560, 1680, 1800, 1840, 1920, 2040, 2160, 2280, 2400, 2520,
       2640, 2760, 2880, 3000, 3115, 3120, 3240, 3360, 3398, 3480, 3540, 3600];
@@ -11,8 +11,8 @@ internal static class HitFrequencyFixtures
       .ToDictionary(pair => pair.amount, pair => pair.count));
   }
 
-  // Keyce's four-fight critical selection: docs/DesignNotes.md → "DI inference: measured melee ladders, not automatic numbering".
-  internal static HitFrequencyBar[] CombinedKeyceCriticals()
+  // A pet's four-fight critical selection: docs/DesignNotes.md → "DI inference: measured melee ladders, not automatic numbering".
+  internal static HitFrequencyBar[] CombinedPetCriticals()
   {
     long[] amounts = [7313, 10524, 13739, 16955, 20170, 23380, 26596, 29812, 33022, 36237,
       39453, 42663, 45879, 49094, 52310, 52674, 55520, 58735, 61951, 65161, 68377];

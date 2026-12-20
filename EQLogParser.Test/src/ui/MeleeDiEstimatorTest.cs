@@ -197,7 +197,7 @@ public sealed class MeleeDiEstimatorTest
   [TestMethod]
   public void TheCombinedCriticalExampleLabelsTheDominantLadderWithoutDeletingTheOddHit()
   {
-    var bars = HitFrequencyFixtures.CombinedKeyceCriticals();
+    var bars = HitFrequencyFixtures.CombinedPetCriticals();
     var before = bars.ToArray();
     var fit = MeleeDiEstimator.TryFit(bars, critical: true);
     Assert.IsNotNull(fit);

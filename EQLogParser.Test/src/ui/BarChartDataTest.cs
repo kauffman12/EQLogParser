@@ -123,7 +123,7 @@ public sealed class BarChartDataTest
   {
     var player = new PlayerStats { Name = "Keyce`s pet" };
     var row = player.SubStatOf("Slashes", Labels.Melee);
-    foreach (var bar in HitFrequencyFixtures.CombinedKeyceCriticals())
+    foreach (var bar in HitFrequencyFixtures.CombinedPetCriticals())
       for (var hit = 0; hit < bar.Frequency; hit++) row.RecordHitTotal(bar.Amount, true);
     var choice = HitFrequencySeries.ForPlayers(player, null)[player.Name].Single();
     var fit = choice.DiFor(true);
