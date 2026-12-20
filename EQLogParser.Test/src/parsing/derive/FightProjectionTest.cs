@@ -306,7 +306,7 @@ public class FightProjectionTest
 
     /*
      * The gap that splits rows is legacy's expiry (FightManager.FightTimeout = 30 s), and the number was 300 until
-     * one pull was read off `the raid-night capture. `Waxwork Abolishion` is hit from 18:34:08 to 18:34:53,
+     * one pull was read off the raid-night capture. `Waxwork Abolishion` is hit from 18:34:08 to 18:34:53,
      * the raid spends 135 s on the adds that came out of it, and the boss returns at 18:37:08 for a 162 s second
      * life. At 300 s that was ONE row of 342 s: one entry fewer in a list whose entire job is counting encounters,
      * and a duration of "5 minutes" on a fight that ran 46 seconds. The quiet cost was the DPS clock — legacy's
