@@ -1076,23 +1076,8 @@ namespace EQLogParser
       }
       state.R15HealCursor = heals.HealCount;
 
-      // Veto: a name that hits our side is not ours, however gently it was healed. A boss rained on by raid
-      // AoE heals is the exact trap, and it answers for itself by swinging back.
       var vetos = state.R15Vetos;
-      foreach (var slice in FactRowWalk.Damage(facts, state.R15VetoCursor))
-      {
-        for (var i = 0; i < slice.Length; i++)
-        {
-          var f = slice[i];
-          if (f.AttackerIsSpell) continue;
-          var atk = facts.NameOf(f.AtkIdx);
-          if (!vetos.TryGetValue(atk, out var veto)) veto = default;
-          veto.Edges++;
-          if (IsRaidSideKind(timeline.IdentityAt(facts.NameOf(f.DefIdx), f.TimeS))) veto.RaidSideEdges++;
-          vetos[atk] = veto;   // AttackVeto is a struct - the dictionary holds the copy, not the local
-        }
-      }
-      state.R15VetoCursor = facts.FactCount;
+      state.R15VetoCursor = AccumulateAttackVetos(facts, timeline, vetos, state.R15VetoCursor);
 
       // Every carried candidate is re-evaluated each pass - today's from-zero walk asserts over its whole
       // candidate dict too, and SetIdentity dedupe makes the re-assertion free. No admission re-check is
@@ -1106,6 +1091,48 @@ namespace EQLogParser
 
         timeline.SetIdentity(name, IdentityKind.Player, RuleStrength.Medium, "R15-healed", double.NegativeInfinity);
       }
+    }
+
+    private static int AccumulateAttackVetos(IFactTable facts, EntityTimeline timeline,
+      Dictionary<string, ClassificationState.AttackVeto> vetos, int from)
+    {
+      // The first census can classify during ingest. Read the row bound before sizing by the names it can reference.
+      var end = facts.FactCount;
+      if (from == end) return end;
+
+      var nameCount = facts.InternedNames.Count;
+      var counts = new ClassificationState.AttackVeto[nameCount];
+      // One rule's timeline, one visit. Exact-second equality also handles a backwards timestamp.
+      var raidSide = new (long Second, bool IsRaidSide, bool HasValue)[nameCount];
+      foreach (var slice in FactRowWalk.Damage(facts, from, end))
+      {
+        foreach (ref readonly var fact in slice)
+        {
+          if (fact.AttackerIsSpell) continue;
+
+          ref var count = ref counts[fact.AtkIdx];
+          count.Edges++;
+          ref var defender = ref raidSide[fact.DefIdx];
+          var second = fact.TimeS;
+          if (!defender.HasValue || defender.Second != second)
+          {
+            defender = (second, IsRaidSideKind(timeline.IdentityAt(facts.NameOf(fact.DefIdx), second)), true);
+          }
+          if (defender.IsRaidSide) count.RaidSideEdges++;
+        }
+      }
+
+      for (var id = 0; id < counts.Length; id++)
+      {
+        var count = counts[id];
+        if (count.Edges == 0) continue;
+        var name = facts.NameOf(id);
+        var carried = vetos.GetValueOrDefault(name);
+        carried.Edges += count.Edges;
+        carried.RaidSideEdges += count.RaidSideEdges;
+        vetos[name] = carried;
+      }
+      return end;
     }
 
     /*
@@ -1217,23 +1244,8 @@ namespace EQLogParser
       }
       state.R18HealCursor = heals.HealCount;
 
-      // The swing-back veto, counted over ALL attackers (a name can become a candidate long after its attacks
-      // streamed past the cursor, and a from-zero walk counts those older swings), gated below by share.
       var vetos = state.R18Vetos;
-      foreach (var slice in FactRowWalk.Damage(facts, state.R18VetoCursor))
-      {
-        for (var i = 0; i < slice.Length; i++)
-        {
-          var f = slice[i];
-          if (f.AttackerIsSpell) continue;
-          var atk = facts.NameOf(f.AtkIdx);
-          if (!vetos.TryGetValue(atk, out var veto)) veto = default;
-          veto.Edges++;
-          if (IsRaidSideKind(timeline.IdentityAt(facts.NameOf(f.DefIdx), f.TimeS))) veto.RaidSideEdges++;
-          vetos[atk] = veto;   // AttackVeto is a struct - the dictionary holds the copy, not the local
-        }
-      }
-      state.R18VetoCursor = facts.FactCount;
+      state.R18VetoCursor = AccumulateAttackVetos(facts, timeline, vetos, state.R18VetoCursor);
 
       foreach (var (name, agg) in candidates)
       {
@@ -1316,40 +1328,7 @@ namespace EQLogParser
     private static void ApplySpellEffects(IFactTable facts, IHealFactTable? heals,
       EntityTimeline timeline, ClassificationState state)
     {
-      foreach (var slice in FactRowWalk.Damage(facts, state.R21FactCursor))
-      {
-        for (var i = 0; i < slice.Length; i++)
-        {
-          var fact = slice[i];
-          var attacker = facts.NameOf(fact.AtkIdx);
-          if (fact.AttackerIsSpell) state.SpellLineNames.Add(attacker);
-          else state.CombatantNames.Add(attacker);
-          state.CombatantNames.Add(facts.NameOf(fact.DefIdx));
-        }
-      }
-      state.R21FactCursor = facts.FactCount;
-
-      if (heals is not null)
-      {
-        foreach (var slice in FactRowWalk.Healing(heals, state.R21HealCursor))
-        {
-          for (var i = 0; i < slice.Length; i++)
-          {
-            state.CombatantNames.Add(heals.NameOf(slice[i].HealerIdx));
-            state.CombatantNames.Add(heals.NameOf(slice[i].HealedIdx));
-          }
-        }
-        state.R21HealCursor = heals.HealCount;
-      }
-
-      var evidence = facts.Evidence;
-      for (var i = state.R21EvidenceCursor; i < evidence.Length; i++)
-      {
-        if (evidence[i].Kind == EvidenceFact.EvCast)
-          state.CombatantNames.Add(facts.NameOf(evidence[i].NameIdx));
-      }
-      state.R21EvidenceCursor = evidence.Length;
-
+      CollectSpellRoles(facts, heals, state);
       foreach (var name in state.SpellLineNames)
       {
         /*
@@ -1362,6 +1341,54 @@ namespace EQLogParser
         if (held >= RuleStrength.SpellShape) continue;
         timeline.SetIdentity(name, IdentityKind.Spell, RuleStrength.SpellShape, "R21-spellshape");
       }
+    }
+
+    private static void CollectSpellRoles(IFactTable facts, IHealFactTable? heals, ClassificationState state)
+    {
+      var evidence = facts.Evidence;
+      var damageEnd = facts.FactCount;
+      var healEnd = heals?.HealCount ?? 0;
+      if (state.R21FactCursor == damageEnd && state.R21EvidenceCursor == evidence.Length
+        && (heals is null || state.R21HealCursor == healEnd)) return;
+
+      // All three streams share the pool. Size it after bounding the walks, since ingest can publish new names.
+      var seen = new bool[facts.InternedNames.Count];
+      void NoteCombatant(int id)
+      {
+        if (seen[id]) return;
+        seen[id] = true;
+        state.CombatantNames.Add(facts.NameOf(id));
+      }
+
+      foreach (var slice in FactRowWalk.Damage(facts, state.R21FactCursor, damageEnd))
+      {
+        foreach (ref readonly var fact in slice)
+        {
+          if (fact.AttackerIsSpell) state.SpellLineNames.Add(facts.NameOf(fact.AtkIdx));
+          else NoteCombatant(fact.AtkIdx);
+          NoteCombatant(fact.DefIdx);
+        }
+      }
+      state.R21FactCursor = damageEnd;
+
+      if (heals is not null)
+      {
+        foreach (var slice in FactRowWalk.Healing(heals, state.R21HealCursor, healEnd))
+        {
+          foreach (ref readonly var heal in slice)
+          {
+            NoteCombatant(heal.HealerIdx);
+            NoteCombatant(heal.HealedIdx);
+          }
+        }
+        state.R21HealCursor = healEnd;
+      }
+
+      for (var i = state.R21EvidenceCursor; i < evidence.Length; i++)
+      {
+        if (evidence[i].Kind == EvidenceFact.EvCast) NoteCombatant(evidence[i].NameIdx);
+      }
+      state.R21EvidenceCursor = evidence.Length;
     }
 
     /*

@@ -247,11 +247,12 @@ namespace EQLogParser
       }
     }
 
-    internal List<CachedCast> GetCastsBySpellName(string spellName, double duration, double beginTime)
+    /// <summary>Whether an uninterrupted cast matches the landing's inclusive window and any self-target restriction.</summary>
+    internal bool HasQualifyingCast(string spellName, string player, bool targetIsSelf, double duration, double beginTime)
     {
       if (!_spellNameIndex.TryGetValue(spellName, out var history))
       {
-        return [];
+        return false;
       }
 
       // Match Add/prune's lock order: cache → history. A query must not walk slots while a sweep clears them.
@@ -261,30 +262,25 @@ namespace EQLogParser
         lock (history)
         {
           var casts = history.Casts;
-          // Plain null, no `?`: Core compiles with nullable annotations disabled, and annotating anyway is the
-          // CS8632 this repo has had nine of — the fix is the annotation context or none at all, never a pragma.
-          List<CachedCast> result = null;
           for (var i = casts.Count - 1; i >= 0; i--)
           {
             var cast = casts[i];
             if (cast.BeginTime >= oldestTime)
             {
-              if (cast.BeginTime <= beginTime)
+              if (cast.BeginTime <= beginTime && !cast.Cast.Interrupted && (!targetIsSelf || cast.Cast.Caster == player))
               {
-                result ??= [];
-                result.Add(cast);
+                return true;
               }
             }
             else if (history.AscendingTime)
             {
-              // Ascending appends, so everything further back is at least as old as this entry.
               break;
             }
           }
-
-          return result ?? [];
         }
       }
+
+      return false;
     }
 
     /*
@@ -578,7 +574,7 @@ namespace EQLogParser
       public List<object> Records { get; init; }
     }
 
-    internal readonly struct CachedCast
+    private readonly struct CachedCast
     {
       public readonly double BeginTime;
       public readonly SpellCast Cast;

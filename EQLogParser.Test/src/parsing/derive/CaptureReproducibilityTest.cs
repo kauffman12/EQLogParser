@@ -17,7 +17,7 @@ namespace EQLogParserTests.src.parsing.derive;
  * second (verified pets 182 → 178: Squirticus 1,625 facts, Plimpy 61, Stormclaw 20 read Pet/RegistrySeed once and Unknown the next time),
  * with identical fact counts and identical rows — only the split moved, because `IsRaidVictimAt` answers raid-side for an unplaced name and
  * not for a pet. The cause was one store missing from `PipelineHarness`'s reset list: `EQDataStore.FindPreviousCast` resolves ambiguous
- * spell-name matches by asking `RecordsStore.GetCastsBySpellName`, so an earlier parse's leftover cast records changed how many rows a line
+ * spell-name matches by asking `RecordsStore.HasQualifyingCast`, so an earlier parse's leftover cast records changed how many rows a line
  * resolved to, and `CastLineParser` registers a custom-named pet only when that resolution yields exactly one row. Production never had the
  * gap (RecordsStore registers with LifecycleManager and clears when a log closes/another opens). Full numbers: docs/DesignNotes.md →
  * "Pet-ness is a parse side effect…".

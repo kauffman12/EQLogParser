@@ -4569,10 +4569,10 @@ chapter, which is where measured-and-not-asserted numbers belong.
 
 #### A question about eight seconds must not read the whole night
 
-Resolving an ambiguous spell abbreviation (`EQDataStore.FindPreviousCast`) asks `RecordsStore.GetCastsBySpellName` what that
-spell name cast recently. Until now the answer cost in proportion to the whole capture: it allocated the result list with
-capacity for the spell's **entire history** and then walked all of it looking for a handful of entries. Measured over
-a 3.6 M-line raid capture by the parsing-performance review, and re-read here rather than taken on faith:
+Resolving an ambiguous spell abbreviation (`EQDataStore.FindPreviousCast`) asks `RecordsStore.HasQualifyingCast` whether
+that spell has a usable recent cast. The original query allocated a result list with capacity for the spell's **entire
+history** and walked it looking for a handful of entries. An early change bounded that list-producing scan, measured
+over a 3.6 M-line raid capture:
 
 | | queries | entries visited | matches returned |
 |---|---:|---:|---:|
@@ -4583,25 +4583,15 @@ About **700 entries examined per match** — the whole night searched for a ques
 captures read 53.7 M visited for ~235 K matches (952 MiB) and 67.8 M for ~265 K (beta). Matches identical, so nothing was
 dropped to get there.
 
-Two changes, one per half of the cost. The result list is grown on demand instead of pre-sized at `list.Count` (measured 0.77
-matches per query — the capacity was roughly nine hundred times the answer, allocated several times per ambiguous line), and
-the backwards scan **stops at the first entry older than the window, and only when it can prove the rest are older still**.
+**Return a yes, not a list.** The caller keeps spell-candidate order; for each candidate the store stops at the first
+uninterrupted cast in the inclusive landing window, requiring the receiver as caster only for self-target spells.
+The backwards walk can stop at an older entry only while `CastHistory.AscendingTime` still guarantees the rest are
+older, and it must hold the cache → history locks used by append and prune. On the 585,701-line raid capture, removing the
+list reduced replay allocations by about **38 MiB** in instrumented warm runs with the other parser changes held fixed.
+That measures allocation, not a Windows file-open speedup.
 
-That condition is the whole design. `_spellNameIndex` values became a small `CastHistory` carrying its cast list plus one bit:
-have all appends for this spell name arrived ascending? One backwards append retires the fast path for that name and the full
-walk comes back. The three captures measured showed no violation, and production may not be built on that: the input is a text
-file, so a restored or concatenated log really can hand one name's seconds out of order, and an assumed-order scan there
-returns *nothing* — no throw, no warning, a board that looks normal while an abbreviation resolved to the wrong rank.
-The scan optimization originally preserved the newest-cached-cast anchor. Received-spell resolution now anchors the window
-on the landing line's own log-derived `beginTime`, including both boundaries and excluding future casts; see the next section.
-
-`RecentCastQueryTest` pins the half a benchmark cannot see — **which casts come back**: window boundaries stated as
-arithmetic (`beginTime - duration <= castTime <= beginTime`, so an 8-second window over one-per-second casts holds nine), newest-first because the caller
-takes the first usable cast, caster filtering left in the caller where it belongs, same-second bursts not cut, an unrelated name
-borrowing nothing, and the safety law: eleven ascending casts plus one backwards append still return all eleven. That last test
-was checked against a deliberately naive implementation (an unconditional `break`) and fails it, along with one neighbour —
-without that check the guard is just a clause nobody has ever seen fire. The visit-count reduction itself is not asserted: only
-elapsed time can see it, which is machine-specific. Costs of that kind live in this chapter.
+`RecentCastQueryTest` pins the landing window, same-second casts, self-targeting, interruptions and pruning by time,
+including the in-window cast behind a backwards append. `RecordsStoreConcurrencyTest` runs the same query alongside pruning.
 
 #### Received spells use evidence local to their landing line
 
@@ -7427,6 +7417,24 @@ Measured on the name-heavy capture (1,891,875 damage facts, 420,115 heals): from
 gate allows. `RegistrySeed` deliberately seeds at strength 8 — below R15/R18's Strong healer gate — so a registry name
 alone never launders other verdicts, and tests must reach for an evidence line (`EvJoinedRaid`), not `AddVerifiedPlayer`.
 
+### Classification counts by capture-local name ID
+
+R15 and R18 count swing-back edges by attacker ID, merging into their separate carried totals once per attacker in the
+new suffix. Both still count all attackers, not only names already seen being healed. A defender's raid-side answer may
+be reused only at the exact log second and within that rule's walk: R18 reads a different timeline and an out-of-order
+fact can cross an identity boundary in either direction. R21 uses the shared damage/heal/evidence name IDs to register
+each combatant once per walk. The carried roles still decide on every fresh timeline, including when a later sighting
+retires a spell-only claim; an effect in the unnamed attacker slot does not itself register a combatant. The first census
+may classify during ingest: capture the row limits **before** sizing the name-ID arrays and advance cursors only to the
+limits actually walked.
+
+In a disposable Linux/.NET 10 Release A/B, four warm replays per variant took classification from **472 to 311 ms** on
+the 425 MiB live capture and **152 to 99 ms** on the 142 MiB EMU group capture. Read through fight grouping took
+**4.46 to 4.30 s** and **1.38 to 1.30 s**, respectively, with identical identity claims, fight totals, and damage/tanking
+ordinal assignments. These are headless results, not Windows file-open timings. `IncrementalClassificationTest` pins the
+late-heal veto across an out-of-order identity boundary; `SpellRoleIdentityTest` pins later combatant sightings across
+all role slots. No ingest, parser order, or scheduling changes are needed.
+
 ### A published timeline is frozen: replacement, not editing, is what makes cross-thread reads safe
 
 Verdicts are asked from several threads at once — menu enables on the UI thread (`DeriveEngine.LiveKindAt`/`LiveOwnerOf`), the Names
@@ -9889,7 +9897,7 @@ choice about registries; it moved because `PipelineHarness` forgot to reset one 
 
 `EQDataStore.FindPreviousCast` (reached from `TryGetLandsOnOther` → `FindByLandsOn`) resolves an ambiguous spell-name match
 by asking
-`RecordsStore.GetCastsBySpellName(name, 8)` what this caster printed recently. Leftover cast records from an earlier parse of
+`RecordsStore.HasQualifyingCast` whether the candidate has a usable cast in the last eight seconds. Leftover cast records from an earlier parse of
 the same file
 therefore change **how many rows a line resolves to**, and `CastLineParser` registers a custom-named pet only when that
 resolution yields
@@ -17294,7 +17302,7 @@ window with rows missing and throws nothing, so the table answers the ordering q
 goes
 backwards, never restored (an unordered store is a property of the data this session was handed). Unordered ⇒ full walk with
 the halved
-span test — slower and correct, never faster and short. This is `CastHistory.AscendingTime` beside `GetCastsBySpellName`, and
+span test — slower and correct, never faster and short. This is `CastHistory.AscendingTime` beside `HasQualifyingCast`, and
 it is on the
 *interface* because the spooled store D2 proposes must answer honestly rather than by inheriting an optimisation it cannot
 support. Heal

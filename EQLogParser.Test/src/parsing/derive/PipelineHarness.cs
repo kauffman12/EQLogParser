@@ -186,7 +186,7 @@ internal static class PipelineHarness
         // because IsRaidVictimAt(defender) answers raid-side for an UNPLACED name and not for a Pet.
         //
         // The mechanism is not identity design - it is this reset list missing one store. EQDataStore.FindPreviousCast resolves an
-        // ambiguous spell-name match by asking RecordsStore.GetCastsBySpellName what this caster cast recently, so leftover records from
+        // ambiguous spell-name match by asking RecordsStore.HasQualifyingCast what was cast recently, so leftover records from
         // an earlier parse in the same process change how many rows a cast line resolves to; CastLineParser registers a custom-named pet
         // only when that resolution yields exactly one row (its own guard: "dont change a pet into a player by accident"), so on the
         // second parse the registration silently stops. Measured directly, tracing the two registration sites: the same spell came back

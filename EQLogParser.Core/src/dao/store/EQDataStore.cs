@@ -859,15 +859,9 @@ namespace EQLogParser
         if (value.Name == null) continue;
         if (isAdps && value.Adps <= 0) continue;
 
-        var casts = RecordsStore.Instance.GetCastsBySpellName(value.Name, 8, beginTime);
-        foreach (var cached in casts)
+        if (RecordsStore.Instance.HasQualifyingCast(value.Name, player, value.Target == (int)SpellTarget.Self, 8, beginTime))
         {
-          var cast = cached.Cast;
-          if (cast.Interrupted) continue;
-          if (value.Target != (int)SpellTarget.Self || cast.Caster == player)
-          {
-            return value;
-          }
+          return value;
         }
       }
       return null;

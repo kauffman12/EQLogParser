@@ -185,6 +185,45 @@ public class IncrementalClassificationTest
                       "the rebuild after a roster join stored something a replay would not");
     }
 
+    [TestMethod]
+    public void SwingBackUsesTheDefendersIdentityAtEachFactEvenWhenHealsArriveLater()
+    {
+      const string defender = "Tavren";
+      const string rejected = "Neris";
+      var facts = new DamageFactTable();
+      var heals = new HealFactTable(facts);
+      var state = new ClassificationState();
+      var seq = 0;
+      JoinRaid(facts, ref seq, Casters[0]);
+      JoinRaid(facts, ref seq, Casters[1]);
+      SeedHit(facts, ref seq, Healed, defender, 100, 5);
+      SeedHit(facts, ref seq, rejected, defender, 100, 10);
+      SeedHit(facts, ref seq, Healed, defender, 100, 5); // a timestamp can go backwards in file order
+
+      EntityTimeline Classify(ClassificationState? carry)
+      {
+        var timeline = new EntityTimeline();
+        timeline.SetIdentity(defender, IdentityKind.Player, RuleStrength.Strong, "Timed Fixture", T0 + 10);
+        var outcome = ClassificationRules.Apply(facts, timeline, heals, carry);
+        Assert.HasCount(0, outcome.FailedRules);
+        return timeline;
+      }
+
+      Classify(state);
+      for (var i = 0; i < 10; i++)
+      {
+        SeedHeal(heals, ref seq, Casters[i % 2], Healed, 200, 20 + i);
+        SeedHeal(heals, ref seq, Casters[i % 2], rejected, 200, 20 + i);
+      }
+      SeedHit(facts, ref seq, rejected, defender, 100, 5); // this suffix must not erase the earlier raid-side swing
+
+      var carried = Classify(state);
+      Assert.AreEqual(IdentityKind.Player, carried.IdentityWithSource(Healed, out var source));
+      Assert.AreEqual("R15-healed", source);
+      Assert.AreEqual(IdentityKind.Unknown, carried.Identity(rejected));
+      Assert.AreEqual(Classify(null).StateStamp(), carried.StateStamp());
+    }
+
     /*
      * Reset means "the next pass is a session's first": back to byte-identical with a never-used state. If any
      * cursor, set or digest outlives the reset, two sessions reading the same capture would disagree - and the

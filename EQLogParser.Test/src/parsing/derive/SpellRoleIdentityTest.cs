@@ -158,36 +158,55 @@ public class SpellRoleIdentityTest
   }
 
   [TestMethod]
-  [DataRow(false)]
-  [DataRow(true)]
-  public void ACarriedSpellClaimRetiresWhenTheNameActsAsACombatant(bool casts)
+  [DataRow("attacker")]
+  [DataRow("defender")]
+  [DataRow("caster")]
+  [DataRow("healer")]
+  [DataRow("patient")]
+  public void ACarriedSpellClaimRetiresWhenTheNameActsAsACombatant(string role)
   {
     var facts = new DamageFactTable(16);
+    var heals = new HealFactTable(facts);
     var state = new ClassificationState();
     var effect = facts.InternName("Strangle");
     var mob = facts.InternName("A gnoll");
     facts.AddFact(new DamageFact(0, FixtureTime.BaseL, effect, mob, 123, LabelTypes.Dot,
       DamageFact.FlagAttackerIsSpell, 0, ushort.MaxValue));
     var first = new EntityTimeline();
-    ClassificationRules.Apply(facts, first, state: state);
+    ClassificationRules.Apply(facts, first, heals, state);
     Assert.AreEqual(IdentityKind.Spell, first.Identity("Strangle"));
     var stamp = first.StateStamp();
-    if (casts)
-      facts.AddEvidence(new EvidenceFact(1, FixtureTime.BaseL + 1, effect,
-        EvidenceFact.EvCast, facts.InternAux("Unknown Future Cast")));
-    else
-      facts.AddFact(new DamageFact(1, FixtureTime.BaseL + 1, effect, mob, 456, LabelTypes.Melee,
-        0, 0, ushort.MaxValue));
+    var second = FixtureTime.BaseL + 1;
+    switch (role)
+    {
+      case "caster":
+        facts.AddEvidence(new EvidenceFact(1, second, effect, EvidenceFact.EvCast, facts.InternAux("Unknown Future Cast")));
+        break;
+      case "attacker":
+      case "defender":
+        facts.AddFact(new DamageFact(1, second, role == "attacker" ? effect : mob,
+          role == "defender" ? effect : mob, 456, LabelTypes.Melee, 0, 0, DamageFactTable.NoSubtype));
+        break;
+      case "healer":
+      case "patient":
+        var other = heals.InternName("Fendrel");
+        var sameName = heals.InternName("STRANGLE");
+        heals.AddHeal(new HealFact(1, second, role == "healer" ? sameName : other,
+          role == "patient" ? sameName : other, 390, 0, LabelTypes.Heal, 0, 0, HealFact.NoSpell));
+        break;
+      default:
+        throw new ArgumentOutOfRangeException(nameof(role));
+    }
     var carried = new EntityTimeline();
-    ClassificationRules.Apply(facts, carried, state: state);
+    ClassificationRules.Apply(facts, carried, heals, state);
     var replay = new EntityTimeline();
-    ClassificationRules.Apply(facts, replay);
+    ClassificationRules.Apply(facts, replay, heals);
     Assert.AreNotEqual(IdentityKind.Spell, carried.Identity("Strangle"));
     Assert.AreNotEqual(stamp, carried.StateStamp());
     Assert.AreEqual(replay.StateStamp(), carried.StateStamp());
     state.Reset();
     var reset = new EntityTimeline();
-    ClassificationRules.Apply(facts, reset, state: state);
+    ClassificationRules.Apply(facts, reset, heals, state);
     Assert.AreEqual(replay.StateStamp(), reset.StateStamp());
   }
 

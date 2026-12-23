@@ -13,8 +13,12 @@ namespace EQLogParser;
 internal static class FactRowWalk
 {
   /// <summary>Damage rows from an ordinal to the end of the capture, as contiguous chunk slices.</summary>
-  internal static DamageFactRange Damage(IFactTable facts, int from) => ((DamageFactTable)facts).FactsIn(from, facts.FactCount);
+  internal static DamageFactRange Damage(IFactTable facts, int from) => Damage(facts, from, facts.FactCount);
+
+  internal static DamageFactRange Damage(IFactTable facts, int from, int end) => ((DamageFactTable)facts).FactsIn(from, end);
 
   /// <summary>Heal rows from an ordinal to the end of the capture, as contiguous chunk slices.</summary>
-  internal static HealFactRange Healing(IHealFactTable heals, int from) => ((HealFactTable)heals).HealsIn(from, heals.HealCount);
+  internal static HealFactRange Healing(IHealFactTable heals, int from) => Healing(heals, from, heals.HealCount);
+
+  internal static HealFactRange Healing(IHealFactTable heals, int from, int end) => ((HealFactTable)heals).HealsIn(from, end);
 }
