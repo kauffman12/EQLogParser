@@ -283,6 +283,43 @@ public sealed class DamageSummaryRosterTest
     Assert.IsTrue(selectedAfter, "applying a roster must not clear the selected player");
   }
 
+  [TestMethod]
+  public void OnlyTheAggregateExpandsWhenPlayerAndPetShareItsCreditId()
+  {
+    var showsBothContributors = false;
+    var playerIsLeaf = false;
+    var petIsLeaf = false;
+    WithPane(pane =>
+    {
+      var board = Board();
+      var aggregate = board.StatsList[0];
+      var player = board.ExpandedStatsList[0];
+      var pet = StatsUtil.CreatePlayerStats("Rosterplayer`s pet");
+      aggregate.CreditRow = player.CreditRow = pet.CreditRow = DamageCreditId.Combined(aggregate.OrigName);
+      player.IsTopLevel = pet.IsTopLevel = false;
+      board.ExpandedStatsList.Add(pet);
+      pane.CurrentStats = board;
+      var grid = (SfTreeGrid)pane.FindName("dataGrid");
+      grid.ItemsSource = board.StatsList;
+      board.Children.Add(aggregate.CreditRow, [player, pet]);
+
+      showsBothContributors = GetChildren(aggregate)?.SequenceEqual(new[] { player, pet }) == true;
+      playerIsLeaf = GetChildren(player)?.Any() == false;
+      petIsLeaf = GetChildren(pet)?.Any() == false;
+
+      IEnumerable<PlayerStats>? GetChildren(PlayerStats row)
+      {
+        var args = new TreeGridRequestTreeItemsEventArgs(row);
+        Invoke(pane, "RequestTreeItems", grid, args);
+        return args.ChildItems?.Cast<PlayerStats>();
+      }
+    });
+
+    Assert.IsTrue(showsBothContributors);
+    Assert.IsTrue(playerIsLeaf, "the owner's individual row must not return the aggregate's children again");
+    Assert.IsTrue(petIsLeaf, "a pet contributor must not return the aggregate's children again");
+  }
+
   private static readonly double Begin = DateUtil.ToDotNetSeconds(new DateTime(2026, 1, 1, 12, 0, 0));
 
   private static void CaptureRoster(int group = 3, int offset = 0, uint playerCount = 1)

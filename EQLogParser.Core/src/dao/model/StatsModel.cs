@@ -304,7 +304,7 @@ namespace EQLogParser
     public bool IsTopLevel { get; set; } = true;
     public string OrigName { get; set; }
 
-    /// <summary>The board row this damage result earns, when the producer knows it. Empty means the row's own name is its identity.</summary>
+    /// <summary>The credited row, shared by its aggregate and contributors. Empty means the row's own name is its identity.</summary>
     internal DamageCreditId CreditRow { get; set; }
     internal bool IsCombinedDamageRow => IsTopLevel && CreditRow.Kind == DamageCreditRowKind.OwnerCombined;
     public double MaxTime { get; set; }

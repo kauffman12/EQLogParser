@@ -408,7 +408,7 @@ namespace EQLogParser
         // Sort players within each group by Total descending
         groupEntry.Members.Sort((a, b) => b.Total.CompareTo(a.Total));
 
-        // Mark players so RequestTreeItems knows not to expand further
+        // Members keep their aggregate stats identity; RequestTreeItems limits their expansion by view.
         foreach (var player in groupEntry.Members)
         {
           player.IsTopLevel = true;
@@ -888,23 +888,11 @@ namespace EQLogParser
         }
         else if (e.ParentItem is PlayerStats parentStats)
         {
-          if (isInGroupView)
-          {
-            // Level 2: Player +Pets - DON'T expand further, return empty list
-            e.ChildItems = new List<PlayerStats>();
-          }
-          else
-          {
-            // Regular view: Expand to show pets
-            if (CurrentStats.Children.TryGetValue(parentStats.CreditRow, out var childPets))
-            {
-              e.ChildItems = childPets;
-            }
-            else
-            {
-              e.ChildItems = new List<PlayerStats>();
-            }
-          }
+          // Contributors share the aggregate's credit ID. Looking up their children by ID alone returns the same list.
+          // Only the aggregate expands in regular view; Group View stops at its members.
+          e.ChildItems = !isInGroupView && parentStats.IsCombinedDamageRow
+            && CurrentStats?.Children.TryGetValue(parentStats.CreditRow, out var contributors) == true
+            ? contributors : Array.Empty<PlayerStats>();
         }
       }
     }

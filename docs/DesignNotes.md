@@ -20232,8 +20232,10 @@ damage stays at 325,653,578 sees the combined span of two owned pets fall from 4
 handoffs split the row — an independent union of that player's credited spans gives the same shorter answer.
 
 **Row identity is not a contributor or a label.** `DamageCreditId` is the actor or combined recipient, from board rows and
-meter RDPS to chart selection and report reconciliation. A recipient's own swing can belong to that combined row while
-still appearing in **Players**, never **Pets**. Pets series are keyed by actor and credited owner. A queued chart event retains
+meter RDPS to chart selection and report reconciliation. In the DPS Summary, only the `+Pets` aggregate can expand into
+contributors; the individual player and pet rows are leaves even though they share its credit ID. Group View stops at its
+members. `DamageSummaryRosterTest` pins the child lookup with a shared credit ID. A recipient's own swing can belong to that
+combined row while still appearing in **Players**, never **Pets**. Pets series are keyed by actor and credited owner. A queued chart event retains
 its own generation's blocks, filter and credit answer, even after a newer build: `ADeferredChartAndReportKeepTheirRecordsCreditAndFilter`
 pins that seam, and `LineChartSelectionTest` drives it through the Windows chart. Only presentation formats `+Pets`.
 
