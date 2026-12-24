@@ -1,3 +1,9 @@
+# 2.4.16 | 12/24/26
+1. Updated proc list to include some older rogue poisons.
+2. Performance improvements for identification system.
+3. Fix for DPS Summary expanding forever.
+4. Updated libraries.
+
 # 2.4.15 | 12/19/26
 1. Added new **HTML Raid Report** that replaces the summary table export.
 2. Added **Spell Counts** to NPC right-click on the Fight List.
