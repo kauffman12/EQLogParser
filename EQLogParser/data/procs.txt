@@ -5372,6 +5372,21 @@ Alleviation VI
 Alleviation VII
 Alleviation VIII
 Alleviation IX
+Anger of the Shissar Poison Anger VIII
+Anger of the Shissar Poison Anger IX
+Anger of the Shissar Poison Strike I
+Anger of the Shissar Poison Strike II
+Anger of the Shissar Poison Strike III
+Anger of the Shissar Poison Strike IV
+Anger of the Shissar Poison Strike V
+Anger of the Shissar Poison Strike VI
+Anger of the Shissar Poison Strike VII
+Anger of the Shissar Poison Strike X
+Anger of the Shissar Poison Strike XI
+Anger of the Shissar Poison Strike XII
+Anger of the Shissar Poison Strike XIII
+Anger of the Shissar Poison Strike XIV
+Anger of the Shissar Poison Strike XV
 Apothic Healing
 Arcane Jolt
 Arcane Strike I
@@ -5594,6 +5609,21 @@ Disease VIII
 Disease IX
 Dragonmagic Focus
 Dragonmagic Spell
+E`ci's Lament Poison Strike I
+E`ci's Lament Poison Strike II
+E`ci's Lament Poison Strike III
+E`ci's Lament Poison Strike IV
+E`ci's Lament Poison Strike V
+E`ci's Lament Poison Strike VI
+E`ci's Lament Poison Strike VII
+E`ci's Lament Poison Strike VIII
+E`ci's Lament Poison Strike IX
+E`ci's Lament Poison Strike X
+E`ci's Lament Poison Strike XI
+E`ci's Lament Poison Strike XII
+E`ci's Lament Poison Strike XIII
+E`ci's Lament Poison Strike XIV
+E`ci's Lament Poison Strike XV
 Fire I
 Fire II
 Fire III
@@ -5670,6 +5700,21 @@ Frost VI
 Frost VII
 Frost VIII
 Frost IX
+Gelidran Lament Poison Strike I
+Gelidran Lament Poison Strike II
+Gelidran Lament Poison Strike III
+Gelidran Lament Poison Strike IV
+Gelidran Lament Poison Strike V
+Gelidran Lament Poison Strike VI
+Gelidran Lament Poison Strike VII
+Gelidran Lament Poison Strike VIII
+Gelidran Lament Poison Strike IX
+Gelidran Lament Poison Strike X
+Gelidran Lament Poison Strike XI
+Gelidran Lament Poison Strike XII
+Gelidran Lament Poison Strike XIII
+Gelidran Lament Poison Strike XIV
+Gelidran Lament Poison Strike XV
 Gift of Mana
 Gift of Mana (70)
 Gift of Mana (75)
@@ -5733,6 +5778,21 @@ Hand of Soothing VII
 Hand of Soothing VIII
 Hand of Soothing IX
 Hand of Soothing X
+Hate of the Shissar Poison Strike I
+Hate of the Shissar Poison Strike II
+Hate of the Shissar Poison Strike III
+Hate of the Shissar Poison Strike IV
+Hate of the Shissar Poison Strike V
+Hate of the Shissar Poison Strike VI
+Hate of the Shissar Poison Strike VII
+Hate of the Shissar Poison Strike VIII
+Hate of the Shissar Poison Strike IX
+Hate of the Shissar Poison Strike X
+Hate of the Shissar Poison Strike XI
+Hate of the Shissar Poison Strike XII
+Hate of the Shissar Poison Strike XIII
+Hate of the Shissar Poison Strike XIV
+Hate of the Shissar Poison Strike XV
 Heal
 Heal II
 Heal III
@@ -5756,6 +5816,13 @@ Healing Light VIII
 Healing Light IX
 Healing Light X
 Hedgewizard's Spell
+Hero's Toxin Poison Strike I
+Hero's Toxin Poison Strike II
+Hero's Toxin Poison Strike III
+Hero's Toxin Poison Strike IV
+Hero's Toxin Poison Strike V
+Hero's Toxin Poison Strike VI
+Hero's Toxin Poison Strike VII
 Injection of Poison
 Injection of Poison I
 Injection of Poison II
@@ -5791,6 +5858,7 @@ Invigorating Hand XIV
 Invigorating Hand XV
 Invigorating Hand XVI
 Jann's Light
+Life Drain Poison Strike
 Lightning V
 Lightning VI
 Lightning VII
@@ -5922,6 +5990,21 @@ Pulse of Venom XIII
 Pulse of Venom XIV
 Pulse of Venom XV
 Pure Magical Energy
+Pyrilen Burn Poison Strike I
+Pyrilen Burn Poison Strike II
+Pyrilen Burn Poison Strike III
+Pyrilen Burn Poison Strike IV
+Pyrilen Burn Poison Strike V
+Pyrilen Burn Poison Strike VI
+Pyrilen Burn Poison Strike VII
+Pyrilen Burn Poison Strike VIII
+Pyrilen Burn Poison Strike IX
+Pyrilen Burn Poison Strike X
+Pyrilen Burn Poison Strike XI
+Pyrilen Burn Poison Strike XII
+Pyrilen Burn Poison Strike XIII
+Pyrilen Burn Poison Strike XIV
+Pyrilen Burn Poison Strike XV
 Reassuring Strike
 Reassuring Strike I
 Reassuring Strike II
@@ -6029,6 +6112,21 @@ Servant Strike VII Caza
 Servant Strike VIII Azia
 Servant Strike VIII Beza
 Servant Strike VIII Caza
+Solusek's Burn Poison Strike I
+Solusek's Burn Poison Strike II
+Solusek's Burn Poison Strike III
+Solusek's Burn Poison Strike IV
+Solusek's Burn Poison Strike V
+Solusek's Burn Poison Strike VI
+Solusek's Burn Poison Strike VII
+Solusek's Burn Poison Strike VIII
+Solusek's Burn Poison Strike IX
+Solusek's Burn Poison Strike X
+Solusek's Burn Poison Strike XI
+Solusek's Burn Poison Strike XII
+Solusek's Burn Poison Strike XIII
+Solusek's Burn Poison Strike XIV
+Solusek's Burn Poison Strike XV
 Soothing V
 Soothing VI
 Soothing VII
@@ -6048,6 +6146,7 @@ Soothing Strike X
 Soothing Strike XI
 Soothing Strike XII
 Soothing Wave
+Soul Drain Poison Strike
 Spectral Strike
 Spider's Bite Poison Strike I
 Spider's Bite Poison Strike II
@@ -6234,6 +6333,21 @@ Strike of Venom XIV
 Strike of Venom XV
 Strike of Venom XVI
 Strike of Venom XVII
+Strike of Ssraeshza Poison Strike I
+Strike of Ssraeshza Poison Strike II
+Strike of Ssraeshza Poison Strike III
+Strike of Ssraeshza Poison Strike IV
+Strike of Ssraeshza Poison Strike V
+Strike of Ssraeshza Poison Strike VI
+Strike of Ssraeshza Poison Strike VII
+Strike of Ssraeshza Poison Strike VIII
+Strike of Ssraeshza Poison Strike IX
+Strike of Ssraeshza Poison Strike X
+Strike of Ssraeshza Poison Strike XI
+Strike of Ssraeshza Poison Strike XII
+Strike of Ssraeshza Poison Strike XIII
+Strike of Ssraeshza Poison Strike XIV
+Strike of Ssraeshza Poison Strike XV
 Strike of the Shissar Poison Strike I
 Strike of the Shissar Poison Strike II
 Strike of the Shissar Poison Strike III
@@ -6317,6 +6431,16 @@ Surge of Magic XIV
 Surge of Magic XV
 Surge of Magic XVI
 Surge of Magic XVII
+Tallon's Tactic Poison Strike I
+Tallon's Tactic Poison Strike II
+Tallon's Tactic Poison Strike III
+Tallon's Tactic Poison Strike IV
+Tallon's Tactic Poison Strike V
+Tallon's Tactic Poison Strike VI
+Tallon's Tactic Poison Strike VII
+Tallon's Tactic Poison Strike VIII
+Tallon's Tactic Poison Strike IX
+Tallon's Tactic Poison Strike X
 Temporal Strike I
 Temporal Strike II
 Temporal Strike III
@@ -6335,6 +6459,16 @@ Toxin VII
 Toxin VIII
 Toxin IX
 Toxin X
+Vallon's Tactic Poison Strike I
+Vallon's Tactic Poison Strike II
+Vallon's Tactic Poison Strike III
+Vallon's Tactic Poison Strike IV
+Vallon's Tactic Poison Strike V
+Vallon's Tactic Poison Strike VI
+Vallon's Tactic Poison Strike VII
+Vallon's Tactic Poison Strike VIII
+Vallon's Tactic Poison Strike IX
+Vallon's Tactic Poison Strike X
 Vampiric Consumption
 Vampiric Consumption I
 Vampiric Consumption II
